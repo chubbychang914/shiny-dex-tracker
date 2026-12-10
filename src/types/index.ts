@@ -94,7 +94,11 @@ export type StructuredPokemonData = {
   isRegionVariant: boolean
 }
 
-/** Normalized runtime catalog entry (compatible with both legacy JSON and Phase 1 GraphQL JSON) */
+/**
+ * Normalized runtime catalog entry. `public/raw-pokemon-data.json` (built by the GraphQL generator) already
+ * holds this shape: 1,025 species plus 57 regional forms (forms have their own `id` and share `speciesId`).
+ * `normalizePokemonEntry` still accepts the legacy `StructuredPokemonData` shape.
+ */
 export type PokemonEntry = {
   id: number
   speciesId: number

@@ -24,7 +24,7 @@ Mobile-first Progressive Web App (PWA) for tracking Shiny Pokémon collections a
 | `npm run preview` | Preview production bundle locally |
 | `npm run ds:tokens` / `npm run ds:check` | Regenerate token files from `design-system/tokens.json` + contrast check / verify they're current |
 | `npm run sync:skills` | Mirror `.agents/skills/` -> `.claude/skills/` (also runs on `postinstall`) |
-| `npm run gen:pokemon-data` | Fetch 1,025 Pokémon from live PokeAPI -> `public/raw-pokemon-data.json` (**ask before running**) |
+| `npm run gen:pokemon-data` | Rebuild the catalog + detail data from the PokeAPI GraphQL API (~10 requests) -> `public/raw-pokemon-data.json` + `public/data/` (**ask before running**) |
 
 ## Repository Map
 
@@ -42,7 +42,8 @@ Mobile-first Progressive Web App (PWA) for tracking Shiny Pokémon collections a
 - `src/styles/` — `tokens.scss` (CSS custom properties from the design system, imported once in `main.ts`), `variable.scss` (SCSS aliases + type/focus mixins only, auto-injected into all SCSS), `reset.scss`.
 - `src/constants/icons.ts` — `APP_ICONS`, the outline icon set rendered by `atoms/AppIcon.vue`.
 - `src/types/index.ts` — Shared domain types (`ThemeMode`, `DexGroup`, `PokemonEntry`, `CaughtByGroup`, `UserPreferences`, `AppBackupPayload`, `DrawerComponentName`, …).
-- `scripts/` — `generate-pokemon-data.js` and `sync-skills.js`.
+- `scripts/` — `generate-pokemon-data.js` (GraphQL fetch → validate → write), `lib/` (`config.js` game/dex/form rules, `gql.js`, pure builders `buildCatalog.js` / `buildDetails.js`, tests in `lib/__tests__/`), and `sync-skills.js`.
+- `public/` — `raw-pokemon-data.json` (catalog: 1,025 species + 57 regional forms) and `data/` (`moves.json`, `evolutions.json`, `details/<group>.json` with level-up moves + Pokédex entries per game; not used by the UI yet). All generated; schemas in [docs/data-and-storage.md](docs/data-and-storage.md).
 - `design-system/` — Versioned copy of the Shiny Dex design system: `README.md` (brand book), `tokens.json` (**source of truth**), component guidelines + previews, `scripts/build-tokens.mjs`. Workflow in [design-system/WORKFLOW.md](design-system/WORKFLOW.md).
 - `docs/` — Deeper references: [docs/architecture.md](docs/architecture.md) and [docs/data-and-storage.md](docs/data-and-storage.md).
 
@@ -50,7 +51,7 @@ Mobile-first Progressive Web App (PWA) for tracking Shiny Pokémon collections a
 
 1. **HOME-style group tracking**: Caught status is keyed by `DexGroup` (`national`, `lgpe`, `bdsp`, `swsh`, `pla`, `sv`, `plza`), **not** individual `pokedexName`. DLC dexes in the same group (e.g., `paldea`, `kitakami`, `blueberry` -> `sv`) share caught progress.
 2. **Frozen catalog in `shallowRef`**: `usePokeApiDataStore` freezes `PokemonEntry` objects and stores arrays in `shallowRef` (`pokeApiData`, `pokemonByDex`) to avoid Vue deep Proxy overhead across 1,000+ entries. Never mutate store entries/arrays in place (copy before sorting/reversing) and do not replace `shallowRef` with deep `ref`.
-3. **Dual-schema catalog normalization**: `normalizePokemonEntry` supports both legacy REST records (`StructuredPokemonData`) and pre-normalized entries (`PokemonEntry`). Keep backwards compatibility when evolving the schema.
+3. **Catalog schema**: The generator writes pre-normalized `PokemonEntry` records; regional forms are separate entries (own `id`, shared `speciesId` and dex numbers, `isRegionalVariant: true`). `normalizePokemonEntry` still accepts the legacy REST shape (`StructuredPokemonData`) — keep both working.
 4. **Preserve `localStorage` migrations**: Do not break automatic migrations from `caught-pokemon-data` -> `pokedex/caught-data-v2` or `national-dex` -> `national` inside `pokedex/dex-filters`.
 5. **Selective Element Plus imports**: Only `ElDrawer` and `ElInput` are registered in `src/main.ts`; icons come from `AppIcon.vue`, not `@element-plus/icons-vue`. Any new Element Plus component must be explicitly imported, styled with tokens, and registered there.
 6. **Design system & theming**: The source of truth is the Shiny Dex design system (https://claude.ai/artifact/HM6UkPiLHMSfHNp4hDwjEh); `src/styles/tokens.scss` is **generated** from `design-system/tokens.json` (`npm run ds:tokens`) — never hand-edit it. Appearance is one setting: **mode** `data-theme="light|dark"` on `<html>` (user picks Light/Dark; light is the default and the token fallback). The accent is always Poké Ball red; there are no ball themes. `useThemeStore` also keeps `<meta name="theme-color">` on the mode's `surface-0`. Style with the semantic SCSS aliases (`$Surface0/1/2`, `$Ink`, `$InkMuted`, `$Accent`, `$OnAccent`, `$AccentInk`, `$AccentSoft`, `$Border`, `$BorderStrong`, `$Shiny`, `$Danger`…, `$Space*`, `$Radius*`) and mixins (`text-*`, `focus-ring`, `pressable`) — never raw hex in a component. Copy is sentence case; dex numbers are 4 digits.
@@ -68,7 +69,7 @@ Mobile-first Progressive Web App (PWA) for tracking Shiny Pokémon collections a
      ```
    - **Always run an actual browser test** for UI, routing, store, or persistence changes: start `npm run dev` (`http://localhost:5173`), open the app in a real browser at a mobile viewport (e.g., `390x844`), exercise the affected user flows (navigation, filters/drawers, caught toggle + reload persistence, theme/layout toggles), and confirm zero uncaught console or runtime errors. See `.agents/skills/testing-and-verification/SKILL.md`.
    - After touching `design-system/tokens.json`, also run `npm run ds:check`.
-2. **Protect generated data**: Never hand-edit `public/raw-pokemon-data.json`. Always ask the user before running `npm run gen:pokemon-data` because it makes 2,000+ live requests to PokeAPI.
+2. **Protect generated data**: Never hand-edit `public/raw-pokemon-data.json` or `public/data/`. Always ask the user before running `npm run gen:pokemon-data` (live PokeAPI GraphQL beta; it rewrites all generated files).
 3. **Mobile-first & lean dependencies**: Preserve the mobile-first PWA layout (`100dvh`, `env(safe-area-inset-bottom)`, `4×4` 16-item / `5×6`–`6×5` 30-item PC Box grids, bottom drawers) and avoid adding new npm packages when a small local helper (like `debounce` in `src/utils/helpers.ts`) suffices.
 4. **Keep docs & skills in sync**: When changing architecture, storage schemas, or Pokédex lists, update `AGENTS.md`, `docs/`, and the relevant `.agents/skills/*/SKILL.md`. After editing any skill in `.agents/skills/`, run `npm run sync:skills` to refresh `.claude/skills/`.
 5. **Version & Vite config stability**: Do not modify `src/config/version.ts` or `vite.config.ts` (server or `VitePWA` settings) unless explicitly requested.

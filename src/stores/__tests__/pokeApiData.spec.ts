@@ -66,6 +66,43 @@ describe('usePokeApiDataStore & helpers', () => {
     expect(store.getPokemonListByDex('hisui').map((p) => p.displayName)).toEqual(['Hisuian Growlithe'])
   })
 
+  it('places a regional form right after its species, sharing its dex number', () => {
+    const store = usePokeApiDataStore()
+    const entry = (overrides: Partial<PokemonEntry>): PokemonEntry => ({
+      id: 37,
+      speciesId: 37,
+      slug: 'vulpix',
+      displayName: 'Vulpix',
+      types: ['fire'],
+      originRegion: 'kanto',
+      isRegionalVariant: false,
+      dexMap: { national: 37, galar: 68 },
+      ...overrides
+    })
+    const alolanVulpix = entry({
+      id: 10103,
+      slug: 'vulpix-alola',
+      displayName: 'Alolan Vulpix',
+      types: ['ice'],
+      originRegion: 'alola',
+      isRegionalVariant: true,
+      dexMap: { national: 37, galar: 68 }
+    })
+    const ninetales = entry({
+      id: 38,
+      speciesId: 38,
+      slug: 'ninetales',
+      displayName: 'Ninetales',
+      dexMap: { national: 38 }
+    })
+
+    store.hydrateCatalog([alolanVulpix, ninetales, entry({})])
+
+    expect(store.pokeApiData.map((p) => p.id)).toEqual([37, 10103, 38])
+    expect(store.getPokemonListByDex('galar').map((p) => p.displayName)).toEqual(['Vulpix', 'Alolan Vulpix'])
+    expect(store.getPokemonListByDex('national')).toHaveLength(3)
+  })
+
   it('formats tricky legacy PokeAPI names accurately', () => {
     expect(formatLegacyPokemonName({ name: 'mr-mime', variants: [], isRegionVariant: false })).toBe('Mr. Mime')
     expect(formatLegacyPokemonName({ name: 'type-null', variants: [], isRegionVariant: false })).toBe('Type: Null')

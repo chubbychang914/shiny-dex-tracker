@@ -6,6 +6,8 @@
 
 ```mermaid
 flowchart TD
+  Gen["scripts/generate-pokemon-data.js (PokeAPI GraphQL, build time)"] --> JSON
+  Gen --> Details["public/data/* (moves, evolutions, per-game details; UI pending)"]
   JSON["public/raw-pokemon-data.json"] -->|fetch on boot| PokeStore["usePokeApiDataStore (shallowRef + frozen)"]
   RefData["src/constants/referenceData.ts"] --> PokeStore
   RefData --> CaughtStore["useCaughtPokemonStore"]

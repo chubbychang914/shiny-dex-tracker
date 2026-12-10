@@ -18,7 +18,7 @@ description: >-
 ## VitePWA Configuration Notes (`vite.config.ts`)
 - **`registerType: 'autoUpdate'`**: Service worker auto-updates when a new build deploys; `devOptions.enabled` is `false` during local dev.
 - **Manifest**: `display: 'standalone'`, icons `192x192` and `512x512` (including `any maskable`).
-- **Workbox Precache**: `globPatterns: ['**/*.{js,css,html,json,png,jpg,webp,svg,ico}']` precaches app shell, assets, and `raw-pokemon-data.json` for offline startup.
+- **Workbox Precache**: `globPatterns: ['**/*.{js,css,html,json,png,jpg,webp,svg,ico}']` precaches app shell, assets, `raw-pokemon-data.json` and the `public/data/` detail files for offline use.
 - **Workbox Runtime Cache**:
   - `urlPattern: /^https:\/\/raw\.githubusercontent\.com\/PokeAPI\/sprites\/.*/i`
   - `handler: 'CacheFirst'`

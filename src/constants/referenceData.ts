@@ -87,6 +87,9 @@ export const TYPES = [
 
 // ******************************************************************************************
 // Get all available pokedex => 'https://pokeapi.co/api/v2/pokedex?limit=100'
+// `pokemonEntries` is the dex's size (number of dex numbers; a number can hold a species, its regional
+// form, or both). It is only the pre-load fallback for totals (real totals come from the loaded catalog,
+// forms included) and must match EXPECTED_DEX_SIZE in scripts/lib/config.js, which the generator checks.
 // ******************************************************************************************
 export const ALL_POKEDEX_GROUPS: AllPokedexGroupsItem[] = [
   {

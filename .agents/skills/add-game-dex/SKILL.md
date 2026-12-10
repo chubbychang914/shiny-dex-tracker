@@ -41,8 +41,11 @@ See `docs/data-and-storage.md` for the current `DexGroup` -> `pokedexName` mappi
 5. If introducing a new origin region or type, also update `REGIONS` / `TYPES` in `src/constants/referenceData.ts` (and `src/assets/images/typeIcons/` for types).
 
 ### 4. Update Data Generation Script
-1. Add the exact PokeAPI pokedex slug to `GAME_DEX_MAP` in `scripts/generate-pokemon-data.js`.
-2. **Ask the user before running** `npm run gen:pokemon-data` because it fetches 1,025 Pokémon from live PokeAPI with rate-limit delays. Never hand-edit `public/raw-pokemon-data.json`.
+All game config for the generator lives in `scripts/lib/config.js`:
+1. Add the exact PokeAPI pokedex slug and its size (number of dex numbers) to `EXPECTED_DEX_SIZE` (same number as `pokemonEntries`).
+2. Add the dex to its group in `GAME_GROUPS` (or add a new group keyed by the `DexGroup`, with its PokeAPI `versionGroups` — base game first, then DLC — and `versions` for Pokédex entries). Add any new version to `VERSION_LABELS`.
+3. If the game restricts which regional forms exist, add a `GROUP_ALLOWED_FORM_REGIONS` rule; fix individual placements with `FORM_DEX_OVERRIDES`.
+4. **Ask the user before running** `npm run gen:pokemon-data`. Review its per-dex regional-form report and warnings. Never hand-edit `public/raw-pokemon-data.json` or `public/data/`.
 
 ### 5. Verify Caught-State Compatibility
 - `useCaughtPokemonStore` (`src/stores/caughtPokemon.ts`) builds `createEmptyGroups()` from `DEX_GROUPS` and copies existing groups during `loadOrMigrateCaughtData()`.
