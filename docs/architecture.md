@@ -72,7 +72,7 @@ flowchart TD
 - `src/components/molecules/cards/` — `PokemonCard.vue`, `TrackProgressCard.vue`
 - `src/components/molecules/drawers/` — `DrawerHeader.vue` (grab handle, title, close button for every bottom drawer)
 - `src/components/molecules/meadow/` — `PixelDioramaHeader.vue`, `PixelFenceNav.vue`
-- `src/components/molecules/settings/` — `SettingsSection.vue`, `SettingsRow.vue`, `SettingsToggle.vue`, `SettingsSegmentedControl.vue`, `TrainerProfileCard.vue`, `AppearancePreviewCard.vue`
+- `src/components/molecules/settings/` — `SettingsSection.vue`, `SettingsRow.vue`, `SettingsToggle.vue`, `SettingsSegmentedControl.vue`, `TrainerProfileCard.vue`
 - `src/components/organisms/layouts/` — `NavbarLayout.vue`, `FooterLayout.vue`, `DexLayout.vue`, `NoDataLayout.vue`
 - `src/components/organisms/drawers/` — `AdvancedFilters.vue`, `BoxJumpDrawer.vue`
 - `src/components/organisms/modals/` — `ConfirmDialog.vue`

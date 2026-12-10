@@ -1,7 +1,5 @@
 <template>
   <SettingsSection title="Appearance">
-    <AppearancePreviewCard />
-
     <SettingsRow
       title="Mode"
       stacked
@@ -77,7 +75,6 @@ import SettingsSection from '@/components/molecules/settings/SettingsSection.vue
 import SettingsRow from '@/components/molecules/settings/SettingsRow.vue'
 import SettingsToggle from '@/components/molecules/settings/SettingsToggle.vue'
 import SettingsSegmentedControl from '@/components/molecules/settings/SettingsSegmentedControl.vue'
-import AppearancePreviewCard from '@/components/molecules/settings/AppearancePreviewCard.vue'
 import { THEME_MODES } from '@/constants/referenceData'
 import type { GridLayoutType, SpriteType, ThemeMode } from '@/types'
 

@@ -15,7 +15,7 @@ Reference `docs/architecture.md` for route, layout, and store diagrams.
 - `src/components/molecules/cards/` — Composite cards/tiles (`PokemonCard.vue`, `TrackProgressCard.vue`).
 - `src/components/molecules/drawers/` — `DrawerHeader.vue`: the grab handle + title + close button every bottom drawer starts with.
 - `src/components/molecules/meadow/` — Pixel-art meadow scenery (`PixelDioramaHeader.vue`, `PixelFenceNav.vue`).
-- `src/components/molecules/settings/` — Settings building blocks (`SettingsSection`, `SettingsRow`, `SettingsToggle`, `SettingsSegmentedControl`, `TrainerProfileCard`, `AppearancePreviewCard`).
+- `src/components/molecules/settings/` — Settings building blocks (`SettingsSection`, `SettingsRow`, `SettingsToggle`, `SettingsSegmentedControl`, `TrainerProfileCard`).
 - `src/components/organisms/layouts/` — Page/section layouts (`NavbarLayout.vue`, `FooterLayout.vue`, `DexLayout.vue`, `NoDataLayout.vue`).
 - `src/components/organisms/drawers/` — Content rendered inside the global bottom drawer (`AdvancedFilters.vue`, `BoxJumpDrawer.vue`).
 - `src/components/organisms/meadow/` — Lazy 3D Pokémon Center diorama overlay (`PokemonCenterInspect.vue`, driven by `usePokemonCenterDiorama.ts` & `useDexBoxStore`).

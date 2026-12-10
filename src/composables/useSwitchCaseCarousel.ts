@@ -49,7 +49,6 @@ type UseSwitchCaseCarouselOptions = {
   stageRef?: Readonly<Ref<HTMLElement | null>>
   items: Readonly<Ref<readonly SwitchCaseItem[]>>
   activeIndex: Readonly<Ref<number>>
-  isSpinInspect: Readonly<Ref<boolean>>
   flipState: Readonly<Ref<CaseFlipState>>
   paused?: Readonly<Ref<boolean>>
   onSelectIndex: (index: number) => void
@@ -78,21 +77,29 @@ const SPARKLE_COUNT = 24
 const CAMERA_FOV = 34
 const ACTIVE_CASE_Z = 0.56
 const ACTIVE_CASE_SCALE = 1.04
-/** Share of the canvas height the active case should fill */
-const ACTIVE_CASE_HEIGHT_FILL = 0.84
+/** Share of the canvas height the active case should fill (the rest leaves room for the hover bob and floor ring) */
+const ACTIVE_CASE_HEIGHT_FILL = 0.8
 /** Visible width needed around the active case (in case widths) so neighbours can peek on narrow canvases */
 const ACTIVE_CASE_WIDTH_ROOM = 1.38
 /** Scale below which a case is treated as hidden (cases two or more slots away shrink to nothing) */
 const HIDDEN_SCALE_EPSILON = 0.02
-const REST_ROT_Y = -0.18
-const INSPECT_ROT_Y = -0.45
-const INSPECT_ROT_X = 0.06
+/** Positive yaw turns the case's left edge (the -x face, where the red spine lives) toward the camera */
+const REST_ROT_Y = 0.42
+const HOVER_ROT_Y_SWING = 0.1
 const SWIPE_THRESHOLD_PX = 38
 const TAP_THRESHOLD_PX = 8
 const FLIP_OPEN_DURATION = 0.56
 const FLIP_CLOSE_DURATION = 0.48
 const HANDOFF_Z = ACTIVE_CASE_Z + 0.24
 const HANDOFF_SCALE = ACTIVE_CASE_SCALE * 1.08
+/** Floor just under the active case's base, where the contact shadow and pedestal ring sit */
+const FLOOR_Y = -(CASE_HEIGHT * ACTIVE_CASE_SCALE) / 2 - 0.05
+/** Pedestal ring footprint, sized from the case so it stays inside narrow canvases */
+const PEDESTAL_RING_WIDTH = CASE_WIDTH * ACTIVE_CASE_SCALE * 1.3
+const PEDESTAL_RING_DEPTH = PEDESTAL_RING_WIDTH * 0.5
+const CAMERA_Y = 0.02
+/** Aim slightly below centre so the front of the floor ring stays above the canvas bottom */
+const CAMERA_LOOK_AT_Y = -0.1
 
 /** Cubic ease-in-out curve for smooth 3D case flips */
 export const easeInOutCubic = (t: number): number => {
@@ -167,9 +174,10 @@ export const getCasePose = (diff: number) => {
     return { x: 0, z: ACTIVE_CASE_Z, scale: ACTIVE_CASE_SCALE, rotY: REST_ROT_Y, tint: 1 }
   }
   if (absDiff === 1) {
-    return { x: side * 1.48, z: -0.68, scale: 0.78, rotY: -side * 0.58, tint: 0.55 }
+    // Both neighbours lean the same way as the active case (a shelf of cases), so every visible spine faces the viewer
+    return { x: side * 1.48, z: -0.68, scale: 0.78, rotY: side < 0 ? 0.72 : 0.3, tint: 0.55 }
   }
-  return { x: side * 2.3, z: -1.4, scale: 0, rotY: -side * 0.58, tint: 0.4 }
+  return { x: side * 2.3, z: -1.4, scale: 0, rotY: side < 0 ? 0.72 : 0.3, tint: 0.4 }
 }
 
 /** Camera distance that makes the active case fill most of the canvas height without clipping narrow widths */
@@ -281,11 +289,7 @@ export const useSwitchCaseCarousel = (options: UseSwitchCaseCarouselOptions) => 
   let activePointerId: number | null = null
   let pointerStartX = 0
   let pointerStartY = 0
-  let pointerLastX = 0
-  let pointerLastY = 0
   let swipeOffsetWorld = 0
-  let inspectRotY = INSPECT_ROT_Y
-  let inspectRotX = INSPECT_ROT_X
 
   let flipElapsed = 0
   let flipCompletionEmitted = false
@@ -516,7 +520,8 @@ export const useSwitchCaseCarousel = (options: UseSwitchCaseCarouselOptions) => 
     if (!camera || !renderer || width <= 0 || height <= 0) return
     const aspect = width / height
     camera.aspect = aspect
-    camera.position.z = getCameraDistance(aspect)
+    camera.position.set(0, CAMERA_Y, getCameraDistance(aspect))
+    camera.lookAt(0, CAMERA_LOOK_AT_Y, 0)
     camera.updateProjectionMatrix()
     renderer.setSize(width, height, false)
     if (cachedHandoffRect) {
@@ -644,7 +649,7 @@ export const useSwitchCaseCarousel = (options: UseSwitchCaseCarouselOptions) => 
       const targetX =
         isFlippingOrBack && diff !== 0
           ? THREE.MathUtils.lerp(pose.x, pose.x * 1.45, recedeT)
-          : pose.x + (isDragging && !options.isSpinInspect.value && flipState === 'front' ? swipeOffsetWorld : 0)
+          : pose.x + (isDragging && flipState === 'front' ? swipeOffsetWorld : 0)
       const targetZ = isFlippingOrBack && diff !== 0 ? THREE.MathUtils.lerp(pose.z, pose.z - 0.8, recedeT) : pose.z
       const targetTint = isFlippingOrBack && diff !== 0 ? THREE.MathUtils.lerp(pose.tint, 0.15, recedeT) : pose.tint
 
@@ -652,23 +657,11 @@ export const useSwitchCaseCarousel = (options: UseSwitchCaseCarouselOptions) => 
       let targetRotY = pose.rotY
       let targetRotX = 0
 
-      if (diff === 0) {
-        if (options.isSpinInspect.value) {
-          if (!isDragging && !isReducedMotion) {
-            inspectRotY += dt * 0.55
-          }
-          targetRotY = inspectRotY
-          targetRotX = inspectRotX
-          targetY = isReducedMotion ? 0 : Math.sin(elapsed * 1.8) * 0.025
-        } else if (isReducedMotion) {
-          targetRotY = -0.14
-          targetRotX = 0
-          targetY = 0
-        } else {
-          targetY = Math.sin(elapsed * 1.9) * 0.042
-          targetRotY = -0.2 + Math.sin(elapsed * 1.25) * 0.14
-          targetRotX = Math.cos(elapsed * 1.05) * 0.04
-        }
+      // Active case hovers: gentle bob, sway and tilt around the spine-showing rest angle
+      if (diff === 0 && !isReducedMotion) {
+        targetY = Math.sin(elapsed * 1.9) * 0.042
+        targetRotY = REST_ROT_Y + Math.sin(elapsed * 1.25) * HOVER_ROT_Y_SWING
+        targetRotX = Math.cos(elapsed * 1.05) * 0.04
       }
 
       const nextTint = THREE.MathUtils.damp(entry.frontMaterial.color.r, targetTint, 10, dt)
@@ -684,13 +677,8 @@ export const useSwitchCaseCarousel = (options: UseSwitchCaseCarouselOptions) => 
       entry.mesh.scale.setScalar(Math.max(scaleVal, 0.0001))
       entry.mesh.visible = scaleVal > HIDDEN_SCALE_EPSILON
 
-      if (diff === 0 && options.isSpinInspect.value && isDragging) {
-        entry.mesh.rotation.y = targetRotY
-        entry.mesh.rotation.x = targetRotX
-      } else {
-        entry.mesh.rotation.y = THREE.MathUtils.damp(entry.mesh.rotation.y, targetRotY, 10, dt)
-        entry.mesh.rotation.x = THREE.MathUtils.damp(entry.mesh.rotation.x, targetRotX, 10, dt)
-      }
+      entry.mesh.rotation.y = THREE.MathUtils.damp(entry.mesh.rotation.y, targetRotY, 10, dt)
+      entry.mesh.rotation.x = THREE.MathUtils.damp(entry.mesh.rotation.x, targetRotX, 10, dt)
     }
 
     renderer.render(scene, camera)
@@ -732,11 +720,6 @@ export const useSwitchCaseCarousel = (options: UseSwitchCaseCarouselOptions) => 
     startLoop()
   }
 
-  const resetInspectRotation = () => {
-    inspectRotY = INSPECT_ROT_Y
-    inspectRotX = INSPECT_ROT_X
-  }
-
   const handlePointerDown = (event: PointerEvent) => {
     if (options.flipState.value !== 'front') return
     const container = options.containerRef.value
@@ -745,8 +728,6 @@ export const useSwitchCaseCarousel = (options: UseSwitchCaseCarouselOptions) => 
     activePointerId = event.pointerId
     pointerStartX = event.clientX
     pointerStartY = event.clientY
-    pointerLastX = event.clientX
-    pointerLastY = event.clientY
     swipeOffsetWorld = 0
     container.setPointerCapture?.(event.pointerId)
   }
@@ -754,18 +735,8 @@ export const useSwitchCaseCarousel = (options: UseSwitchCaseCarouselOptions) => 
   const handlePointerMove = (event: PointerEvent) => {
     if (options.flipState.value !== 'front') return
     if (!isDragging || activePointerId !== event.pointerId) return
-    const stepX = event.clientX - pointerLastX
-    const stepY = event.clientY - pointerLastY
-    pointerLastX = event.clientX
-    pointerLastY = event.clientY
-
-    if (options.isSpinInspect.value) {
-      inspectRotY += stepX * 0.015
-      inspectRotX = THREE.MathUtils.clamp(inspectRotX + stepY * 0.009, -0.5, 0.5)
-    } else {
-      const totalDx = event.clientX - pointerStartX
-      swipeOffsetWorld = THREE.MathUtils.clamp(totalDx * 0.004, -0.75, 0.75)
-    }
+    const totalDx = event.clientX - pointerStartX
+    swipeOffsetWorld = THREE.MathUtils.clamp(totalDx * 0.004, -0.75, 0.75)
   }
 
   const handlePointerUp = (event: PointerEvent) => {
@@ -802,12 +773,12 @@ export const useSwitchCaseCarousel = (options: UseSwitchCaseCarouselOptions) => 
           const hitIndex = hit.object.userData.caseIndex as number
           if (hitIndex !== options.activeIndex.value) {
             options.onSelectIndex(hitIndex)
-          } else if (!options.isSpinInspect.value) {
+          } else {
             options.onOpenActiveCase?.()
           }
         }
       }
-    } else if (!options.isSpinInspect.value && options.items.value.length > 1) {
+    } else if (options.items.value.length > 1) {
       const count = options.items.value.length
       if (totalDx < -SWIPE_THRESHOLD_PX) {
         options.onSelectIndex((options.activeIndex.value + 1) % count)
@@ -864,8 +835,6 @@ export const useSwitchCaseCarousel = (options: UseSwitchCaseCarouselOptions) => 
     const width = container.clientWidth || 360
     const height = container.clientHeight || 260
     camera = new THREE.PerspectiveCamera(CAMERA_FOV, width / height, 0.1, 50)
-    camera.position.set(0, 0.06, 5)
-    camera.lookAt(0, -0.02, 0)
     updateCameraAspect(width, height)
 
     timer = new THREE.Timer()
@@ -898,7 +867,7 @@ export const useSwitchCaseCarousel = (options: UseSwitchCaseCarouselOptions) => 
     })
 
     // Soft elliptical floor contact shadow + glowing studio pedestal ring beneath active case
-    const shadowGeo = new THREE.PlaneGeometry(1.75, 0.85)
+    const shadowGeo = new THREE.PlaneGeometry(PEDESTAL_RING_WIDTH * 0.9, PEDESTAL_RING_DEPTH * 0.9)
     const shadowMat = new THREE.MeshBasicMaterial({
       map: createSoftShadowTexture(),
       transparent: true,
@@ -906,10 +875,10 @@ export const useSwitchCaseCarousel = (options: UseSwitchCaseCarouselOptions) => 
     })
     shadowMesh = new THREE.Mesh(shadowGeo, shadowMat)
     shadowMesh.rotation.x = -Math.PI / 2
-    shadowMesh.position.set(0, -1.03, 0.55)
+    shadowMesh.position.set(0, FLOOR_Y - 0.01, ACTIVE_CASE_Z)
     scene.add(shadowMesh)
 
-    const pedestalGeo = new THREE.PlaneGeometry(1.9, 0.95)
+    const pedestalGeo = new THREE.PlaneGeometry(PEDESTAL_RING_WIDTH, PEDESTAL_RING_DEPTH)
     const pedestalMat = new THREE.MeshBasicMaterial({
       map: createPedestalRingTexture(),
       color: targetRimColor.clone(),
@@ -920,7 +889,7 @@ export const useSwitchCaseCarousel = (options: UseSwitchCaseCarouselOptions) => 
     })
     pedestalRingMesh = new THREE.Mesh(pedestalGeo, pedestalMat)
     pedestalRingMesh.rotation.x = -Math.PI / 2
-    pedestalRingMesh.position.set(0, -1.02, ACTIVE_CASE_Z)
+    pedestalRingMesh.position.set(0, FLOOR_Y, ACTIVE_CASE_Z)
     scene.add(pedestalRingMesh)
 
     // 4-point Shiny star sparkle particles
@@ -991,15 +960,6 @@ export const useSwitchCaseCarousel = (options: UseSwitchCaseCarouselOptions) => 
     () => options.activeIndex.value,
     () => {
       updateActiveColors()
-    }
-  )
-
-  watch(
-    () => options.isSpinInspect.value,
-    (spinning) => {
-      if (spinning) {
-        resetInspectRotation()
-      }
     }
   )
 

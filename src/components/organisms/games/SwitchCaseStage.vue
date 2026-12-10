@@ -88,35 +88,11 @@
       </svg>
     </div>
 
-    <!-- Floating Frosted HUD -->
-    <div
-      class="switch-stage__hud"
-      :class="{ 'switch-stage__chrome--hidden': isChromeHidden }"
-    >
-      <button
-        v-if="isWebGLSupported"
-        type="button"
-        class="frosted-pill switch-stage__spin-btn"
-        :style="{ borderColor: isSpinInspect ? activeAccent : undefined }"
-        :aria-pressed="isSpinInspect"
-        :aria-label="isSpinInspect ? 'Exit 360° spin' : '360° spin'"
-        :tabindex="isChromeHidden ? -1 : 0"
-        @click="toggleSpinInspect"
-      >
-        <span
-          class="switch-stage__spin-dot"
-          :style="{ backgroundColor: isSpinInspect ? activeAccent : 'rgba(255, 255, 255, 0.45)' }"
-        />
-        <span>{{ isSpinInspect ? 'Done' : '360°' }}</span>
-      </button>
-    </div>
-
     <!-- Three.js WebGL Stage (or 3D CSS Fallback when WebGL is unavailable) -->
     <div
       v-if="isWebGLSupported"
       ref="canvasHostRef"
       class="switch-stage__canvas-host"
-      :class="{ 'switch-stage__canvas-host--inspect': isSpinInspect }"
       @pointerdown="handlePointerDown"
       @pointermove="handlePointerMove"
       @pointerup="handlePointerUp"
@@ -148,7 +124,10 @@
               boxShadow: `0 16px 34px rgba(0, 0, 0, 0.6), 0 0 24px ${activeGlow}`
             }"
           >
-            <span class="fallback-case__top">
+            <span
+              v-if="!activeCoverUrl"
+              class="fallback-case__top"
+            >
               <span
                 class="fallback-case__switch-badge"
                 aria-hidden="true"
@@ -165,7 +144,16 @@
               </span>
             </span>
 
-            <span class="fallback-case__art">
+            <img
+              v-if="activeCoverUrl"
+              class="fallback-case__cover"
+              :src="activeCoverUrl"
+              :alt="`${activeItem.game.displayName} box art`"
+            />
+            <span
+              v-else
+              class="fallback-case__art"
+            >
               <img
                 :src="getPokemonSpriteUrl(activeItem.visual.mascotIds[0] ?? 25, 'artwork')"
                 :alt="activeItem.game.displayName"
@@ -248,7 +236,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, toRef, watch } from 'vue'
-import { GAME_ICONS } from '@/constants/referenceData'
+import { GAME_ICONS, getGameCoverUrls } from '@/constants/referenceData'
 import { getPokemonSpriteUrl } from '@/utils/helpers'
 import { getCaseAccent, getCaseGlow } from '@/utils/switchCaseTexture'
 import {
@@ -289,7 +277,6 @@ const emit = defineEmits<{
 const stageRef = ref<HTMLElement | null>(null)
 const canvasHostRef = ref<HTMLElement | null>(null)
 const fallbackBtnRef = ref<HTMLButtonElement | null>(null)
-const isSpinInspect = ref(false)
 const fallbackProgress = ref(props.flipState === 'back' ? 1 : 0)
 let fallbackFlipTimer: ReturnType<typeof setInterval> | null = null
 
@@ -302,6 +289,7 @@ const fallbackBoxStyle = computed(() => {
   return { transform: `rotateY(${deg.toFixed(2)}deg)` }
 })
 
+const activeCoverUrl = computed(() => (activeItem.value ? getGameCoverUrls(activeItem.value.game)?.[0] : undefined))
 const activeAccent = computed(() => getCaseAccent(activeItem.value))
 const activeGlow = computed(() => getCaseGlow(activeItem.value))
 
@@ -327,13 +315,8 @@ const selectNext = () => {
   selectIndex(props.activeIndex + 1)
 }
 
-const toggleSpinInspect = () => {
-  if (props.flipState !== 'front') return
-  isSpinInspect.value = !isSpinInspect.value
-}
-
 const requestOpenActive = () => {
-  if (props.flipState !== 'front' || isSpinInspect.value || !activeItem.value) return
+  if (props.flipState !== 'front' || !activeItem.value) return
   emit('openActive')
 }
 
@@ -393,7 +376,6 @@ const {
   stageRef,
   items: toRef(props, 'items'),
   activeIndex: toRef(props, 'activeIndex'),
-  isSpinInspect,
   flipState: toRef(props, 'flipState'),
   paused: toRef(props, 'paused'),
   onSelectIndex: selectIndex,
@@ -577,32 +559,6 @@ onBeforeUnmount(() => {
       opacity 0.3s ease;
   }
 
-  &__hud {
-    position: absolute;
-    top: 12px;
-    right: 12px;
-    z-index: 4;
-    transition: opacity 0.2s ease;
-  }
-
-  &__spin-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-weight: 600;
-
-    &:active {
-      transform: scale(0.96);
-    }
-  }
-
-  &__spin-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 9999px;
-    transition: background-color 0.2s ease;
-  }
-
   &__canvas-host {
     position: relative;
     z-index: 2;
@@ -615,11 +571,6 @@ onBeforeUnmount(() => {
 
     &:active {
       cursor: grabbing;
-    }
-
-    // Let vertical drags tilt the case instead of scrolling the page while inspecting
-    &--inspect {
-      touch-action: none;
     }
   }
 
@@ -793,6 +744,20 @@ onBeforeUnmount(() => {
       height: 22px;
       object-fit: contain;
     }
+  }
+
+  // Official box art fills the whole face; the progress footer sits over its bottom edge
+  &__cover {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  &__footer {
+    position: relative;
+    margin-top: auto;
   }
 
   &__art {

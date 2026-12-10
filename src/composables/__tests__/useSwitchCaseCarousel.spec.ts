@@ -17,6 +17,12 @@ describe('useSwitchCaseCarousel layout', () => {
     expect(getCasePose(-3).scale).toBe(0)
   })
 
+  it('turns every visible case so its spine (the -x face) faces the camera', () => {
+    for (const diff of [-1, 0, 1]) {
+      expect(getCasePose(diff).rotY).toBeGreaterThan(0)
+    }
+  })
+
   it('moves the camera back on narrow canvases so the peeking neighbours still fit', () => {
     const square = getCameraDistance(1)
     expect(getCameraDistance(1.8)).toBe(square)
