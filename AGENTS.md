@@ -31,14 +31,14 @@ Mobile-first Progressive Web App (PWA) for tracking Shiny Pokémon collections a
 - `src/App.vue` — Root `100dvh` grid (`NavbarLayout` / `RouterView` with `keep-alive` / `FooterLayout`) + global `<el-drawer>` registry.
 - `src/router/index.ts` — Routes: `/` (`Home`), `/national-dex` (`NationalDex`), `/game-dex` (`GameDexList`), `/game-dex/:pokedexName` (`GameDexDetail`), `/settings` (`Settings`).
 - `src/views/` — Top-level tab views use a leading `_` (`_HomeView.vue`, `_NationalDexView.vue`, `_GameDexView.vue`, `_SettingsView.vue`); detail view is `GameDexDetailView.vue`.
-- `src/components/` — Atomic Design: `atoms/`, `molecules/cards/`, `organisms/layouts/`, `organisms/drawers/`.
-- `src/stores/` — Pinia setup stores: `pokeApiData.ts`, `caughtPokemon.ts`, `filterQueries.ts`, `bottomDrawer.ts`, `userPreferences/{theme,layout}.ts`.
-- `src/composables/useFilteredPokedex.ts` — Reactive filter/search/sort pipeline and per-dex filter hydration.
+- `src/components/` — Atomic Design: `atoms/`, `molecules/{cards,settings}/`, `organisms/{layouts,drawers,modals,settings}/`.
+- `src/stores/` — Pinia setup stores: `pokeApiData.ts`, `caughtPokemon.ts`, `filterQueries.ts`, `bottomDrawer.ts`, `confirmDialog.ts`, `userPreferences/{theme,layout,settings}.ts`.
+- `src/composables/` — `useFilteredPokedex.ts` (filter/search/sort pipeline, per-dex filter hydration), `useSettingsActions.ts` (Settings backup/import, cache clear, resets behind the confirm dialog).
 - `src/constants/referenceData.ts` — `REGIONS`, `TYPES`, `GAME_ICONS`, `ALL_POKEDEX_GROUPS`, `DEX_GROUPS`, and lookup helpers.
 - `src/utils/helpers.ts` — `normalizePokemonEntry`, `formatLegacyPokemonName`, `getPokemonSpriteUrl`, custom `debounce`.
 - `src/utils/localStorageDB/dexFilters.ts` — Per-dex filter persistence (`pokedex/dex-filters`).
 - `src/styles/` — `reset.scss` and `variable.scss` (auto-injected into all SCSS).
-- `src/types/index.ts` — Shared domain types (`Theme`, `DexGroup`, `SortOption`, `SpriteType`, `PokemonEntry`, `StructuredPokemonData`, `CaughtEntry`, `DrawerComponentName`).
+- `src/types/index.ts` — Shared domain types (`Theme`, `DexGroup`, `PokemonEntry`, `CaughtByGroup`, `UserPreferences`, `AppBackupPayload`, `DrawerComponentName`, …).
 - `scripts/` — `generate-pokemon-data.js` and `sync-skills.js`.
 - `docs/` — Deeper references: [docs/architecture.md](docs/architecture.md) and [docs/data-and-storage.md](docs/data-and-storage.md).
 

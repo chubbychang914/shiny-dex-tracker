@@ -67,10 +67,11 @@ flowchart TD
 
 - `src/components/atoms/` — `BaseButton.vue`
 - `src/components/molecules/cards/` — `PokemonCard.vue`, `TrackProgressCard.vue`
-- `src/components/molecules/settings/` — `SettingsSection.vue`, `SettingsRow.vue`, `SettingsToggle.vue`, `TrainerProfileCard.vue`, `AppearancePreviewCard.vue`
+- `src/components/molecules/settings/` — `SettingsSection.vue`, `SettingsRow.vue`, `SettingsToggle.vue`, `SettingsSegmentedControl.vue`, `TrainerProfileCard.vue`, `AppearancePreviewCard.vue`
 - `src/components/organisms/layouts/` — `NavbarLayout.vue`, `FooterLayout.vue`, `DexLayout.vue`, `NoDataLayout.vue`
 - `src/components/organisms/drawers/` — `AdvancedFilters.vue`
 - `src/components/organisms/modals/` — `ConfirmDialog.vue`
+- `src/components/organisms/settings/` — `AppearanceSettings.vue`, `HomeRulesSettings.vue`, `DataStorageSettings.vue`, `AboutSettings.vue` (sections composed by `_SettingsView.vue`; Data & Storage actions live in `src/composables/useSettingsActions.ts` and report back via a `status` event to the view's banner)
 
 ### `DexLayout.vue` Infinite Scroll Mechanics
 - Renders `INITIAL_BATCH_SIZE = 36` cards initially and increments by `ITEMS_PER_BATCH = 24` when the bottom `.sentinel` intersects `.pokemon-cards-container` (`rootMargin: '200px'`).

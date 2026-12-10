@@ -13,8 +13,11 @@ Reference `docs/architecture.md` for route, layout, and store diagrams.
 ## Component Placement (Atomic Design)
 - `src/components/atoms/` — Reusable low-level UI primitives (e.g., `BaseButton.vue`).
 - `src/components/molecules/cards/` — Composite cards (`PokemonCard.vue`, `TrackProgressCard.vue`).
+- `src/components/molecules/settings/` — Settings building blocks (`SettingsSection`, `SettingsRow`, `SettingsToggle`, `SettingsSegmentedControl`, `TrainerProfileCard`, `AppearancePreviewCard`).
 - `src/components/organisms/layouts/` — Page/section layouts (`NavbarLayout.vue`, `FooterLayout.vue`, `DexLayout.vue`, `NoDataLayout.vue`).
 - `src/components/organisms/drawers/` — Content rendered inside the global bottom drawer (`AdvancedFilters.vue`).
+- `src/components/organisms/modals/` — Global modals (`ConfirmDialog.vue`, driven by `useConfirmDialogStore`).
+- `src/components/organisms/settings/` — One component per Settings section; `_SettingsView.vue` only composes them and owns the status banner. Put new settings in the matching section, not the view.
 - `src/views/` — Route-level views:
   - Top-level bottom-tab routes use a leading underscore: `_HomeView.vue`, `_NationalDexView.vue`, `_GameDexView.vue`, `_SettingsView.vue`.
   - Nested detail routes omit the underscore: `GameDexDetailView.vue`.
