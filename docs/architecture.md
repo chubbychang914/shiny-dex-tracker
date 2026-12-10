@@ -28,7 +28,7 @@ flowchart TD
 
 1. Imports `styles/tokens.scss` once, then registers selective Element Plus components (`ElDrawer`, `ElInput`) with per-component CSS imports. Icons are local (`atoms/AppIcon.vue`).
 2. Installs Pinia (`createPinia()`).
-3. Eagerly initializes `useThemeStore()` (an inline script in `index.html` already applied the saved `data-theme`/`data-ball` before first paint).
+3. Eagerly initializes `useThemeStore()` (an inline script in `index.html` already applied the saved `data-theme` and `theme-color` meta before first paint).
 4. Starts `void pokeApiDataStore.initData()` asynchronously so the UI mounts immediately without waiting on JSON parsing.
 5. Installs Vue Router and mounts `App.vue`.
 
@@ -59,7 +59,7 @@ flowchart TD
 | `useFilterQueriesStore` | `src/stores/filterQueries.ts` | Active search query, sort option, selected origin regions, and selected types | Synced per dex via `src/utils/localStorageDB/dexFilters.ts` |
 | `useBottomDrawerStore` | `src/stores/bottomDrawer.ts` | Controls global bottom drawer open state, height (`drawerSize`), and active component key | None |
 | `useConfirmDialogStore` | `src/stores/confirmDialog.ts` | Promise-based global confirmation modal state (`ConfirmDialog.vue`) | None |
-| `useThemeStore` | `src/stores/userPreferences/theme.ts` | Ball (`currentTheme` → `<html data-ball>`) and mode (`themeMode` system/light/dark → resolved `<html data-theme>`, live `prefers-color-scheme`) | `localStorage` (`theme`, `theme-mode`) |
+| `useThemeStore` | `src/stores/userPreferences/theme.ts` | Mode (`themeMode` light/dark → `<html data-theme>` and `<meta name="theme-color">` from `--surface-0`) | `localStorage` (`theme-mode`) |
 | `useLayoutStore` | `src/stores/userPreferences/layout.ts` | PC Box density (`default` 4×4 / 16 vs. `mini` 30-Pokémon box) | `localStorage` (`pokedex/grid-layout`) |
 | `useDexBoxStore` | `src/stores/dexBox.ts` | Per-dex active PC Box index, Quick Box Jump context, and 3D inspect target | Session memory |
 | `useUserPreferencesStore` | `src/stores/userPreferences/settings.ts` | Appearance options, Pokémon HOME tracking rules, visible games, and trainer profile | `localStorage` (`pokedex/user-preferences-v1`) |
@@ -86,5 +86,4 @@ flowchart TD
 
 - `vite.config.ts` globally injects `@use "@/styles/variable.scss" as *;` into every SCSS block.
 - Design tokens come from the Shiny Dex design system (https://claude.ai/artifact/HM6UkPiLHMSfHNp4hDwjEh) and live as CSS custom properties in `src/styles/tokens.scss`, generated from `design-system/tokens.json` by `npm run ds:tokens` (see `design-system/WORKFLOW.md`) and imported once from `main.ts`. `variable.scss` holds only SCSS aliases (`$Surface0`, `$Ink`, `$Accent`, …) and mixins, so it emits no CSS per component.
-- Mode: `[data-theme="dark"]` (also `:root`) and `[data-theme="light"]` set surfaces, ink and semantic colours.
-- Ball: `[data-ball="<id>"]` remaps `--accent`, `--accent-pressed`, `--on-accent`, `--accent-ink`, `--accent-soft`, `--ball-trim` to that ball's tokens. It works on any element, which is how `BallMark` previews other balls. To add a ball: add its six tokens to `design-system/tokens.json` and run `npm run ds:tokens`, then add its id to `BallTheme`, `BALL_THEMES` and the `index.html` pre-paint script.
+- Mode: `[data-theme="light"]` (also `:root`, the fallback) and `[data-theme="dark"]` set surfaces, ink and semantic colours. The accent is a fixed Poké Ball red; there is no ball layer.

@@ -4,7 +4,6 @@
 
     <SettingsRow
       title="Mode"
-      description="System follows your device setting"
       stacked
     >
       <SettingsSegmentedControl
@@ -12,35 +11,6 @@
         :options="modeOptions"
         @update:model-value="themeStore.setThemeMode"
       />
-    </SettingsRow>
-
-    <SettingsRow
-      title="Poké Ball"
-      :badge="`${BALL_THEMES.length} balls`"
-      stacked
-    >
-      <div
-        class="theme-grid"
-        role="radiogroup"
-        aria-label="Poké Ball"
-      >
-        <button
-          v-for="ball in BALL_THEMES"
-          :key="ball.id"
-          type="button"
-          role="radio"
-          class="theme-swatch"
-          :class="{ 'theme-swatch--active': themeStore.currentTheme === ball.id }"
-          :aria-checked="themeStore.currentTheme === ball.id"
-          @click="themeStore.setTheme(ball.id)"
-        >
-          <BallMark
-            :ball="ball.id"
-            :size="40"
-          />
-          <span class="theme-swatch__name">{{ ball.name }}</span>
-        </button>
-      </div>
     </SettingsRow>
 
     <SettingsRow
@@ -108,8 +78,7 @@ import SettingsRow from '@/components/molecules/settings/SettingsRow.vue'
 import SettingsToggle from '@/components/molecules/settings/SettingsToggle.vue'
 import SettingsSegmentedControl from '@/components/molecules/settings/SettingsSegmentedControl.vue'
 import AppearancePreviewCard from '@/components/molecules/settings/AppearancePreviewCard.vue'
-import BallMark from '@/components/atoms/BallMark.vue'
-import { BALL_THEMES, THEME_MODES } from '@/constants/referenceData'
+import { THEME_MODES } from '@/constants/referenceData'
 import type { GridLayoutType, SpriteType, ThemeMode } from '@/types'
 
 const themeStore = useThemeStore()
@@ -145,37 +114,6 @@ const handleToggleDimUncaught = (dimmed: boolean) => {
 </script>
 
 <style lang="scss" scoped>
-.theme-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
-  gap: $Space2;
-}
-
-.theme-swatch {
-  display: grid;
-  justify-items: center;
-  gap: $Space2;
-  padding: $Space3 $Space1;
-  border-radius: $RadiusMd;
-  border: 1px solid $Border;
-  background-color: $Surface0;
-  color: $Ink;
-  @include pressable;
-  @include focus-ring;
-
-  &--active {
-    border-color: $AccentInk;
-    box-shadow: inset 0 0 0 1px $AccentInk;
-    background-color: $AccentSoft;
-  }
-
-  &__name {
-    @include text-caption;
-    font-weight: 600;
-    text-align: center;
-  }
-}
-
 .sprite-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

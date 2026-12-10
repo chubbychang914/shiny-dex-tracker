@@ -8,23 +8,18 @@ Shiny Dex is a mobile-first tracker for shiny Pokémon collections. The interfac
 - **Shiny is earned.** `shiny` gold is only for shiny marks and completed dexes/boxes, never for general highlights.
 - **Thumb-first.** Controls are at least `size-tap`, primary actions sit low on the screen, and overlays are bottom sheets.
 
-## Themes: mode × ball
+## Themes: light and dark
 
-Two independent settings on `<html>`:
+There is one appearance setting, the mode, set as `data-theme` on `<html>`: `light` (the default) or `dark`. The user picks Light or Dark in Settings. It changes surfaces, ink, borders and semantic colours. With no `data-theme`, tokens fall back to light.
 
-- **Mode** is `data-theme`: `dark` or `light`. The user picks System, Light or Dark; System follows `prefers-color-scheme`. It changes surfaces, ink, borders and semantic colours.
-- **Ball** is `data-ball`: `pokeball` (default), `greatball`, `masterball`, `safariball`. It changes only `accent`, `accent-pressed`, `on-accent`, `accent-ink`, `accent-soft` and `ball-trim`, which `bundle.css` remaps to that ball's tokens (`greatball-accent`, `greatball-accent-ink` …). Any ball works in either mode.
-
-Components only ever read the semantic names (`accent`, `accent-ink` …), never a ball token directly.
-
-To add a ball, add six tokens to `tokens.json`: `<ball>-accent`, `<ball>-accent-pressed`, `<ball>-on-accent`, `<ball>-accent-ink` (dark and light), `<ball>-accent-soft` (dark and light) and `<ball>-trim`. Then add its `[data-ball]` block to the ball map in `bundle.css`, and add its id to the app's ball list. Check `<ball>-on-accent` on `<ball>-accent`, and `<ball>-accent-ink` on all three surfaces in both modes, at 4.5:1. A ball with a black or yellow top (Ultra, Quick) sets `<ball>-on-accent` to a dark ink.
+The accent is always Poké Ball red (`accent`, `accent-pressed`, `on-accent`, `accent-ink`, `accent-soft`, `ball-trim`). Only `accent-ink` and `accent-soft` change between modes.
 
 ## Colour
 
 - Page background is `surface-0`; cards, rows and groups are `surface-1`; sheets, dialogs and input tracks are `surface-2`. Don't skip a level, and don't put a surface on the same surface.
 - Body text is `ink`; secondary text, dex numbers and hints are `ink-muted`. Both hold 4.5:1 on every surface in every theme.
 - Fill with `accent` and put `on-accent` on it. When the accent is the text or icon itself (selected chip, active tab, ghost button), use `accent-ink`. `accent-soft` is only a background behind `accent-ink` or `ink`.
-- Destructive actions use `danger` text or a `danger-fill` button with `on-danger`, and always a word. In the Poké Ball theme danger and accent are both red, so the word does the work.
+- Destructive actions use `danger` text or a `danger-fill` button with `on-danger`, and always a word. Danger and accent are both red, so the word does the work.
 - `success`, `danger` and `shiny` notices always carry an icon.
 - Control outlines (inputs, chips, toggles off) use `border-strong` (3:1 in both modes). Dividers and resting card edges use `border`, which is decorative.
 
@@ -68,5 +63,5 @@ Write like a fellow collector: short, plain and specific.
 
 - Use outline icons on a 24px grid: 1.75px stroke, round caps and joins, `currentColor`. Draw them at 20px inline, 22px in the TabBar and 24px in the AppBar. The component previews show the set: search, close, filter, chevron, back, check, home, dex, games, settings, trash, grid.
 - The shiny sparkle is the only filled icon and is always `shiny` or `on-shiny`.
-- The app mark is `assets/Logo/pokeball.svg`, a full-colour Poké Ball for the PWA icon and About screen. Inside the UI, draw the ball with BallMark so it follows the theme.
+- The app mark is `assets/Logo/pokeball.svg`, a full-colour Poké Ball for the PWA icon and About screen. Inside the UI, draw the ball with BallMark so it follows the tokens.
 - Pokémon sprites come from PokeAPI at runtime. They aren't stored in this system; previews use a neutral silhouette.

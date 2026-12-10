@@ -59,10 +59,6 @@
         >Mode
         <select id="mode"></select
       ></label>
-      <label
-        >Ball
-        <select id="ball"></select
-      ></label>
     </header>
     <main id="cards"></main>
     <script type="module">
@@ -76,7 +72,6 @@
         'SegmentedControl',
         'Toggle',
         'SettingsGroup',
-        'ThemePicker',
         'SearchField',
         'AppBar',
         'TabBar',
@@ -96,14 +91,9 @@
       }
       const tokens = JSON.parse(await (await fetch('tokens.json')).text())
       const css = (await text('tokens.css')) + '\n' + (await text('components/bundle.css'))
-      const names = new Set(tokens.color.tokens.map((t) => t.name))
-      // a ball is any id with both <id>-accent and <id>-trim (same rule as scripts/build-tokens.mjs)
-      const balls = [...names].map((n) => /^(.+)-accent$/.exec(n)?.[1]).filter((id) => id && names.has(`${id}-trim`))
 
       const mode = document.getElementById('mode')
-      const ball = document.getElementById('ball')
       mode.innerHTML = tokens.color.themes.map((t) => `<option value="${t.id}">${t.name}</option>`).join('')
-      ball.innerHTML = balls.map((id) => `<option>${id}</option>`).join('')
 
       const sources = Object.fromEntries(
         await Promise.all(COMPONENTS.map(async (c) => [c, await text(`components/${c}/preview.html`)]))
@@ -119,7 +109,7 @@
           frame.style.height = `${/height=(\d+)/.exec(html)?.[1] ?? 120}px`
           frame.srcdoc = html
             .replace('<head>', `<head><style>${css}</style>`)
-            .replace('<html>', `<html data-theme="${mode.value}" data-ball="${ball.value}">`)
+            .replace('<html>', `<html data-theme="${mode.value}">`)
           const card = document.createElement('section')
           card.innerHTML = `<h2>${name}</h2>`
           card.append(frame)
@@ -127,7 +117,6 @@
         }
       }
       mode.onchange = render
-      ball.onchange = render
       render()
     </script>
   </body>

@@ -1,79 +1,10 @@
 // ******************************
 // DESIGN TOKENS — GENERATED from design-system/tokens.json. Do not edit by hand:
 // change tokens.json, then run `npm run ds:tokens`.
-// Mode: data-theme="dark|light" on <html>. Ball: data-ball="<ball id>" on <html> (or any element).
+// Mode: data-theme="light|dark" on <html>; light is the fallback when it is missing.
 // Imported once in main.ts; components read them through the SCSS aliases in variable.scss.
 // ******************************
 :root,
-[data-theme='dark'] {
-  --surface-0: #172036;
-  --surface-1: #202c47;
-  --surface-2: #2a3959;
-  --border: #394c73;
-  --border-strong: #7c92bd;
-  --ink: #eef3ff;
-  --ink-muted: #b2c2e0;
-  --accent: var(--pokeball-accent);
-  --accent-pressed: var(--pokeball-accent-pressed);
-  --on-accent: var(--pokeball-on-accent);
-  --accent-ink: var(--pokeball-accent-ink);
-  --accent-soft: var(--pokeball-accent-soft);
-  --ball-trim: var(--pokeball-trim);
-  --ball-band: #ececec;
-  --on-band: #141414;
-  --seam: #0b101d;
-  --shiny: #f5c451;
-  --on-shiny: #2a1d00;
-  --shiny-ink: #f5c451;
-  --success: #5cd69b;
-  --success-soft: rgba(76, 195, 138, 0.16);
-  --danger: #ff8080;
-  --danger-fill: #d93036;
-  --on-danger: #ffffff;
-  --danger-soft: rgba(229, 72, 77, 0.14);
-  --scrim: rgba(0, 0, 0, 0.6);
-  --focus: #ffffff;
-  --pokeball-accent: #dc1f28;
-  --pokeball-accent-pressed: #b5171f;
-  --pokeball-on-accent: #ffffff;
-  --pokeball-accent-ink: #ff8080;
-  --pokeball-accent-soft: rgba(220, 31, 40, 0.16);
-  --pokeball-trim: #dc1f28;
-  --greatball-accent: #1a6fd1;
-  --greatball-accent-pressed: #145aab;
-  --greatball-on-accent: #ffffff;
-  --greatball-accent-ink: #82b8ff;
-  --greatball-accent-soft: rgba(26, 111, 209, 0.22);
-  --greatball-trim: #e2343a;
-  --masterball-accent: #7b2fa0;
-  --masterball-accent-pressed: #64247f;
-  --masterball-on-accent: #ffffff;
-  --masterball-accent-ink: #d1a3ff;
-  --masterball-accent-soft: rgba(123, 47, 160, 0.26);
-  --masterball-trim: #e05a9b;
-  --safariball-accent: #4c7a2e;
-  --safariball-accent-pressed: #3c6224;
-  --safariball-on-accent: #ffffff;
-  --safariball-accent-ink: #9bde6a;
-  --safariball-accent-soft: rgba(76, 122, 46, 0.26);
-  --safariball-trim: #c9a64a;
-  --meadow-panel: rgba(28, 39, 64, 0.84);
-  --meadow-dock: rgba(24, 34, 58, 0.82);
-  --meadow-border: rgba(145, 175, 235, 0.24);
-  --meadow-shadow: rgba(5, 8, 18, 0.45);
-  --meadow-tree-light: #3e6b4c;
-  --meadow-tree-mid: #2c4e38;
-  --meadow-tree-dark: #1c3326;
-  --meadow-trunk: #4f3524;
-  --meadow-roof: #2a5394;
-  --meadow-roof-hi: #4b7bc4;
-  --meadow-roof-dk: #1b3869;
-  --meadow-wall: #cad4eb;
-  --meadow-wall-shade: #95a5c7;
-  --meadow-window: #ffe28a;
-  --shadow-raised: 0 2px 8px rgba(0, 0, 0, 0.35);
-  --shadow-overlay: 0 -8px 32px rgba(0, 0, 0, 0.5);
-}
 [data-theme='light'] {
   --surface-0: #a0bff2;
   --surface-1: #f4f7ff;
@@ -82,26 +13,26 @@
   --border-strong: #53658a;
   --ink: #162038;
   --ink-muted: #2e3e61;
-  --accent-ink: var(--pokeball-accent-ink);
-  --accent-soft: var(--pokeball-accent-soft);
+  --accent: #dc1f28;
+  --accent-pressed: #b5171f;
+  --on-accent: #ffffff;
+  --accent-ink: #960e16;
+  --accent-soft: rgba(220, 31, 40, 0.1);
+  --ball-trim: #dc1f28;
   --ball-band: #ffffff;
+  --on-band: #141414;
   --seam: #1a243b;
+  --shiny: #f5c451;
+  --on-shiny: #2a1d00;
   --shiny-ink: #785200;
   --success: #176b40;
   --success-soft: rgba(31, 122, 77, 0.1);
   --danger: #b71c1c;
   --danger-fill: #c62828;
+  --on-danger: #ffffff;
   --danger-soft: rgba(198, 40, 40, 0.08);
   --scrim: rgba(20, 20, 20, 0.4);
   --focus: #1a1a1a;
-  --pokeball-accent-ink: #960e16;
-  --pokeball-accent-soft: rgba(220, 31, 40, 0.1);
-  --greatball-accent-ink: #0d4287;
-  --greatball-accent-soft: rgba(26, 111, 209, 0.1);
-  --masterball-accent-ink: #5a1e7a;
-  --masterball-accent-soft: rgba(123, 47, 160, 0.1);
-  --safariball-accent-ink: #284f14;
-  --safariball-accent-soft: rgba(76, 122, 46, 0.12);
   --meadow-panel: rgba(244, 247, 255, 0.84);
   --meadow-dock: rgba(235, 243, 255, 0.78);
   --meadow-border: rgba(255, 255, 255, 0.72);
@@ -118,6 +49,43 @@
   --meadow-window: #9dd4ff;
   --shadow-raised: 0 1px 3px rgba(20, 20, 20, 0.12);
   --shadow-overlay: 0 -8px 32px rgba(20, 20, 20, 0.16);
+}
+[data-theme='dark'] {
+  --surface-0: #172036;
+  --surface-1: #202c47;
+  --surface-2: #2a3959;
+  --border: #394c73;
+  --border-strong: #7c92bd;
+  --ink: #eef3ff;
+  --ink-muted: #b2c2e0;
+  --accent-ink: #ff8080;
+  --accent-soft: rgba(220, 31, 40, 0.16);
+  --ball-band: #ececec;
+  --seam: #0b101d;
+  --shiny-ink: #f5c451;
+  --success: #5cd69b;
+  --success-soft: rgba(76, 195, 138, 0.16);
+  --danger: #ff8080;
+  --danger-fill: #d93036;
+  --danger-soft: rgba(229, 72, 77, 0.14);
+  --scrim: rgba(0, 0, 0, 0.6);
+  --focus: #ffffff;
+  --meadow-panel: rgba(28, 39, 64, 0.84);
+  --meadow-dock: rgba(24, 34, 58, 0.82);
+  --meadow-border: rgba(145, 175, 235, 0.24);
+  --meadow-shadow: rgba(5, 8, 18, 0.45);
+  --meadow-tree-light: #3e6b4c;
+  --meadow-tree-mid: #2c4e38;
+  --meadow-tree-dark: #1c3326;
+  --meadow-trunk: #4f3524;
+  --meadow-roof: #2a5394;
+  --meadow-roof-hi: #4b7bc4;
+  --meadow-roof-dk: #1b3869;
+  --meadow-wall: #cad4eb;
+  --meadow-wall-shade: #95a5c7;
+  --meadow-window: #ffe28a;
+  --shadow-raised: 0 2px 8px rgba(0, 0, 0, 0.35);
+  --shadow-overlay: 0 -8px 32px rgba(0, 0, 0, 0.5);
 }
 :root {
   --space-1: 4px;
@@ -141,54 +109,16 @@
   --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 }
 
-// Ball map: remaps the semantic accent tokens to the selected ball.
-:root[data-ball='pokeball'],
-[data-ball='pokeball'] {
-  --accent: var(--pokeball-accent);
-  --accent-pressed: var(--pokeball-accent-pressed);
-  --on-accent: var(--pokeball-on-accent);
-  --accent-ink: var(--pokeball-accent-ink);
-  --accent-soft: var(--pokeball-accent-soft);
-  --ball-trim: var(--pokeball-trim);
-}
-:root[data-ball='greatball'],
-[data-ball='greatball'] {
-  --accent: var(--greatball-accent);
-  --accent-pressed: var(--greatball-accent-pressed);
-  --on-accent: var(--greatball-on-accent);
-  --accent-ink: var(--greatball-accent-ink);
-  --accent-soft: var(--greatball-accent-soft);
-  --ball-trim: var(--greatball-trim);
-}
-:root[data-ball='masterball'],
-[data-ball='masterball'] {
-  --accent: var(--masterball-accent);
-  --accent-pressed: var(--masterball-accent-pressed);
-  --on-accent: var(--masterball-on-accent);
-  --accent-ink: var(--masterball-accent-ink);
-  --accent-soft: var(--masterball-accent-soft);
-  --ball-trim: var(--masterball-trim);
-}
-:root[data-ball='safariball'],
-[data-ball='safariball'] {
-  --accent: var(--safariball-accent);
-  --accent-pressed: var(--safariball-accent-pressed);
-  --on-accent: var(--safariball-on-accent);
-  --accent-ink: var(--safariball-accent-ink);
-  --accent-soft: var(--safariball-accent-soft);
-  --ball-trim: var(--safariball-trim);
-}
-
 :root {
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --dur-fast: 150ms;
   --dur-base: 220ms;
   --dur-sheet: 260ms;
-  color-scheme: dark;
+  color-scheme: light;
 }
 
-[data-theme='light'] {
-  color-scheme: light;
+[data-theme='dark'] {
+  color-scheme: dark;
 }
 
 @media (prefers-reduced-motion: reduce) {

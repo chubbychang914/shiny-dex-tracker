@@ -67,5 +67,5 @@ Run the checks relevant to your change (and at least a smoke pass across core ro
    - Click `Reset` and verify defaults restore.
 5. **Grid Layout & Themes**:
    - Toggle default (3-col) vs. mini (6-col) grid layout via the navbar layout icon and scroll to confirm infinite-scroll batch loading works smoothly.
-   - Visit `/settings` -> switch Mode (System/Light/Dark) and Poké Ball (Poké/Great/Master/Safari) -> confirm `<html data-theme>` and `data-ball` update, app bar/cards/caught halves recolor, and both survive a reload.
+   - Visit `/settings` -> switch Mode (Light/Dark) -> confirm `<html data-theme>` and `<meta name="theme-color">` update, surfaces recolor, and the choice survives a reload.
 6. **Cleanup**: Stop the dev server process once verification completes.

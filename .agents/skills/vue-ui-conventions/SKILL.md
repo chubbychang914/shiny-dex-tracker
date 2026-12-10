@@ -55,10 +55,10 @@ If you use a new Element Plus component in any template, you **must** import its
 ## Theming & Global SCSS
 - `vite.config.ts` auto-injects `@use "@/styles/variable.scss" as *;` into every SCSS block—do **not** manually re-import `variable.scss`.
 - The Shiny Dex design system (https://claude.ai/artifact/HM6UkPiLHMSfHNp4hDwjEh) is the source of truth: read its README before building UI. Its versioned copy is `design-system/` (brand book `README.md`, component guidelines). `src/styles/tokens.scss` is generated from `design-system/tokens.json`: change tokens there and run `npm run ds:tokens` (it also checks contrast), never edit `tokens.scss` by hand.
-- Appearance = **mode × ball**. `useThemeStore` sets `<html data-theme="dark|light">` (from `themeMode`: system/light/dark) and `<html data-ball="pokeball|greatball|masterball|safariball">` (from `currentTheme`), persisted to `theme-mode` and `theme`.
+- Appearance = **mode only**. `useThemeStore` sets `<html data-theme="light|dark">` from `themeMode` (persisted to `theme-mode`, default light) and syncs `<meta name="theme-color">`. The accent is always Poké Ball red; there are no ball themes.
 - Use the semantic SCSS aliases: surfaces `$Surface0` (page) → `$Surface1` (cards, rows) → `$Surface2` (sheets, dialogs, inputs); text `$Ink`/`$InkMuted`; accent fills `$Accent` + `$OnAccent`, accent text `$AccentInk`, tints `$AccentSoft`; `$Border` (dividers) vs `$BorderStrong` (control outlines); `$Shiny` only for shiny/completion; `$Danger*` always with a word. Spacing `$Space1–7`, radii `$RadiusSm/Md/Lg/Sheet/Pill`, `$SizeTap` minimum targets.
-- Use the type mixins (`@include text-title`, `text-heading`, `text-body`, `text-label`, `text-caption`, `text-dex-number`, `text-overline`) plus `focus-ring` and `pressable`. No raw hex, and never reference a ball-specific token (`--greatball-accent`) from a component.
-- `BallMark` (atom) draws the ball from tokens; pass `ball` to preview a specific one. Copy is sentence case; dex numbers are zero-padded to 4 digits.
+- Use the type mixins (`@include text-title`, `text-heading`, `text-body`, `text-label`, `text-caption`, `text-dex-number`, `text-overline`) plus `focus-ring` and `pressable`. No raw hex in components.
+- `BallMark` (atom) draws the Poké Ball from tokens. Copy is sentence case; dex numbers are zero-padded to 4 digits.
 
 ## Mobile-First Layout & `DexLayout.vue` PC Box Pagination
 - Root shell (`App.vue`) uses `display: grid; grid-template-rows: auto 1fr auto; height: 100dvh; overflow: hidden;` with `@include meadow-ground` behind transparent scrolling views and the floating frosted pill `FooterLayout.vue` dock.
