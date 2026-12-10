@@ -66,17 +66,13 @@
 import BallMark from '@/components/atoms/BallMark.vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import {
-  ALL_POKEDEX_GROUPS,
-  GAME_CASE_VISUALS,
-  GAME_GROUP_LIST,
-  isExcludedByHomeStrict
-} from '@/constants/referenceData'
+import { ALL_POKEDEX_GROUPS, GAME_CASE_VISUALS, GAME_GROUP_LIST } from '@/constants/referenceData'
 import { useCaughtPokemonStore } from '@/stores/caughtPokemon'
 import { usePokeApiDataStore } from '@/stores/pokeApiData'
 import { useUserPreferencesStore } from '@/stores/userPreferences/settings'
 import type { AllPokedexGroupsItem, GameCaseVisualMeta, GameGroupMeta } from '@/types'
-import type { CaseProgressSnapshot } from '@/utils/switchCaseTexture'
+import { prefersReducedMotion, toPercent } from '@/utils/helpers'
+import { getCaseAccent, getCaseGlow, type CaseProgressSnapshot } from '@/utils/switchCaseTexture'
 import {
   computeMorphFrame,
   type CaseFlipState,
@@ -113,11 +109,6 @@ const stageRef = ref<InstanceType<typeof SwitchCaseStage> | null>(null)
 const statsLayerRef = ref<HTMLElement | null>(null)
 const morphRimRef = ref<HTMLElement | null>(null)
 
-const prefersReducedMotion = () =>
-  typeof window !== 'undefined' &&
-  typeof window.matchMedia === 'function' &&
-  window.matchMedia('(prefers-reduced-motion: reduce)').matches
-
 // ******************************
 // COMPUTED
 // ******************************
@@ -140,11 +131,7 @@ const visibleGameChapters = computed<GameChapterEntry[]>(() => {
       for (const dex of dexList) {
         if (isLoaded) {
           dexProgressMap[dex.pokedexName] = caughtPokemonStore.getDexProgress(dex.pokedexName)
-          const entries = pokeApiDataStore.getPokemonListByDex(dex.pokedexName)
-          for (const entry of entries) {
-            if (useStrictHome && isExcludedByHomeStrict(dex.pokedexName, entry.id)) {
-              continue
-            }
+          for (const entry of pokeApiDataStore.getCountedDexEntries(dex.pokedexName)) {
             if (!uniqueIds.has(entry.id)) {
               uniqueIds.add(entry.id)
               if (caughtPokemonStore.isCaught(game.group, entry.id)) {
@@ -162,7 +149,7 @@ const visibleGameChapters = computed<GameChapterEntry[]>(() => {
 
       const total = isLoaded ? uniqueIds.size : fallbackTotal
       const caught = isLoaded ? uniqueCaught : Math.min(total, caughtPokemonStore.getGroupCaughtCount(game.group))
-      const percent = total > 0 ? Math.min(100, Math.round((caught / total) * 100)) : 0
+      const percent = toPercent(caught, total)
 
       return {
         game,
@@ -204,17 +191,8 @@ const activeIndex = computed({
 const activeChapter = computed(() => visibleGameChapters.value[activeIndex.value])
 const isMorphing = computed(() => flipState.value === 'flipping-to-back' || flipState.value === 'flipping-to-front')
 
-const activeAccent = computed(() => {
-  const chapter = activeChapter.value
-  if (!chapter) return '#f5c451'
-  return chapter.groupProgress.percent >= 100 ? '#f5c451' : chapter.visual.accentColor
-})
-
-const activeGlow = computed(() => {
-  const chapter = activeChapter.value
-  if (!chapter) return 'rgba(245, 196, 81, 0.3)'
-  return chapter.groupProgress.percent >= 100 ? 'rgba(245, 196, 81, 0.36)' : chapter.visual.glowColor
-})
+const activeAccent = computed(() => getCaseAccent(stageItems.value[activeIndex.value]))
+const activeGlow = computed(() => getCaseGlow(stageItems.value[activeIndex.value]))
 
 // ******************************
 // METHODS
@@ -234,7 +212,8 @@ const getFallbackRect = (): CaseScreenRect => {
   }
 }
 
-const applyMorphFrame = (progress: number, rect: CaseScreenRect | null) => {
+// `rect` defaults to the active case's on-screen rect
+const applyMorphFrame = (progress: number, rect: CaseScreenRect | null = null) => {
   const layer = statsLayerRef.value
   const rim = morphRimRef.value
   if (!layer) return
@@ -305,7 +284,7 @@ const handleOpenActiveCase = () => {
   }
   flipState.value = 'flipping-to-back'
   nextTick(() => {
-    applyMorphFrame(0, stageRef.value?.getActiveCaseRect() ?? null)
+    applyMorphFrame(0)
   })
 }
 
@@ -321,27 +300,31 @@ const handleFlipComplete = (side: 'front' | 'back') => {
   }
 }
 
+// Flips the stats view back to the case front: animated, or instantly when reduced motion is on
+const startCloseFlip = () => {
+  if (prefersReducedMotion()) {
+    flipState.value = 'front'
+    clearMorphStyles()
+    nextTick(() => {
+      stageRef.value?.focusStage()
+    })
+  } else {
+    flipState.value = 'flipping-to-front'
+    nextTick(() => {
+      applyMorphFrame(1)
+    })
+  }
+}
+
 const handleCloseStats = () => {
   if (flipState.value !== 'back') return
-  const reduced = prefersReducedMotion()
-  flipState.value = reduced ? 'front' : 'flipping-to-front'
+  startCloseFlip()
 
   if (openedFromCarousel.value) {
     openedFromCarousel.value = false
     router.back()
   } else {
     router.replace({ query: activeChapter.value ? { game: activeChapter.value.game.group } : {} })
-  }
-
-  if (reduced) {
-    clearMorphStyles()
-    nextTick(() => {
-      stageRef.value?.focusStage()
-    })
-  } else {
-    nextTick(() => {
-      applyMorphFrame(1, stageRef.value?.getActiveCaseRect() ?? null)
-    })
   }
 }
 
@@ -358,18 +341,7 @@ watch(
     if (route.name !== 'GameDexList') return
     if (view !== 'stats' && flipState.value === 'back') {
       openedFromCarousel.value = false
-      const reduced = prefersReducedMotion()
-      flipState.value = reduced ? 'front' : 'flipping-to-front'
-      if (reduced) {
-        clearMorphStyles()
-        nextTick(() => {
-          stageRef.value?.focusStage()
-        })
-      } else {
-        nextTick(() => {
-          applyMorphFrame(1, stageRef.value?.getActiveCaseRect() ?? null)
-        })
-      }
+      startCloseFlip()
     } else if (view === 'stats' && flipState.value === 'front' && activeChapter.value) {
       flipState.value = 'back'
       nextTick(() => {
@@ -395,7 +367,6 @@ watch(
   width: 100%;
   height: 100%;
   overflow: hidden;
-  padding: 0;
 }
 
 .game-dex-shell {

@@ -11,8 +11,9 @@ description: >-
 Reference `docs/architecture.md` for route, layout, and store diagrams.
 
 ## Component Placement (Atomic Design)
-- `src/components/atoms/` — Reusable low-level UI primitives (`AppIcon.vue`, `BallMark.vue`, `BaseButton.vue`, `PixelBallBadge.vue`, `PixelSparkle.vue`).
+- `src/components/atoms/` — Reusable low-level UI primitives (`AppIcon.vue`, `BallMark.vue`, `BaseButton.vue`, `PixelBallBadge.vue`, `PixelSparkle.vue`, `PixelTree.vue`). Use `BaseButton` for standard primary/secondary/danger buttons instead of hand-rolled button styles.
 - `src/components/molecules/cards/` — Composite cards/tiles (`PokemonCard.vue`, `TrackProgressCard.vue`).
+- `src/components/molecules/drawers/` — `DrawerHeader.vue`: the grab handle + title + close button every bottom drawer starts with.
 - `src/components/molecules/meadow/` — Pixel-art meadow scenery (`PixelDioramaHeader.vue`, `PixelFenceNav.vue`).
 - `src/components/molecules/settings/` — Settings building blocks (`SettingsSection`, `SettingsRow`, `SettingsToggle`, `SettingsSegmentedControl`, `TrainerProfileCard`, `AppearancePreviewCard`).
 - `src/components/organisms/layouts/` — Page/section layouts (`NavbarLayout.vue`, `FooterLayout.vue`, `DexLayout.vue`, `NoDataLayout.vue`).
@@ -47,7 +48,7 @@ If you use a new Element Plus component in any template, you **must** import its
 
 ## Adding a New Global Bottom Drawer
 1. Add the drawer key to `export type DrawerComponentName` in `src/types/index.ts`.
-2. Create the drawer component in `src/components/organisms/drawers/<Name>.vue`.
+2. Create the drawer component in `src/components/organisms/drawers/<Name>.vue`, starting it with `<DrawerHeader title="…" close-label="…" @close="bottomDrawerStore.closeDrawer()" />`.
 3. Register it lazily with `defineAsyncComponent` in `drawerComponents` inside `src/App.vue`.
 4. Open/close it via `useBottomDrawerStore().openDrawer('<key>', '<size>')` and `closeDrawer()`.
    - Note: `<el-drawer>` uses `:destroy-on-close="true"`, `z-index: 10000`, and safe-area bottom padding (`env(safe-area-inset-bottom)`).
@@ -67,7 +68,8 @@ If you use a new Element Plus component in any template, you **must** import its
   - Supports `'default'` (`4×4`, 16 Pokémon/box) and `'mini'` (`5×6` mobile / `6×5` desktop, 30 Pokémon/box) via `useLayoutStore`.
   - Pairs `<PixelDioramaHeader variant="compact" />` (opening `BoxJumpDrawer.vue`) with `<PixelFenceNav />` (prev/next, windowed pagination dots, and jump pill).
   - Holding a Pokémon tile (~450ms) emits `inspect` to open the lazy `PokemonCenterInspect.vue` 3D diorama.
-- Type icons in `AdvancedFilters.vue` and `PokemonCenterInspect.vue` are loaded eagerly with `import.meta.glob('/src/assets/images/typeIcons/*.png', { eager: true, import: 'default' })`.
+- Type icons are loaded eagerly once in `src/constants/referenceData.ts` (`import.meta.glob('/src/assets/images/typeIcons/*.png', …)`); use `getTypeIconUrl(type)`.
+- Format dex numbers with `formatDexNumber` and completion with `toPercent` from `@/utils/helpers` rather than inline `padStart` / percent math.
 
 ## Verification
 Run `npm run type-check`, `npm run test:unit -- --run`, `npm run lint`, and perform a real browser check at mobile viewport (`390x844`) verifying layout, scrolling, drawers, themes, and zero console errors (see `testing-and-verification` skill).

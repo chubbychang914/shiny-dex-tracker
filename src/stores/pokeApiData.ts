@@ -1,13 +1,18 @@
 import { defineStore } from 'pinia'
-import { ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import type { PokemonEntry, StructuredPokemonData } from '@/types'
-import { normalizePokemonEntry } from '@/utils/helpers'
+import { getEntryDexNumber, normalizePokemonEntry } from '@/utils/helpers'
+import { isExcludedByHomeStrict } from '@/constants/referenceData'
+import { useUserPreferencesStore } from '@/stores/userPreferences/settings'
+
+// National Dex size before the catalog loads (the loaded catalog also counts regional forms)
+const NATIONAL_DEX_FALLBACK_TOTAL = 1025
 
 const compareByDexOrder =
   (pokedexName: string) =>
   (a: PokemonEntry, b: PokemonEntry): number => {
-    const numA = a.dexMap[pokedexName] ?? a.speciesId
-    const numB = b.dexMap[pokedexName] ?? b.speciesId
+    const numA = getEntryDexNumber(a, pokedexName)
+    const numB = getEntryDexNumber(b, pokedexName)
     if (numA !== numB) return numA - numB
     if (a.isRegionalVariant !== b.isRegionalVariant) return a.isRegionalVariant ? 1 : -1
     return a.id - b.id
@@ -20,6 +25,8 @@ export const usePokeApiDataStore = defineStore('pokeApiData', () => {
   const pokeApiData = shallowRef<readonly PokemonEntry[]>([])
   const pokemonByDex = shallowRef<ReadonlyMap<string, readonly PokemonEntry[]>>(new Map())
   const isLoaded = ref(false)
+
+  const nationalTotal = computed(() => pokeApiData.value.length || NATIONAL_DEX_FALLBACK_TOTAL)
 
   let inFlightInit: Promise<void> | null = null
 
@@ -47,8 +54,8 @@ export const usePokeApiDataStore = defineStore('pokeApiData', () => {
       sortedDexMap.set(dexName, Object.freeze(list))
     }
 
-    const nationalSorted = [...normalized].sort(compareByDexOrder('national'))
-    pokeApiData.value = Object.freeze(nationalSorted)
+    // Every entry has a National Dex number, so the national bucket is the whole catalog in National order
+    pokeApiData.value = sortedDexMap.get('national') ?? []
     pokemonByDex.value = sortedDexMap
     isLoaded.value = true
   }
@@ -79,17 +86,23 @@ export const usePokeApiDataStore = defineStore('pokeApiData', () => {
   }
 
   const getPokemonListByDex = (pokedexName: string): readonly PokemonEntry[] => {
-    if (pokedexName === 'national') {
-      return pokeApiData.value
-    }
     return pokemonByDex.value.get(pokedexName) ?? []
+  }
+
+  /** Entries that count toward a dex: HOME-excluded ones are left out when the strict HOME setting is on */
+  const getCountedDexEntries = (pokedexName: string): readonly PokemonEntry[] => {
+    const entries = getPokemonListByDex(pokedexName)
+    if (!useUserPreferencesStore().homeStrictDex) return entries
+    return entries.filter((entry) => !isExcludedByHomeStrict(pokedexName, entry.id))
   }
 
   return {
     pokeApiData,
     isLoaded,
+    nationalTotal,
     initData,
     hydrateCatalog,
-    getPokemonListByDex
+    getPokemonListByDex,
+    getCountedDexEntries
   }
 })

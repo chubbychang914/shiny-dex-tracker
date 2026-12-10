@@ -60,7 +60,7 @@ describe('useUserPreferencesStore', () => {
     expect(store.uncaughtCardStyle).toBe('dimmed')
     expect(store.trainerAvatar).toBe('pikachu')
     expect(store.trainerName).toBe('Trainer')
-    expect(store.hiddenGameGroups).toEqual(['sv'])
+    expect(store.preferences.hiddenGameGroups).toEqual(['sv'])
     expect(store.isGameGroupHidden('national')).toBe(false)
     expect(store.isGameGroupHidden('sv')).toBe(true)
   })

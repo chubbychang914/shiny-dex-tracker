@@ -58,7 +58,6 @@ describe('usePokeApiDataStore & helpers', () => {
       types: ['fire', 'rock'],
       originRegion: 'hisui',
       isRegionalVariant: true,
-      spriteType: 'artwork',
       dexMap: { national: 58, hisui: 150 }
     }
 

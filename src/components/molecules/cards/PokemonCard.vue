@@ -1,90 +1,86 @@
 <template>
-  <div class="pokemon-tile-wrap">
-    <div
-      class="pokemon-tile"
-      role="button"
-      tabindex="0"
-      :aria-pressed="isCaught"
-      :aria-label="`${singlePokemonData.displayName}, #${displayDexNumber}`"
-      :class="{
-        'is-caught': isCaught,
-        'is-dimmed-uncaught': isDimmedUncaught,
-        'is-holding': isHolding,
-        'tile-layout-default': layoutType === 'default' && showLabels,
-        'tile-layout-mini': layoutType === 'mini' || !showLabels
-      }"
-      @pointerdown="handlePointerDown"
-      @pointermove="handlePointerMove"
-      @pointerup="cancelHold"
-      @pointercancel="cancelHold"
-      @contextmenu.prevent
-      @click="handleClick"
-      @keydown.enter.prevent="handleToggleCaughtStatus"
-      @keydown.space.prevent="handleToggleCaughtStatus"
-    >
-      <div class="pokemon-tile__stage">
-        <div
-          class="pokemon-tile__shadow"
-          aria-hidden="true"
-        />
-
-        <svg
-          class="pokemon-tile__hold-ring"
-          viewBox="0 0 40 40"
-          aria-hidden="true"
-        >
-          <circle
-            cx="20"
-            cy="20"
-            r="17"
-          />
-        </svg>
-
-        <img
-          class="pokemon-tile__sprite"
-          :class="{
-            'is-pixel-sprite': isPixelSprite,
-            'is-catch-pop': isJustCaught
-          }"
-          :src="pokemonCardImage"
-          :alt="singlePokemonData.displayName"
-          loading="lazy"
-          draggable="false"
-          @error="handleImageError"
-        />
-
-        <PixelBallBadge
-          v-if="isCaught"
-          class="pokemon-tile__ball"
-          :size="layoutType === 'mini' ? 11 : 14"
-        />
-        <PixelSparkle
-          v-if="isCaught"
-          class="pokemon-tile__sparkle"
-          :size="layoutType === 'mini' ? 11 : 14"
-        />
-      </div>
-
+  <div
+    class="pokemon-tile"
+    role="button"
+    tabindex="0"
+    :aria-pressed="isCaught"
+    :aria-label="`${singlePokemonData.displayName}, #${displayDexNumber}`"
+    :class="{
+      'is-caught': isCaught,
+      'is-dimmed-uncaught': isDimmedUncaught,
+      'is-holding': isHolding,
+      'tile-layout-mini': layoutType === 'mini' || !showLabels
+    }"
+    @pointerdown="handlePointerDown"
+    @pointermove="handlePointerMove"
+    @pointerup="cancelHold"
+    @pointercancel="cancelHold"
+    @contextmenu.prevent
+    @click="handleClick"
+    @keydown.enter.prevent="handleToggleCaughtStatus"
+    @keydown.space.prevent="handleToggleCaughtStatus"
+  >
+    <div class="pokemon-tile__stage">
       <div
-        v-if="layoutType === 'default' && showLabels"
-        class="pokemon-tile__labels"
+        class="pokemon-tile__shadow"
+        aria-hidden="true"
+      />
+
+      <svg
+        class="pokemon-tile__hold-ring"
+        viewBox="0 0 40 40"
+        aria-hidden="true"
       >
-        <span
-          class="pokemon-tile__name"
-          :style="{ fontSize: nameFontSize }"
-        >
-          {{ singlePokemonData.displayName }}
-        </span>
-        <span class="pokemon-tile__dex">#{{ displayDexNumber }}</span>
-      </div>
+        <circle
+          cx="20"
+          cy="20"
+          r="17"
+        />
+      </svg>
+
+      <img
+        class="pokemon-tile__sprite"
+        :class="{
+          'is-pixel-sprite': isPixelSprite,
+          'is-catch-pop': isJustCaught
+        }"
+        :src="pokemonCardImage"
+        :alt="singlePokemonData.displayName"
+        loading="lazy"
+        draggable="false"
+        @error="handleImageError"
+      />
+
+      <PixelBallBadge
+        v-if="isCaught"
+        class="pokemon-tile__ball"
+        :size="layoutType === 'mini' ? 11 : 14"
+      />
+      <PixelSparkle
+        v-if="isCaught"
+        class="pokemon-tile__sparkle"
+        :size="layoutType === 'mini' ? 11 : 14"
+      />
+    </div>
+
+    <div
+      v-if="layoutType === 'default' && showLabels"
+      class="pokemon-tile__labels"
+    >
+      <span
+        class="pokemon-tile__name"
+        :style="{ fontSize: nameFontSize }"
+      >
+        {{ singlePokemonData.displayName }}
+      </span>
+      <span class="pokemon-tile__dex">#{{ displayDexNumber }}</span>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, watch, onBeforeUnmount } from 'vue'
-import { getPokemonSpriteUrl } from '@/utils/helpers'
-import { getEntryDexNumber } from '@/composables/useFilteredPokedex'
+import { formatDexNumber, getPokemonSpriteUrl } from '@/utils/helpers'
 import { useCaughtPokemonStore } from '@/stores/caughtPokemon'
 import { useUserPreferencesStore } from '@/stores/userPreferences/settings'
 import { useConfirmDialogStore } from '@/stores/confirmDialog'
@@ -149,13 +145,11 @@ const isDimmedUncaught = computed(() => {
   return !isCaught.value && userPreferencesStore.uncaughtCardStyle === 'dimmed'
 })
 
-const displayDexNumber = computed(() => {
-  return String(getEntryDexNumber(props.singlePokemonData, props.pokedexName)).padStart(4, '0')
-})
+const displayDexNumber = computed(() => formatDexNumber(props.singlePokemonData, props.pokedexName))
 
 const resolvedSpriteStyle = computed(() => {
   if (useFallbackArtwork.value) return 'artwork'
-  return userPreferencesStore.spriteStyle ?? props.singlePokemonData.spriteType ?? 'default'
+  return userPreferencesStore.spriteStyle
 })
 
 const isPixelSprite = computed(() => resolvedSpriteStyle.value === 'default')
@@ -263,11 +257,6 @@ onBeforeUnmount(() => {
   100% {
     transform: scale(1) translateY(0);
   }
-}
-
-.pokemon-tile-wrap {
-  width: 100%;
-  height: 100%;
 }
 
 .pokemon-tile {

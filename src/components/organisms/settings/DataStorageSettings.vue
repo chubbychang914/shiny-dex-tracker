@@ -14,20 +14,13 @@
           />
         </div>
         <div class="backup-actions">
-          <button
-            type="button"
-            class="action-btn action-btn--primary"
+          <BaseButton
+            variant="primary"
             @click="exportBackup"
           >
             Export backup
-          </button>
-          <button
-            type="button"
-            class="action-btn action-btn--secondary"
-            @click="fileInputRef?.click()"
-          >
-            Import backup
-          </button>
+          </BaseButton>
+          <BaseButton @click="fileInputRef?.click()">Import backup</BaseButton>
           <input
             ref="fileInputRef"
             type="file"
@@ -89,13 +82,13 @@
           Reset dex
         </button>
       </div>
-      <button
-        type="button"
-        class="danger-zone__reset-all-btn"
+      <BaseButton
+        variant="danger"
+        block
         @click="resetAllCaught"
       >
         Reset all caught data
-      </button>
+      </BaseButton>
     </div>
   </SettingsSection>
 </template>
@@ -105,6 +98,7 @@ import { ref } from 'vue'
 import { GAME_GROUP_LIST } from '@/constants/referenceData'
 import { useCaughtPokemonStore, type ImportBackupMode } from '@/stores/caughtPokemon'
 import { useSettingsActions, type SettingsStatusType } from '@/composables/useSettingsActions'
+import BaseButton from '@/components/atoms/BaseButton.vue'
 import SettingsSection from '@/components/molecules/settings/SettingsSection.vue'
 import SettingsRow from '@/components/molecules/settings/SettingsRow.vue'
 import SettingsSegmentedControl from '@/components/molecules/settings/SettingsSegmentedControl.vue'
@@ -194,21 +188,6 @@ const handleResetSingleGroup = () => {
   @include focus-ring;
 }
 
-.action-btn {
-  @extend %button;
-
-  &--primary {
-    background-color: $Accent;
-    color: $OnAccent;
-  }
-
-  &--secondary {
-    background-color: $Surface2;
-    box-shadow: inset 0 0 0 1px $BorderStrong;
-    color: $Ink;
-  }
-}
-
 .compact-btn {
   @extend %button;
   min-height: 36px;
@@ -254,13 +233,6 @@ const handleResetSingleGroup = () => {
     background-color: $Surface1;
     box-shadow: inset 0 0 0 1px $Danger;
     color: $Danger;
-  }
-
-  &__reset-all-btn {
-    @extend %button;
-    width: 100%;
-    background-color: $DangerFill;
-    color: $OnDanger;
   }
 }
 

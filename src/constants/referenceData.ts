@@ -46,9 +46,6 @@ export const getGameCoverUrls = (game: GameGroupMeta, covers: Readonly<Record<st
   return urls.length > 0 && urls.every((url): url is string => Boolean(url)) ? urls : null
 }
 
-// ******************************************************************************************
-// Fetch Regions => 'https://pokeapi.co/api/v2/region'
-// ******************************************************************************************
 // ******************************
 // APPEARANCE (design system: light / dark mode)
 // ******************************
@@ -59,6 +56,9 @@ export const THEME_MODES: readonly { id: ThemeMode; name: string }[] = [
 
 export const isThemeMode = (value: unknown): value is ThemeMode => THEME_MODES.some((mode) => mode.id === value)
 
+// ******************************************************************************************
+// Fetch Regions => 'https://pokeapi.co/api/v2/region'
+// ******************************************************************************************
 export const REGIONS = ['kanto', 'johto', 'hoenn', 'sinnoh', 'unova', 'kalos', 'alola', 'galar', 'hisui', 'paldea']
 
 // ******************************************************************************************
@@ -84,6 +84,15 @@ export const TYPES = [
   'dark',
   'fairy'
 ]
+
+const typeIconModules = import.meta.glob<string>('/src/assets/images/typeIcons/*.png', {
+  eager: true,
+  import: 'default'
+})
+
+/** Icon URL for a Pokémon type (empty string when there is no icon) */
+export const getTypeIconUrl = (type: string): string =>
+  typeIconModules[`/src/assets/images/typeIcons/${type}.png`] ?? ''
 
 // ******************************************************************************************
 // Get all available pokedex => 'https://pokeapi.co/api/v2/pokedex?limit=100'
@@ -354,10 +363,4 @@ export const getDexGroupByPokedexName = (pokedexName: string): DexGroup => {
 
 export const isExcludedByHomeStrict = (pokedexName: string, pokemonId: number): boolean => {
   return HOME_EXCLUDED_SET_BY_DEX[pokedexName]?.has(pokemonId) ?? false
-}
-
-export const REFERENCE_DATA = {
-  regions: REGIONS,
-  types: TYPES,
-  gameDexMap: ALL_POKEDEX_GROUPS
 }

@@ -68,8 +68,9 @@ flowchart TD
 
 ## Component Hierarchy (Atomic Design)
 
-- `src/components/atoms/` — `AppIcon.vue`, `BallMark.vue`, `BaseButton.vue`, `PixelBallBadge.vue`, `PixelSparkle.vue`
+- `src/components/atoms/` — `AppIcon.vue`, `BallMark.vue`, `BaseButton.vue`, `PixelBallBadge.vue`, `PixelSparkle.vue`, `PixelTree.vue`
 - `src/components/molecules/cards/` — `PokemonCard.vue`, `TrackProgressCard.vue`
+- `src/components/molecules/drawers/` — `DrawerHeader.vue` (grab handle, title, close button for every bottom drawer)
 - `src/components/molecules/meadow/` — `PixelDioramaHeader.vue`, `PixelFenceNav.vue`
 - `src/components/molecules/settings/` — `SettingsSection.vue`, `SettingsRow.vue`, `SettingsToggle.vue`, `SettingsSegmentedControl.vue`, `TrainerProfileCard.vue`, `AppearancePreviewCard.vue`
 - `src/components/organisms/layouts/` — `NavbarLayout.vue`, `FooterLayout.vue`, `DexLayout.vue`, `NoDataLayout.vue`

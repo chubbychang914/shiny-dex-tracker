@@ -51,7 +51,6 @@ export const useSettingsActions = (notify: SettingsNotify) => {
           title: 'Replace Current Collection?',
           message: `Importing "${file.name}" in Replace mode will overwrite all existing caught data across every Pokédex group.`,
           confirmText: 'Replace Data',
-          cancelText: 'Cancel',
           variant: 'danger'
         })
         if (!confirmed) return
@@ -71,7 +70,6 @@ export const useSettingsActions = (notify: SettingsNotify) => {
       title: 'Reset Saved Filters?',
       message: 'This clears saved sort, region, and type filters for National and all Game Pokédexes.',
       confirmText: 'Clear Filters',
-      cancelText: 'Cancel',
       variant: 'primary'
     })
     if (!confirmed) return
@@ -86,7 +84,6 @@ export const useSettingsActions = (notify: SettingsNotify) => {
       title: 'Clear Offline Sprite Cache?',
       message: 'Cached Pokémon sprite images will be removed and downloaded fresh when viewed online.',
       confirmText: 'Clear Cache',
-      cancelText: 'Cancel',
       variant: 'primary'
     })
     if (!confirmed) return
@@ -111,7 +108,6 @@ export const useSettingsActions = (notify: SettingsNotify) => {
       title: `Reset ${groupLabel}?`,
       message: `This permanently removes ${count} tracked shinies in ${groupLabel}. Other game groups will remain untouched.`,
       confirmText: 'Reset Dex',
-      cancelText: 'Cancel',
       variant: 'danger'
     })
     if (!confirmed) return
@@ -126,7 +122,6 @@ export const useSettingsActions = (notify: SettingsNotify) => {
       message:
         'This permanently deletes all tracked shinies across National and every Switch Game Pokédex. Export a JSON backup first if you want a copy.',
       confirmText: 'Reset Everything',
-      cancelText: 'Cancel',
       variant: 'danger'
     })
     if (!confirmed) return

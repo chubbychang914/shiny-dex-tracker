@@ -3,21 +3,11 @@
     class="box-jump-drawer"
     aria-label="Jump to PC Box"
   >
-    <div class="sheet-grabber" />
-    <div class="sheet-head">
-      <h2 class="sheet-head__title">Jump to PC Box</h2>
-      <button
-        type="button"
-        class="icon-btn"
-        aria-label="Close box jump"
-        @click="bottomDrawerStore.closeDrawer()"
-      >
-        <AppIcon
-          name="close"
-          :size="24"
-        />
-      </button>
-    </div>
+    <DrawerHeader
+      title="Jump to PC Box"
+      close-label="Close box jump"
+      @close="bottomDrawerStore.closeDrawer()"
+    />
 
     <div class="sheet-body">
       <div class="box-grid">
@@ -47,7 +37,7 @@
           <div class="box-item__bar">
             <div
               class="box-item__fill"
-              :style="{ width: `${box.total ? Math.round((box.caught / box.total) * 100) : 0}%` }"
+              :style="{ width: `${toPercent(box.caught, box.total)}%` }"
             />
           </div>
         </button>
@@ -60,8 +50,9 @@
 import { computed } from 'vue'
 import { useBottomDrawerStore } from '@/stores/bottomDrawer'
 import { useDexBoxStore } from '@/stores/dexBox'
-import AppIcon from '@/components/atoms/AppIcon.vue'
+import { toPercent } from '@/utils/helpers'
 import PixelSparkle from '@/components/atoms/PixelSparkle.vue'
+import DrawerHeader from '@/components/molecules/drawers/DrawerHeader.vue'
 
 const bottomDrawerStore = useBottomDrawerStore()
 const dexBoxStore = useDexBoxStore()
@@ -80,38 +71,9 @@ const handleSelectBox = (index: number) => {
   height: 100%;
   overflow: hidden;
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
   background-color: $Surface2;
   color: $Ink;
-}
-
-.sheet-grabber {
-  width: 36px;
-  height: 5px;
-  margin: $Space2 auto 0;
-  border-radius: $RadiusPill;
-  background-color: $BorderStrong;
-}
-
-.sheet-head {
-  display: flex;
-  align-items: center;
-  padding: $Space2 $Space2 $Space2 $Space4;
-
-  &__title {
-    flex: 1;
-    @include text-title;
-  }
-}
-
-.icon-btn {
-  display: grid;
-  place-items: center;
-  width: $SizeTap;
-  height: $SizeTap;
-  border-radius: $RadiusPill;
-  color: $Ink;
-  @include focus-ring;
 }
 
 .sheet-body {

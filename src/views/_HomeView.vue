@@ -4,7 +4,7 @@
       <PixelDioramaHeader
         variant="hero"
         :title="`${userPreferencesStore.trainerName}'s Shiny Meadow`"
-        :subtitle="`${caughtPokemonStore.nationalCaughtCount} / ${nationalTotal} National shinies · ${caughtPokemonStore.totalUniqueCaught} unique`"
+        :subtitle="`${caughtPokemonStore.nationalCaughtCount} / ${pokeApiDataStore.nationalTotal} National shinies · ${caughtPokemonStore.totalUniqueCaught} unique`"
         :interactive="false"
       />
 
@@ -40,10 +40,6 @@ const pokeApiDataStore = usePokeApiDataStore()
 // ******************************
 const visiblePokedexGroups = computed(() => {
   return ALL_POKEDEX_GROUPS.filter((dex) => !userPreferencesStore.isGameGroupHidden(dex.group))
-})
-
-const nationalTotal = computed(() => {
-  return pokeApiDataStore.pokeApiData.length || 1025
 })
 </script>
 

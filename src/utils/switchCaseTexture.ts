@@ -15,7 +15,22 @@ export const SPINE_CANVAS_WIDTH = 96
 export const SPINE_CANVAS_HEIGHT = 830
 
 const SWITCH_RED = '#e60012'
-const SHINY_GOLD = '#f5c451'
+export const SHINY_GOLD = '#f5c451'
+const SHINY_GOLD_GLOW = 'rgba(245, 196, 81, 0.36)'
+
+type CaseColorSource = { visual: GameCaseVisualMeta; progress: CaseProgressSnapshot }
+
+/** A game case's accent colour: its own accent, or shiny gold once the game is 100% complete */
+export const getCaseAccent = (item: CaseColorSource | undefined): string => {
+  if (!item || item.progress.percent >= 100) return SHINY_GOLD
+  return item.visual.accentColor
+}
+
+/** A game case's glow colour, gold once the game is 100% complete */
+export const getCaseGlow = (item: CaseColorSource | undefined): string => {
+  if (!item || item.progress.percent >= 100) return SHINY_GOLD_GLOW
+  return item.visual.glowColor
+}
 
 // Cache the in-flight promise (not just the loaded image) so concurrent callers share one request
 // and their `.then` callbacks run in call order, which keeps async repaints from landing out of order.
@@ -242,6 +257,29 @@ const COVER_SPLIT_BOTTOM_X = 0.38
 const COVER_SPLIT_FOCUS_SHIFT = 0.2
 const COVER_STRIP_HEIGHT = 0.11
 
+/** Rounded progress bar: a translucent track with an accent fill (always at least a round dot once started) */
+const drawProgressBar = (
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  percent: number,
+  fillColor: string,
+  trackColor: string
+) => {
+  const radius = height / 2
+  drawRoundedRect(ctx, x, y, width, height, radius)
+  ctx.fillStyle = trackColor
+  ctx.fill()
+
+  if (percent > 0) {
+    drawRoundedRect(ctx, x, y, Math.max(height, (width * percent) / 100), height, radius)
+    ctx.fillStyle = fillColor
+    ctx.fill()
+  }
+}
+
 const drawFrontProgressBar = (
   ctx: CanvasRenderingContext2D,
   w: number,
@@ -258,16 +296,8 @@ const drawFrontProgressBar = (
   const barH = 12
 
   ctx.save()
-  drawRoundedRect(ctx, barX, barY, barW, barH, 6)
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.18)'
-  ctx.fill()
-
   const clampedPct = Math.max(0, Math.min(100, percent))
-  if (clampedPct > 0) {
-    drawRoundedRect(ctx, barX, barY, Math.max(12, (barW * clampedPct) / 100), barH, 6)
-    ctx.fillStyle = activeAccent
-    ctx.fill()
-  }
+  drawProgressBar(ctx, barX, barY, barW, barH, clampedPct, activeAccent, 'rgba(255, 255, 255, 0.18)')
 
   ctx.fillStyle = isComplete ? SHINY_GOLD : '#ffffff'
   ctx.font = '800 24px system-ui, -apple-system, sans-serif'
@@ -573,16 +603,8 @@ const paintBackCover = (
   const barY = h * 0.71
   const barW = w - 96
   const barH = 14
-  drawRoundedRect(ctx, barX, barY, barW, barH, 7)
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.14)'
-  ctx.fill()
-
   const clampedPct = Math.max(0, Math.min(100, progress.percent))
-  if (clampedPct > 0) {
-    drawRoundedRect(ctx, barX, barY, Math.max(14, (barW * clampedPct) / 100), barH, 7)
-    ctx.fillStyle = activeAccent
-    ctx.fill()
-  }
+  drawProgressBar(ctx, barX, barY, barW, barH, clampedPct, activeAccent, 'rgba(255, 255, 255, 0.14)')
 
   // Footer divider + labels
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)'

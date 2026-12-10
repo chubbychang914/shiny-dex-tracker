@@ -1,6 +1,6 @@
 import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 import * as THREE from 'three'
-import { getPokemonSpriteUrl } from '@/utils/helpers'
+import { getPokemonSpriteUrl, prefersReducedMotion } from '@/utils/helpers'
 import { loadImageSafe } from '@/utils/switchCaseTexture'
 import type { SpriteType, ThemeMode } from '@/types'
 
@@ -55,14 +55,6 @@ export const computeDioramaCameraPose = (
     targetY,
     targetZ
   }
-}
-
-const prefersReducedMotion = (): boolean => {
-  return (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  )
 }
 
 const createMeadowFloorTexture = (isDark: boolean): THREE.CanvasTexture => {
@@ -122,6 +114,8 @@ export const usePokemonCenterDiorama = (options: UsePokemonCenterDioramaOptions)
   const isWebGLSupported = ref(true)
   const isPanningOut = ref(false)
   const projectedOverlay = ref<ProjectedSpriteOverlay>({ visible: false, x: 0, y: 0, size: 120 })
+  // Read once per inspect instead of on every animation frame
+  const isReducedMotion = prefersReducedMotion()
 
   let renderer: THREE.WebGLRenderer | null = null
   let scene: THREE.Scene | null = null
@@ -157,8 +151,6 @@ export const usePokemonCenterDiorama = (options: UsePokemonCenterDioramaOptions)
   let cloudMeshes: THREE.Mesh[] = []
   let floorMesh: THREE.Mesh | null = null
   let floorTexture: THREE.CanvasTexture | null = null
-  let roofMainMat: THREE.MeshLambertMaterial | null = null
-  let roofDarkMat: THREE.MeshLambertMaterial | null = null
   let wallMat: THREE.MeshLambertMaterial | null = null
   let windowMat: THREE.MeshStandardMaterial | null = null
   let treeLightMat: THREE.MeshLambertMaterial | null = null
@@ -206,8 +198,6 @@ export const usePokemonCenterDiorama = (options: UsePokemonCenterDioramaOptions)
     }
 
     if (wallMat) wallMat.color.setHex(isDark ? 0xcad4eb : 0xf7f9ff)
-    if (roofMainMat) roofMainMat.color.setHex(0xe04f47)
-    if (roofDarkMat) roofDarkMat.color.setHex(0xb3362f)
     if (windowMat) {
       windowMat.color.setHex(isDark ? 0xffe082 : 0x94d5ff)
       windowMat.emissive.setHex(isDark ? 0xffc145 : 0x3b78b8)
@@ -334,8 +324,8 @@ export const usePokemonCenterDiorama = (options: UsePokemonCenterDioramaOptions)
 
     const trimMat = new THREE.MeshLambertMaterial({ color: 0xb7c6e6 })
     wallMat = new THREE.MeshLambertMaterial({ color: 0xf7f9ff })
-    roofMainMat = new THREE.MeshLambertMaterial({ color: 0xe04f47 })
-    roofDarkMat = new THREE.MeshLambertMaterial({ color: 0xb3362f })
+    const roofMainMat = new THREE.MeshLambertMaterial({ color: 0xe04f47 })
+    const roofDarkMat = new THREE.MeshLambertMaterial({ color: 0xb3362f })
     const crestTopMat = new THREE.MeshLambertMaterial({ color: CREST_HEX })
     const crestBandMat = new THREE.MeshLambertMaterial({ color: 0xffffff })
     const seamMat = new THREE.MeshLambertMaterial({ color: 0x1a2030 })
@@ -448,7 +438,7 @@ export const usePokemonCenterDiorama = (options: UsePokemonCenterDioramaOptions)
     void loadPokemonTexture()
 
     // Start pan-in animation (or snap immediately if reduced motion)
-    if (prefersReducedMotion()) {
+    if (isReducedMotion) {
       panState = 'idle'
       currentYaw = DIORAMA_REST_YAW
       currentPitch = DIORAMA_REST_PITCH
@@ -511,14 +501,14 @@ export const usePokemonCenterDiorama = (options: UsePokemonCenterDioramaOptions)
       camera.lookAt(pose.targetX, pose.targetY, pose.targetZ)
 
       // Gentle idle bob & billboard Y facing camera
-      const bob = prefersReducedMotion() ? 0 : Math.sin(elapsed * 3.1) * 0.05
+      const bob = isReducedMotion ? 0 : Math.sin(elapsed * 3.1) * 0.05
       if (spritePlane) {
         spritePlane.position.y = 0.92 + bob
         spritePlane.rotation.y = Math.atan2(camera.position.x, camera.position.z - 0.2)
       }
 
       // Animate Showdown GIF overlay projection when spriteStyle === 'showdown'
-      if (options.spriteStyle.value === 'showdown' && renderer.domElement) {
+      if (options.spriteStyle.value === 'showdown') {
         const vec = new THREE.Vector3(0, 0.92 + bob, 0.2).project(camera)
         const cw = renderer.domElement.clientWidth
         const ch = renderer.domElement.clientHeight
@@ -603,7 +593,7 @@ export const usePokemonCenterDiorama = (options: UsePokemonCenterDioramaOptions)
   }
 
   const panOutAndClose = (onDone: () => void) => {
-    if (!isWebGLSupported.value || prefersReducedMotion() || !renderer) {
+    if (!isWebGLSupported.value || isReducedMotion || !renderer) {
       onDone()
       return
     }

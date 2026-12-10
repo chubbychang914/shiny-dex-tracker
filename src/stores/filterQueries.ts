@@ -17,15 +17,6 @@ export const useFilterQueriesStore = defineStore('filterQueries', () => {
   const setSearchQuery = (input: string) => {
     searchQuery.value = input.trim().toLowerCase()
   }
-  const setSelectedSortOption = (selected: SortOption) => {
-    selectedSortOption.value = selected
-  }
-  const setSelectedRegion = (selected: string[]) => {
-    selectedRegions.value = [...selected]
-  }
-  const setSelectedTypes = (selected: string[]) => {
-    selectedTypes.value = [...selected]
-  }
   const applyFilters = (filters: DexFiltersType) => {
     selectedSortOption.value = filters.sortBy
     selectedRegions.value = [...filters.regions]
@@ -38,9 +29,6 @@ export const useFilterQueriesStore = defineStore('filterQueries', () => {
     selectedTypes,
     selectedSortOption,
     setSearchQuery,
-    setSelectedSortOption,
-    setSelectedRegion,
-    setSelectedTypes,
     applyFilters
   }
 })

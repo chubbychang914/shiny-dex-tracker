@@ -76,17 +76,11 @@ const drawerComponents = {
 
 :deep(.el-overlay) {
   z-index: 9999 !important;
-}
-
-:deep(.el-drawer) {
-  z-index: 10000 !important;
-}
-
-:deep(.el-overlay) {
   background-color: $Scrim;
 }
 
 :deep(.el-drawer) {
+  z-index: 10000 !important;
   background-color: $Surface2;
   border-radius: $RadiusSheet $RadiusSheet 0 0;
   border-top: 1px solid $MeadowBorder;

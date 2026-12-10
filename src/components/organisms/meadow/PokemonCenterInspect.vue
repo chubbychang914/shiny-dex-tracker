@@ -101,7 +101,7 @@
             <img
               v-for="type in target.pokemon.types"
               :key="type"
-              :src="getTypeIcon(type)"
+              :src="getTypeIconUrl(type)"
               :alt="capitalizeFirstLetter(type)"
               :title="capitalizeFirstLetter(type)"
             />
@@ -133,9 +133,8 @@ import { useUserPreferencesStore } from '@/stores/userPreferences/settings'
 import { useThemeStore } from '@/stores/userPreferences/theme'
 import { useConfirmDialogStore } from '@/stores/confirmDialog'
 import { useDexBoxStore } from '@/stores/dexBox'
-import { getEntryDexNumber } from '@/composables/useFilteredPokedex'
-import { getPokedexGroupConfig } from '@/constants/referenceData'
-import { capitalizeFirstLetter, getPokemonSpriteUrl } from '@/utils/helpers'
+import { getPokedexGroupConfig, getTypeIconUrl } from '@/constants/referenceData'
+import { capitalizeFirstLetter, formatDexNumber, getPokemonSpriteUrl } from '@/utils/helpers'
 import { usePokemonCenterDiorama } from '@/composables/usePokemonCenterDiorama'
 import AppIcon from '@/components/atoms/AppIcon.vue'
 import BaseButton from '@/components/atoms/BaseButton.vue'
@@ -157,26 +156,11 @@ const canvasHostRef = ref<HTMLElement | null>(null)
 const backBtnRef = ref<HTMLButtonElement | null>(null)
 const useFallbackArtwork = ref(false)
 
-const typeIcons: Record<string, string> = import.meta.glob('/src/assets/images/typeIcons/*.png', {
-  eager: true,
-  import: 'default'
-})
-
-const getTypeIcon = (type: string) => {
-  return typeIcons[`/src/assets/images/typeIcons/${type}.png`] || ''
-}
-
 const pokemonId = computed(() => props.target.pokemon.id)
-const spriteStyle = computed(() =>
-  useFallbackArtwork.value
-    ? 'artwork'
-    : (userPreferencesStore.spriteStyle ?? props.target.pokemon.spriteType ?? 'default')
-)
+const spriteStyle = computed(() => (useFallbackArtwork.value ? 'artwork' : userPreferencesStore.spriteStyle))
 const isCaught = computed(() => caughtPokemonStore.isCaught(props.target.dexGroup, props.target.pokemon.id))
 const isDimmedUncaught = computed(() => !isCaught.value && userPreferencesStore.uncaughtCardStyle === 'dimmed')
-const displayDexNumber = computed(() =>
-  String(getEntryDexNumber(props.target.pokemon, props.target.pokedexName)).padStart(4, '0')
-)
+const displayDexNumber = computed(() => formatDexNumber(props.target.pokemon, props.target.pokedexName))
 const originLabel = computed(() => capitalizeFirstLetter(props.target.pokemon.originRegion || 'Unknown'))
 const dexLabel = computed(
   () => getPokedexGroupConfig(props.target.pokedexName)?.displayName ?? props.target.pokedexName
@@ -349,7 +333,6 @@ onBeforeUnmount(() => {
   @include text-label;
 
   &--btn {
-    cursor: pointer;
     @include pressable;
     @include focus-ring;
 

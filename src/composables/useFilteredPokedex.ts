@@ -1,17 +1,12 @@
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import { usePokeApiDataStore } from '@/stores/pokeApiData'
 import { useFilterQueriesStore } from '@/stores/filterQueries'
-import { useUserPreferencesStore } from '@/stores/userPreferences/settings'
-import { isExcludedByHomeStrict } from '@/constants/referenceData'
 import { DEFAULT_DEX_FILTERS, getSingleDexFilter } from '@/utils/localStorageDB/dexFilters'
+import { getEntryDexNumber } from '@/utils/helpers'
 import type { PokemonEntry } from '@/types'
 
 const normalizeSearchText = (value: string): string => {
   return value.replace(/[-\s.'’:]/g, '').toLowerCase()
-}
-
-export const getEntryDexNumber = (pokemon: PokemonEntry, pokedexName: string): number => {
-  return pokemon.dexMap[pokedexName] ?? pokemon.speciesId
 }
 
 export const loadSavedFilterForDex = (pokedexName: string) => {
@@ -22,16 +17,11 @@ export const loadSavedFilterForDex = (pokedexName: string) => {
 export const useFilteredPokedex = (pokedexNameSource: MaybeRefOrGetter<string>) => {
   const pokeApiDataStore = usePokeApiDataStore()
   const filterQueriesStore = useFilterQueriesStore()
-  const userPreferencesStore = useUserPreferencesStore()
 
   const filteredPokedexData = computed<readonly PokemonEntry[]>(() => {
     const dexKey = toValue(pokedexNameSource)
-    let result: readonly PokemonEntry[] = pokeApiDataStore.getPokemonListByDex(dexKey)
-
-    // 0. Optional Pokémon HOME strict dex exclusion (game dexes only)
-    if (userPreferencesStore.homeStrictDex && dexKey !== 'national') {
-      result = result.filter((pokemon) => !isExcludedByHomeStrict(dexKey, pokemon.id))
-    }
+    // Starts without the Pokémon HOME-excluded entries when the strict HOME setting is on
+    let result = pokeApiDataStore.getCountedDexEntries(dexKey)
 
     // 1. Filter by origin regions
     if (filterQueriesStore.selectedRegions.length > 0) {

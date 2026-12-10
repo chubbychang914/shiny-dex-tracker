@@ -3,21 +3,11 @@
     class="advanced-filters"
     aria-label="Filters"
   >
-    <div class="sheet-grabber" />
-    <div class="sheet-head">
-      <h2 class="sheet-head__title">Filters</h2>
-      <button
-        type="button"
-        class="icon-btn"
-        aria-label="Close filters"
-        @click="handleCloseFilter"
-      >
-        <AppIcon
-          name="close"
-          :size="24"
-        />
-      </button>
-    </div>
+    <DrawerHeader
+      title="Filters"
+      close-label="Close filters"
+      @close="bottomDrawerStore.closeDrawer()"
+    />
 
     <div class="sheet-body">
       <div class="filter-section">
@@ -35,7 +25,7 @@
             class="segmented__option"
             :class="{ 'segmented__option--active': selectedSortOption === option.value }"
             :aria-checked="selectedSortOption === option.value"
-            @click="handleChangeSortOption(option.value)"
+            @click="selectedSortOption = option.value"
           >
             {{ option.label }}
           </button>
@@ -49,7 +39,7 @@
             v-show="selectedRegions.length"
             type="button"
             class="text-btn"
-            @click="handlePartialClear('regions')"
+            @click="selectedRegions = []"
           >
             Clear
           </button>
@@ -62,7 +52,7 @@
             class="chip"
             :class="{ 'chip--selected': selectedRegions.includes(region.value) }"
             :aria-pressed="selectedRegions.includes(region.value)"
-            @click="handleSelectRegion(region.value)"
+            @click="toggleSelection(selectedRegions, region.value)"
           >
             <AppIcon
               v-if="selectedRegions.includes(region.value)"
@@ -81,24 +71,24 @@
             v-show="selectedTypes.length"
             type="button"
             class="text-btn"
-            @click="handlePartialClear('types')"
+            @click="selectedTypes = []"
           >
             Clear
           </button>
         </div>
         <div class="type-grid">
           <button
-            v-for="type in allTypes"
+            v-for="type in TYPES"
             :key="type"
             type="button"
             class="type-option"
             :class="{ 'type-option--selected': selectedTypes.includes(type) }"
             :aria-pressed="selectedTypes.includes(type)"
             :aria-label="capitalizeFirstLetter(type)"
-            @click="handleSelectType(type)"
+            @click="toggleSelection(selectedTypes, type)"
           >
             <img
-              :src="getTypeIcon(type)"
+              :src="getTypeIconUrl(type)"
               alt=""
             />
             <AppIcon
@@ -127,12 +117,13 @@
 <script setup lang="ts">
 import BaseButton from '@/components/atoms/BaseButton.vue'
 import AppIcon from '@/components/atoms/AppIcon.vue'
+import DrawerHeader from '@/components/molecules/drawers/DrawerHeader.vue'
 import { computed, ref, nextTick, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useBottomDrawerStore } from '@/stores/bottomDrawer'
 import { useFilterQueriesStore } from '@/stores/filterQueries'
 import { capitalizeFirstLetter } from '@/utils/helpers'
-import { REFERENCE_DATA } from '@/constants/referenceData'
+import { getTypeIconUrl, REGIONS, TYPES } from '@/constants/referenceData'
 import {
   DEFAULT_DEX_FILTERS,
   getSingleDexFilter,
@@ -148,7 +139,6 @@ const filterQueriesStore = useFilterQueriesStore()
 // ******************************
 // STATE
 // ******************************
-const allTypes = REFERENCE_DATA.types
 const selectedSortOption = ref<SortOption>('number-asc')
 const selectedRegions = ref<string[]>([])
 const selectedTypes = ref<string[]>([])
@@ -162,45 +152,21 @@ const sortOptions: { value: SortOption; label: string }[] = [
   { value: 'name-desc', label: 'Z-A' }
 ]
 
-const allRegions = REFERENCE_DATA.regions.map((region) => ({
+const allRegions = REGIONS.map((region) => ({
   value: region,
   label: capitalizeFirstLetter(region)
 }))
 
-const typeIcons: Record<string, string> = import.meta.glob('/src/assets/images/typeIcons/*.png', {
-  eager: true,
-  import: 'default'
-})
-
 // ******************************
 // METHODS
 // ******************************
-// Change sort option
-const handleChangeSortOption = (option: SortOption) => {
-  selectedSortOption.value = option
-}
-
-// Select region
-const handleSelectRegion = (region: string) => {
-  const index = selectedRegions.value.indexOf(region)
+// Adds the value to the selection, or removes it when already selected
+const toggleSelection = (selection: string[], value: string) => {
+  const index = selection.indexOf(value)
   if (index > -1) {
-    selectedRegions.value.splice(index, 1)
+    selection.splice(index, 1)
   } else {
-    selectedRegions.value.push(region)
-  }
-}
-
-const getTypeIcon = (type: string) => {
-  const iconPath = `/src/assets/images/typeIcons/${type}.png`
-  return typeIcons[iconPath] || ''
-}
-
-const handleSelectType = (type: string) => {
-  const index = selectedTypes.value.indexOf(type)
-  if (index > -1) {
-    selectedTypes.value.splice(index, 1)
-  } else {
-    selectedTypes.value.push(type)
+    selection.push(value)
   }
 }
 
@@ -209,23 +175,6 @@ const loadSavedDexFilter = () => {
   selectedSortOption.value = savedFilter.sortBy
   selectedRegions.value = [...savedFilter.regions]
   selectedTypes.value = [...savedFilter.types]
-}
-
-const handlePartialClear = (block: string) => {
-  switch (block) {
-    case 'regions':
-      selectedRegions.value = []
-      break
-    case 'types':
-      selectedTypes.value = []
-      break
-    default:
-      break
-  }
-}
-
-const handleCloseFilter = () => {
-  bottomDrawerStore.closeDrawer()
 }
 
 const handleResetAllFilter = () => {
@@ -269,38 +218,9 @@ watch(
   height: 100%;
   overflow: hidden;
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   background-color: $Surface2;
   color: $Ink;
-}
-
-.sheet-grabber {
-  width: 36px;
-  height: 5px;
-  margin: $Space2 auto 0;
-  border-radius: $RadiusPill;
-  background-color: $BorderStrong;
-}
-
-.sheet-head {
-  display: flex;
-  align-items: center;
-  padding: $Space2 $Space2 $Space2 $Space4;
-
-  &__title {
-    flex: 1;
-    @include text-title;
-  }
-}
-
-.icon-btn {
-  display: grid;
-  place-items: center;
-  width: $SizeTap;
-  height: $SizeTap;
-  border-radius: $RadiusPill;
-  color: $Ink;
-  @include focus-ring;
 }
 
 .sheet-body {

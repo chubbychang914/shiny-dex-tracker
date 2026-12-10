@@ -107,7 +107,6 @@ export type PokemonEntry = {
   types: readonly string[]
   originRegion: string
   isRegionalVariant: boolean
-  spriteType?: SpriteType
   dexMap: Readonly<Record<string, number>>
 }
 

@@ -167,6 +167,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import type { AllPokedexGroupsItem, GameCaseVisualMeta, GameGroupMeta } from '@/types'
 import type { CaseProgressSnapshot } from '@/utils/switchCaseTexture'
 import { GAME_ICONS } from '@/constants/referenceData'
+import { toPercent } from '@/utils/helpers'
 import AppIcon from '@/components/atoms/AppIcon.vue'
 
 const RING_RADIUS = 29
@@ -217,7 +218,7 @@ const dexRows = computed(() => {
       tag: dex.dexTag ?? 'Base',
       caught,
       total,
-      percent: total > 0 ? Math.min(100, Math.round((caught / total) * 100)) : 0
+      percent: toPercent(caught, total)
     }
   })
 })
@@ -252,6 +253,25 @@ onBeforeUnmount(() => {
 </script>
 
 <style lang="scss" scoped>
+// Progress bar shared by the game summary and each Pokédex row (only the height differs)
+%progress-track {
+  width: 100%;
+  border-radius: $RadiusPill;
+  background-color: $Surface2;
+  overflow: hidden;
+}
+
+%progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background-color: $Accent;
+  transition: width $DurBase $EaseOut;
+
+  .game-dex-stats--complete & {
+    background-color: $Shiny;
+  }
+}
+
 .game-dex-stats {
   width: 100%;
   height: 100%;
@@ -294,7 +314,6 @@ onBeforeUnmount(() => {
     color: $Ink;
     @include text-label;
     font-size: 14px;
-    cursor: pointer;
     @include pressable;
     @include focus-ring;
   }
@@ -368,22 +387,12 @@ onBeforeUnmount(() => {
   }
 
   &__bar {
-    width: 100%;
+    @extend %progress-track;
     height: 8px;
-    border-radius: $RadiusPill;
-    background-color: $Surface2;
-    overflow: hidden;
   }
 
   &__bar-fill {
-    height: 100%;
-    border-radius: inherit;
-    background-color: $Accent;
-    transition: width $DurBase $EaseOut;
-
-    .game-dex-stats--complete & {
-      background-color: $Shiny;
-    }
+    @extend %progress-fill;
   }
 
   &__telemetry {
@@ -494,7 +503,6 @@ onBeforeUnmount(() => {
   gap: $Space3;
   text-align: left;
   color: $Ink;
-  cursor: pointer;
   @include pressable;
   @include focus-ring;
 
@@ -545,22 +553,12 @@ onBeforeUnmount(() => {
   }
 
   &__bar {
-    width: 100%;
+    @extend %progress-track;
     height: 6px;
-    border-radius: $RadiusPill;
-    background-color: $Surface2;
-    overflow: hidden;
   }
 
   &__bar-fill {
-    height: 100%;
-    border-radius: inherit;
-    background-color: $Accent;
-    transition: width $DurBase $EaseOut;
-
-    .game-dex-stats--complete & {
-      background-color: $Shiny;
-    }
+    @extend %progress-fill;
   }
 }
 </style>

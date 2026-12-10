@@ -75,6 +75,16 @@ export const getPokemonSpriteUrl = (id: number, spriteType: SpriteType): string 
   }
 }
 
+/** A Pokémon's number in the given dex (falls back to its National species number) */
+export const getEntryDexNumber = (pokemon: PokemonEntry, pokedexName: string): number => {
+  return pokemon.dexMap[pokedexName] ?? pokemon.speciesId
+}
+
+/** Dex number as shown in the UI: always 4 digits, e.g. 0025 */
+export const formatDexNumber = (pokemon: PokemonEntry, pokedexName: string): string => {
+  return String(getEntryDexNumber(pokemon, pokedexName)).padStart(4, '0')
+}
+
 /** Normalize a raw or already-normalized Pokémon object into a frozen PokemonEntry */
 export const normalizePokemonEntry = (raw: StructuredPokemonData | PokemonEntry): PokemonEntry => {
   if ('speciesId' in raw && 'displayName' in raw) {
@@ -95,6 +105,16 @@ export const normalizePokemonEntry = (raw: StructuredPokemonData | PokemonEntry)
     isRegionalVariant: Boolean(raw.isRegionVariant),
     dexMap: Object.freeze({ ...raw.dexMap })
   })
+}
+
+/** Whole-number completion percent, capped at 100 (0 when there is nothing to complete) */
+export const toPercent = (caught: number, total: number): number => {
+  return total > 0 ? Math.min(100, Math.round((caught / total) * 100)) : 0
+}
+
+/** Whether the user asked the OS to reduce motion (false outside the browser) */
+export const prefersReducedMotion = (): boolean => {
+  return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
 }
 
 /** Lightweight typed debounce utility (replaces lodash/debounce) */

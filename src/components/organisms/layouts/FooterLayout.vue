@@ -5,13 +5,13 @@
   >
     <div class="tabbar">
       <button
-        v-for="item in menuItems"
+        v-for="item in MENU_ITEMS"
         :key="item.name"
         type="button"
         class="tabbar__item"
         :class="{ 'tabbar__item--active': selectedTab === item.name }"
         :aria-current="selectedTab === item.name ? 'page' : undefined"
-        @click="handleClick(item.name)"
+        @click="router.replace(item.path)"
       >
         <span class="tabbar__pill">
           <AppIcon
@@ -26,7 +26,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, onMounted } from 'vue'
+import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import AppIcon from '@/components/atoms/AppIcon.vue'
@@ -57,12 +57,7 @@ const MENU_ITEMS: { name: string; icon: AppIconName; path: string }[] = [
 
 const route = useRoute()
 const router = useRouter()
-const selectedTab = ref<string>('') // 'Home', 'National', 'Games', 'Settings'
-const menuItems = MENU_ITEMS
 
-// ******************************
-// METHODS
-// ******************************
 const getTabFromPath = (currentPath: string) => {
   if (currentPath === '/') return 'Home'
   if (currentPath.startsWith('/national-dex')) return 'National'
@@ -71,41 +66,7 @@ const getTabFromPath = (currentPath: string) => {
   return 'Home'
 }
 
-const handleClick = (itemName: string) => {
-  switch (itemName) {
-    case 'Home':
-      router.replace('/')
-      break
-    case 'National':
-      router.replace('/national-dex')
-      break
-    case 'Games':
-      router.replace('/game-dex')
-      break
-    case 'Settings':
-      router.replace('/settings')
-      break
-    default:
-      break
-  }
-}
-
-// ******************************
-// WATCHERS
-// ******************************
-watch(
-  () => route.path,
-  (newPath) => {
-    selectedTab.value = getTabFromPath(newPath)
-  }
-)
-
-// ******************************
-// LIFECYCLE HOOKS
-// ******************************
-onMounted(() => {
-  selectedTab.value = getTabFromPath(route.path)
-})
+const selectedTab = computed(() => getTabFromPath(route.path))
 </script>
 
 <style lang="scss" scoped>

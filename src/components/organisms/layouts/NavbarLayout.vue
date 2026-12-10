@@ -212,11 +212,7 @@ onBeforeUnmount(() => {
       min-height: 40px;
       padding: 0 $Space3;
       border-radius: $RadiusPill;
-      background-color: $MeadowPanel;
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: 1px solid $MeadowBorder;
-      box-shadow: 0 2px 10px $MeadowShadow;
+      @include meadow-card;
     }
 
     :deep(.el-input__wrapper.is-focus) {

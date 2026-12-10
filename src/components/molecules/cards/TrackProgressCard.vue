@@ -58,6 +58,7 @@ import AppIcon from '@/components/atoms/AppIcon.vue'
 import BallMark from '@/components/atoms/BallMark.vue'
 import PixelSparkle from '@/components/atoms/PixelSparkle.vue'
 import { GAME_ICONS } from '@/constants/referenceData'
+import { toPercent } from '@/utils/helpers'
 import { useCaughtPokemonStore } from '@/stores/caughtPokemon'
 import type { AllPokedexGroupsItem } from '@/types/index.ts'
 
@@ -75,7 +76,7 @@ const progress = computed(() => caughtPokemonStore.getDexProgress(props.dexData.
 
 const percent = computed(() => {
   const { caught, total } = progress.value
-  return total > 0 ? Math.min(100, Math.round((caught / total) * 100)) : 0
+  return toPercent(caught, total)
 })
 
 const isComplete = computed(() => progress.value.total > 0 && progress.value.caught >= progress.value.total)

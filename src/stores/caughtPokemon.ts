@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import type { AppBackupPayload, CaughtByGroup, CaughtEntry, DexGroup } from '@/types'
-import { DEX_GROUPS, getDexGroupByPokedexName, isExcludedByHomeStrict, isThemeMode } from '@/constants/referenceData'
+import { DEX_GROUPS, getDexGroupByPokedexName, isThemeMode } from '@/constants/referenceData'
 import { usePokeApiDataStore } from '@/stores/pokeApiData'
 import { useUserPreferencesStore } from '@/stores/userPreferences/settings'
 import { useThemeStore } from '@/stores/userPreferences/theme'
@@ -22,7 +22,7 @@ type LegacyCaughtPokemonData = {
 
 export type ImportBackupMode = 'merge' | 'replace'
 
-export type ImportBackupResult = {
+type ImportBackupResult = {
   importedEntries: number
   groupsUpdated: number
   preferencesRestored: boolean
@@ -126,26 +126,10 @@ export const useCaughtPokemonStore = defineStore('caughtPokemon', () => {
   }
 
   const getDexProgress = (pokedexName: string): { caught: number; total: number } => {
-    const pokeApiDataStore = usePokeApiDataStore()
-    const userPreferencesStore = useUserPreferencesStore()
-    const entries = pokeApiDataStore.getPokemonListByDex(pokedexName)
-    const group = getDexGroupByPokedexName(pokedexName)
-    const groupMap = caughtByGroup.value[group] ?? {}
-    const useStrictHome = userPreferencesStore.homeStrictDex && pokedexName !== 'national'
-
-    let caught = 0
-    let total = 0
-    for (const entry of entries) {
-      if (useStrictHome && isExcludedByHomeStrict(pokedexName, entry.id)) {
-        continue
-      }
-      total += 1
-      if (groupMap[entry.id]) {
-        caught += 1
-      }
-    }
-
-    return { caught, total }
+    const entries = usePokeApiDataStore().getCountedDexEntries(pokedexName)
+    const groupMap = caughtByGroup.value[getDexGroupByPokedexName(pokedexName)] ?? {}
+    const caught = entries.filter((entry) => groupMap[entry.id]).length
+    return { caught, total: entries.length }
   }
 
   // ******************************
@@ -216,17 +200,17 @@ export const useCaughtPokemonStore = defineStore('caughtPokemon', () => {
 
     let incomingGroupsRaw: Record<string, unknown> | undefined
     if (candidate.caughtData && candidate.caughtData.version === 2 && candidate.caughtData.groups) {
-      incomingGroupsRaw = candidate.caughtData.groups as unknown as Record<string, unknown>
+      incomingGroupsRaw = candidate.caughtData.groups
     } else if (candidate.version === 2 && candidate.groups) {
       // Also allow raw v2 storage snapshots
-      incomingGroupsRaw = candidate.groups as unknown as Record<string, unknown>
+      incomingGroupsRaw = candidate.groups
     }
 
-    if (!incomingGroupsRaw || typeof incomingGroupsRaw !== 'object') {
+    if (!incomingGroupsRaw) {
       throw new Error('Invalid backup format: missing v2 caughtData groups.')
     }
 
-    const nextGroups = mode === 'replace' ? createEmptyGroups() : createEmptyGroups()
+    const nextGroups = createEmptyGroups()
     let importedEntries = 0
     let groupsUpdated = 0
 

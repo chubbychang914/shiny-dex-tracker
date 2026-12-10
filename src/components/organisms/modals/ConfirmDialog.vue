@@ -11,24 +11,15 @@
         <p class="confirm-dialog__message">{{ confirmDialogStore.message }}</p>
       </div>
       <div class="confirm-dialog__actions">
-        <button
-          type="button"
-          class="confirm-dialog__btn confirm-dialog__btn--cancel"
-          @click="handleCancel"
-        >
+        <BaseButton @click="handleCancel">
           {{ confirmDialogStore.cancelText }}
-        </button>
-        <button
-          type="button"
-          class="confirm-dialog__btn"
-          :class="{
-            'confirm-dialog__btn--danger': confirmDialogStore.variant === 'danger',
-            'confirm-dialog__btn--primary': confirmDialogStore.variant !== 'danger'
-          }"
+        </BaseButton>
+        <BaseButton
+          :variant="confirmDialogStore.variant"
           @click="handleConfirm"
         >
           {{ confirmDialogStore.confirmText }}
-        </button>
+        </BaseButton>
       </div>
     </div>
   </dialog>
@@ -37,6 +28,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { useConfirmDialogStore } from '@/stores/confirmDialog'
+import BaseButton from '@/components/atoms/BaseButton.vue'
 
 const confirmDialogStore = useConfirmDialogStore()
 const dialogRef = ref<HTMLDialogElement | null>(null)
@@ -131,31 +123,6 @@ watch(
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: $Space2;
-  }
-
-  &__btn {
-    min-height: $SizeTap;
-    padding: 0 $Space4;
-    border-radius: $RadiusMd;
-    @include text-label;
-    @include pressable;
-    @include focus-ring;
-
-    &--cancel {
-      background-color: $Surface1;
-      color: $Ink;
-      box-shadow: inset 0 0 0 1px $BorderStrong;
-    }
-
-    &--primary {
-      background-color: $Accent;
-      color: $OnAccent;
-    }
-
-    &--danger {
-      background-color: $DangerFill;
-      color: $OnDanger;
-    }
   }
 }
 </style>

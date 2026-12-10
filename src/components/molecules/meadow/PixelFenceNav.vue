@@ -20,49 +20,48 @@
       v-else
       class="fence-nav__controls"
     >
-      <button
-        v-if="totalBoxes > 1"
-        type="button"
-        class="fence-nav__arrow"
-        :disabled="currentBox <= 0"
-        aria-label="Previous box"
-        @click="emit('prev')"
-      >
-        ‹
-      </button>
-
-      <div
-        v-if="totalBoxes > 1"
-        class="fence-nav__dots"
-        role="tablist"
-        aria-label="PC Box pages"
-      >
+      <template v-if="totalBoxes > 1">
         <button
-          v-for="dotIndex in visibleDotIndices"
-          :key="dotIndex"
           type="button"
-          role="tab"
-          class="fence-nav__dot"
-          :class="{
-            'fence-nav__dot--active': dotIndex === currentBox,
-            'fence-nav__dot--edge': isEdgeDot(dotIndex)
-          }"
-          :aria-selected="dotIndex === currentBox"
-          :aria-label="`Box ${dotIndex + 1}`"
-          @click="emit('selectBox', dotIndex)"
-        />
-      </div>
+          class="fence-nav__arrow"
+          :disabled="currentBox <= 0"
+          aria-label="Previous box"
+          @click="emit('prev')"
+        >
+          ‹
+        </button>
 
-      <button
-        v-if="totalBoxes > 1"
-        type="button"
-        class="fence-nav__arrow"
-        :disabled="currentBox >= totalBoxes - 1"
-        aria-label="Next box"
-        @click="emit('next')"
-      >
-        ›
-      </button>
+        <div
+          class="fence-nav__dots"
+          role="tablist"
+          aria-label="PC Box pages"
+        >
+          <button
+            v-for="dotIndex in visibleDotIndices"
+            :key="dotIndex"
+            type="button"
+            role="tab"
+            class="fence-nav__dot"
+            :class="{
+              'fence-nav__dot--active': dotIndex === currentBox,
+              'fence-nav__dot--edge': isEdgeDot(dotIndex)
+            }"
+            :aria-selected="dotIndex === currentBox"
+            :aria-label="`Box ${dotIndex + 1}`"
+            @click="emit('selectBox', dotIndex)"
+          />
+        </div>
+
+        <button
+          type="button"
+          class="fence-nav__arrow"
+          :disabled="currentBox >= totalBoxes - 1"
+          aria-label="Next box"
+          @click="emit('next')"
+        >
+          ›
+        </button>
+      </template>
 
       <button
         type="button"

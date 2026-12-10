@@ -177,7 +177,7 @@ Managed by `src/stores/userPreferences/settings.ts`:
 }
 ```
 
-- When `homeStrictDex` is enabled, game dex lists and `getDexProgress()` exclude entries listed in `homeExcludedIds` in `src/constants/referenceData.ts` (`letsgo-kanto` -> 150, `original-sinnoh` -> 150, `isle-of-armor` -> 210, `blueberry` -> 240; `hisui` remains 242).
+- When `homeStrictDex` is enabled, `usePokeApiDataStore().getCountedDexEntries()` (used by game dex lists, `getDexProgress()`, and the game case totals) excludes entries listed in `homeExcludedIds` in `src/constants/referenceData.ts` (`letsgo-kanto` -> 150, `original-sinnoh` -> 150, `isle-of-armor` -> 210, `blueberry` -> 240; `hisui` remains 242).
 - Backup export/import (`AppBackupPayload`, `backupVersion: 1`) bundles `caughtData` (`version: 2`) and optional `preferences` (including `themeMode` and `gridLayoutType`) with `merge` or `replace` restore modes.
 
 ---

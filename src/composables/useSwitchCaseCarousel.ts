@@ -6,9 +6,12 @@ import {
   createFrontCoverCanvas,
   createSpineCanvas,
   drawBackCoverProgress,
+  getCaseAccent,
   redrawFrontCoverProgress,
+  SHINY_GOLD,
   type CaseProgressSnapshot
 } from '@/utils/switchCaseTexture'
+import { prefersReducedMotion } from '@/utils/helpers'
 
 export type CaseFlipState = 'front' | 'flipping-to-back' | 'back' | 'flipping-to-front'
 
@@ -468,7 +471,7 @@ export const useSwitchCaseCarousel = (options: UseSwitchCaseCarouselOptions) => 
     })
   }
 
-  const projectActiveCaseRect = (z = HANDOFF_Z, scale = HANDOFF_SCALE): CaseScreenRect | null => {
+  const projectActiveCaseRect = (): CaseScreenRect | null => {
     const container = options.containerRef.value
     if (!camera || !container) return null
     const containerRect = container.getBoundingClientRect()
@@ -477,10 +480,10 @@ export const useSwitchCaseCarousel = (options: UseSwitchCaseCarouselOptions) => 
     if (canvasWidth <= 0 || canvasHeight <= 0) return null
 
     camera.updateMatrixWorld()
-    const halfW = (CASE_WIDTH * scale) / 2
-    const halfH = (CASE_HEIGHT * scale) / 2
-    cornerTopLeft.set(-halfW, halfH, z).project(camera)
-    cornerBottomRight.set(halfW, -halfH, z).project(camera)
+    const halfW = (CASE_WIDTH * HANDOFF_SCALE) / 2
+    const halfH = (CASE_HEIGHT * HANDOFF_SCALE) / 2
+    cornerTopLeft.set(-halfW, halfH, HANDOFF_Z).project(camera)
+    cornerBottomRight.set(halfW, -halfH, HANDOFF_Z).project(camera)
 
     const canvasLeft = ((cornerTopLeft.x + 1) / 2) * canvasWidth
     const canvasRight = ((cornerBottomRight.x + 1) / 2) * canvasWidth
@@ -517,7 +520,7 @@ export const useSwitchCaseCarousel = (options: UseSwitchCaseCarouselOptions) => 
     camera.updateProjectionMatrix()
     renderer.setSize(width, height, false)
     if (cachedHandoffRect) {
-      cachedHandoffRect = projectActiveCaseRect(HANDOFF_Z, HANDOFF_SCALE)
+      cachedHandoffRect = projectActiveCaseRect()
     }
   }
 
@@ -525,9 +528,9 @@ export const useSwitchCaseCarousel = (options: UseSwitchCaseCarouselOptions) => 
     const activeItem = options.items.value[options.activeIndex.value]
     if (!activeItem) return
     const isComplete = activeItem.progress.percent >= 100
-    targetRimColor.set(isComplete ? '#f5c451' : activeItem.visual.accentColor)
+    targetRimColor.set(getCaseAccent(activeItem))
     if (sparklePoints) {
-      sparklePoints.material.color.set(isComplete ? '#f5c451' : activeItem.visual.accentColor)
+      sparklePoints.material.color.set(getCaseAccent(activeItem))
       sparklePoints.material.opacity = isComplete ? 0.95 : 0.82
     }
   }
@@ -544,31 +547,12 @@ export const useSwitchCaseCarousel = (options: UseSwitchCaseCarouselOptions) => 
     const flipState = options.flipState.value
     const isFlippingOrBack = flipState !== 'front'
 
-    if (rimLight) {
-      rimLight.color.r = THREE.MathUtils.damp(rimLight.color.r, targetRimColor.r, 10, dt)
-      rimLight.color.g = THREE.MathUtils.damp(rimLight.color.g, targetRimColor.g, 10, dt)
-      rimLight.color.b = THREE.MathUtils.damp(rimLight.color.b, targetRimColor.b, 10, dt)
-    }
+    // Same easing as THREE.MathUtils.damp(current, target, 10, dt), applied to all colour channels at once
+    const colorDamping = 1 - Math.exp(-10 * dt)
+    rimLight?.color.lerp(targetRimColor, colorDamping)
 
     if (pedestalRingMesh) {
-      pedestalRingMesh.material.color.r = THREE.MathUtils.damp(
-        pedestalRingMesh.material.color.r,
-        targetRimColor.r,
-        10,
-        dt
-      )
-      pedestalRingMesh.material.color.g = THREE.MathUtils.damp(
-        pedestalRingMesh.material.color.g,
-        targetRimColor.g,
-        10,
-        dt
-      )
-      pedestalRingMesh.material.color.b = THREE.MathUtils.damp(
-        pedestalRingMesh.material.color.b,
-        targetRimColor.b,
-        10,
-        dt
-      )
+      pedestalRingMesh.material.color.lerp(targetRimColor, colorDamping)
       const targetRingOpacity = flipState === 'front' ? 0.58 : 0.1
       pedestalRingMesh.material.opacity = THREE.MathUtils.damp(
         pedestalRingMesh.material.opacity,
@@ -662,7 +646,6 @@ export const useSwitchCaseCarousel = (options: UseSwitchCaseCarouselOptions) => 
           ? THREE.MathUtils.lerp(pose.x, pose.x * 1.45, recedeT)
           : pose.x + (isDragging && !options.isSpinInspect.value && flipState === 'front' ? swipeOffsetWorld : 0)
       const targetZ = isFlippingOrBack && diff !== 0 ? THREE.MathUtils.lerp(pose.z, pose.z - 0.8, recedeT) : pose.z
-      const targetScale = pose.scale
       const targetTint = isFlippingOrBack && diff !== 0 ? THREE.MathUtils.lerp(pose.tint, 0.15, recedeT) : pose.tint
 
       let targetY = 0
@@ -697,7 +680,7 @@ export const useSwitchCaseCarousel = (options: UseSwitchCaseCarouselOptions) => 
       entry.mesh.position.y = THREE.MathUtils.damp(entry.mesh.position.y, targetY, 10, dt)
       entry.mesh.position.z = THREE.MathUtils.damp(entry.mesh.position.z, targetZ, 10, dt)
 
-      const scaleVal = THREE.MathUtils.damp(entry.mesh.scale.x, targetScale, 10, dt)
+      const scaleVal = THREE.MathUtils.damp(entry.mesh.scale.x, pose.scale, 10, dt)
       entry.mesh.scale.setScalar(Math.max(scaleVal, 0.0001))
       entry.mesh.visible = scaleVal > HIDDEN_SCALE_EPSILON
 
@@ -951,7 +934,7 @@ export const useSwitchCaseCarousel = (options: UseSwitchCaseCarouselOptions) => 
     sparkleGeo.setAttribute('position', new THREE.BufferAttribute(sparklePositions, 3))
     const sparkleMat = new THREE.PointsMaterial({
       map: createSparkleStarTexture(),
-      color: '#f5c451',
+      color: SHINY_GOLD,
       size: 0.16,
       transparent: true,
       opacity: 0.82,
@@ -963,9 +946,7 @@ export const useSwitchCaseCarousel = (options: UseSwitchCaseCarouselOptions) => 
 
     buildCaseMeshes()
     updateActiveColors()
-    if (pedestalRingMesh) {
-      pedestalRingMesh.material.color.copy(targetRimColor)
-    }
+    pedestalRingMesh.material.color.copy(targetRimColor)
 
     if (typeof ResizeObserver !== 'undefined') {
       resizeObserver = new ResizeObserver((entries) => {
@@ -986,9 +967,7 @@ export const useSwitchCaseCarousel = (options: UseSwitchCaseCarouselOptions) => 
   }
 
   onMounted(() => {
-    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
-      isReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    }
+    isReducedMotion = prefersReducedMotion()
     initThreeScene()
   })
 
@@ -1034,7 +1013,7 @@ export const useSwitchCaseCarousel = (options: UseSwitchCaseCarouselOptions) => 
         return
       }
 
-      cachedHandoffRect = projectActiveCaseRect(HANDOFF_Z, HANDOFF_SCALE)
+      cachedHandoffRect = projectActiveCaseRect()
       const activeEntry = caseEntries[options.activeIndex.value]
       flipElapsed = 0
       flipCompletionEmitted = false
@@ -1120,7 +1099,7 @@ export const useSwitchCaseCarousel = (options: UseSwitchCaseCarouselOptions) => 
 
   return {
     isWebGLSupported,
-    getActiveCaseRect: () => projectActiveCaseRect(HANDOFF_Z, HANDOFF_SCALE),
+    getActiveCaseRect: () => projectActiveCaseRect(),
     handlePointerDown,
     handlePointerMove,
     handlePointerUp,

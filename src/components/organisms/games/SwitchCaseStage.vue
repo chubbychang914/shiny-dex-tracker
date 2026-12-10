@@ -250,6 +250,7 @@
 import { computed, onBeforeUnmount, ref, toRef, watch } from 'vue'
 import { GAME_ICONS } from '@/constants/referenceData'
 import { getPokemonSpriteUrl } from '@/utils/helpers'
+import { getCaseAccent, getCaseGlow } from '@/utils/switchCaseTexture'
 import {
   easeInOutCubic,
   useSwitchCaseCarousel,
@@ -301,15 +302,8 @@ const fallbackBoxStyle = computed(() => {
   return { transform: `rotateY(${deg.toFixed(2)}deg)` }
 })
 
-const activeAccent = computed(() => {
-  if (!activeItem.value) return '#f5c451'
-  return activeItem.value.progress.percent >= 100 ? '#f5c451' : activeItem.value.visual.accentColor
-})
-
-const activeGlow = computed(() => {
-  if (!activeItem.value) return 'rgba(245, 196, 81, 0.3)'
-  return activeItem.value.progress.percent >= 100 ? 'rgba(245, 196, 81, 0.36)' : activeItem.value.visual.glowColor
-})
+const activeAccent = computed(() => getCaseAccent(activeItem.value))
+const activeGlow = computed(() => getCaseGlow(activeItem.value))
 
 const activeSecondaryGlow = computed(() => {
   if (!activeItem.value) return 'rgba(245, 196, 81, 0.2)'
@@ -493,8 +487,6 @@ onBeforeUnmount(() => {
   position: relative;
   width: 100%;
   height: 100%;
-  border-radius: 0;
-  border: none;
   overflow: hidden;
   @include meadow-ground;
   display: flex;
@@ -598,7 +590,6 @@ onBeforeUnmount(() => {
     align-items: center;
     gap: 6px;
     font-weight: 600;
-    cursor: pointer;
 
     &:active {
       transform: scale(0.96);
@@ -651,13 +642,11 @@ onBeforeUnmount(() => {
     z-index: 4;
     width: 36px;
     height: 36px;
-    padding: 0;
     display: flex;
     align-items: center;
     justify-content: center;
     font-size: 1.2rem;
     font-weight: 700;
-    cursor: pointer;
     transition:
       opacity 0.2s ease,
       transform 0.12s ease;
@@ -701,7 +690,6 @@ onBeforeUnmount(() => {
     @include meadow-card;
     text-align: center;
     color: $Ink;
-    cursor: pointer;
     transition:
       background-color 0.15s ease,
       transform 0.12s ease;
@@ -752,10 +740,6 @@ onBeforeUnmount(() => {
 .fallback-case {
   width: 210px;
   height: 340px;
-  padding: 0;
-  border: none;
-  background: transparent;
-  cursor: pointer;
   transform-style: preserve-3d;
 
   &__box {
@@ -857,11 +841,6 @@ onBeforeUnmount(() => {
   justify-content: center;
   gap: 6px;
   overflow-x: auto;
-  scrollbar-width: none;
-
-  &::-webkit-scrollbar {
-    display: none;
-  }
 
   &__btn {
     flex-shrink: 0;
@@ -871,7 +850,6 @@ onBeforeUnmount(() => {
     font-weight: 700;
     color: $Ink;
     @include meadow-card;
-    cursor: pointer;
     transition:
       background-color 0.2s ease,
       color 0.2s ease,

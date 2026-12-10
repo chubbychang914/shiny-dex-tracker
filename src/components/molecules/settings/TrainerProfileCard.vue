@@ -62,7 +62,7 @@
       <div class="trainer-card__stat">
         <span class="trainer-card__stat-label">National</span>
         <span class="trainer-card__stat-value">
-          {{ caughtPokemonStore.nationalCaughtCount }} / {{ nationalTotal }}
+          {{ caughtPokemonStore.nationalCaughtCount }} / {{ pokeApiDataStore.nationalTotal }}
         </span>
       </div>
       <div class="trainer-card__stat">
@@ -103,18 +103,9 @@ const avatarOptions: { id: TrainerAvatarId; label: string; icon: string }[] = [
   { id: 'squirtle', label: 'Squirtle', icon: squirtleIcon }
 ]
 
-const avatarMap: Record<TrainerAvatarId, string> = {
-  pikachu: pikachuIcon,
-  bulbasaur: bulbasaurIcon,
-  charmander: charmanderIcon,
-  squirtle: squirtleIcon
-}
-
-const activeAvatarIcon = computed(() => avatarMap[userPreferencesStore.trainerAvatar] ?? pikachuIcon)
-
-const nationalTotal = computed(() => {
-  return pokeApiDataStore.pokeApiData.length || 1025
-})
+const activeAvatarIcon = computed(
+  () => avatarOptions.find((option) => option.id === userPreferencesStore.trainerAvatar)?.icon ?? pikachuIcon
+)
 
 // ******************************
 // METHODS
@@ -235,8 +226,11 @@ watch(
     overflow: hidden;
     box-shadow: inset 0 0 0 1px $Border;
     opacity: 0.6;
-    transition: opacity $DurFast $EaseOut;
     @include pressable;
+    // After pressable, so the opacity fade is kept alongside its press transform
+    transition:
+      transform $DurFast $EaseOut,
+      opacity $DurFast $EaseOut;
     @include focus-ring;
 
     &--active {

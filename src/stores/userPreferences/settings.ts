@@ -22,9 +22,11 @@ export const DEFAULT_USER_PREFERENCES: UserPreferences = {
   trainerAvatar: 'pikachu'
 }
 
+const createDefaultPreferences = (): UserPreferences => ({ ...DEFAULT_USER_PREFERENCES, hiddenGameGroups: [] })
+
 const sanitizePreferences = (raw: unknown): UserPreferences => {
   if (!raw || typeof raw !== 'object') {
-    return { ...DEFAULT_USER_PREFERENCES, hiddenGameGroups: [] }
+    return createDefaultPreferences()
   }
 
   const input = raw as Partial<UserPreferences>
@@ -80,11 +82,11 @@ const sanitizePreferences = (raw: unknown): UserPreferences => {
 const loadPreferencesFromStorage = (): UserPreferences => {
   try {
     const raw = localStorage.getItem(USER_PREFERENCES_STORAGE_KEY)
-    if (!raw) return { ...DEFAULT_USER_PREFERENCES, hiddenGameGroups: [] }
+    if (!raw) return createDefaultPreferences()
     return sanitizePreferences(JSON.parse(raw))
   } catch (err) {
     console.error('[userPreferencesStore] Failed to load preferences:', err)
-    return { ...DEFAULT_USER_PREFERENCES, hiddenGameGroups: [] }
+    return createDefaultPreferences()
   }
 }
 
@@ -111,7 +113,6 @@ export const useUserPreferencesStore = defineStore('userPreferences', () => {
   const autoSyncToNational = computed(() => preferences.value.autoSyncToNational)
   const homeStrictDex = computed(() => preferences.value.homeStrictDex)
   const confirmBeforeUncatch = computed(() => preferences.value.confirmBeforeUncatch)
-  const hiddenGameGroups = computed(() => preferences.value.hiddenGameGroups)
   const trainerName = computed(() => preferences.value.trainerName)
   const trainerAvatar = computed(() => preferences.value.trainerAvatar)
 
@@ -170,11 +171,6 @@ export const useUserPreferencesStore = defineStore('userPreferences', () => {
     updatePreferences({ hiddenGameGroups: next })
   }
 
-  const resetPreferences = () => {
-    preferences.value = { ...DEFAULT_USER_PREFERENCES, hiddenGameGroups: [] }
-    persistPreferences(preferences.value)
-  }
-
   return {
     preferences,
     spriteStyle,
@@ -183,7 +179,6 @@ export const useUserPreferencesStore = defineStore('userPreferences', () => {
     autoSyncToNational,
     homeStrictDex,
     confirmBeforeUncatch,
-    hiddenGameGroups,
     trainerName,
     trainerAvatar,
     isGameGroupHidden,
@@ -196,7 +191,6 @@ export const useUserPreferencesStore = defineStore('userPreferences', () => {
     setConfirmBeforeUncatch,
     setTrainerName,
     setTrainerAvatar,
-    toggleGameGroupVisibility,
-    resetPreferences
+    toggleGameGroupVisibility
   }
 })

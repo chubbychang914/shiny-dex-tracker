@@ -62,7 +62,7 @@ import { useFilterQueriesStore } from '@/stores/filterQueries'
 import { useBottomDrawerStore } from '@/stores/bottomDrawer'
 import { useDexBoxStore } from '@/stores/dexBox'
 import { getDexGroupByPokedexName } from '@/constants/referenceData'
-import { getEntryDexNumber } from '@/composables/useFilteredPokedex'
+import { formatDexNumber } from '@/utils/helpers'
 import type { BoxSummaryItem, PokemonEntry } from '@/types'
 import PokemonCard from '@/components/molecules/cards/PokemonCard.vue'
 import PixelDioramaHeader from '@/components/molecules/meadow/PixelDioramaHeader.vue'
@@ -124,10 +124,6 @@ const isFiltered = computed(() => {
   )
 })
 
-const formatDexNum = (entry: PokemonEntry) => {
-  return `#${String(getEntryDexNumber(entry, props.pokedexName)).padStart(4, '0')}`
-}
-
 const getRangeLabel = (items: readonly PokemonEntry[]): string => {
   const first = items[0]
   const last = items[items.length - 1]
@@ -137,7 +133,7 @@ const getRangeLabel = (items: readonly PokemonEntry[]): string => {
     const endLetter = last.displayName.slice(0, 3)
     return `${startLetter}–${endLetter}`
   }
-  return `${formatDexNum(first)}–${formatDexNum(last)}`
+  return `#${formatDexNumber(first, props.pokedexName)}–#${formatDexNumber(last, props.pokedexName)}`
 }
 
 const signboardTitle = computed(() => {

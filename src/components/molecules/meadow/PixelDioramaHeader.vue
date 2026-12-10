@@ -10,72 +10,10 @@
         aria-hidden="true"
       >
         <div class="diorama-hero__trees">
-          <svg
+          <PixelTree
             v-for="n in 2"
             :key="`l-${n}`"
-            class="pixel-tree"
-            width="42"
-            height="48"
-            viewBox="0 0 14 16"
-            shape-rendering="crispEdges"
-          >
-            <rect
-              x="4"
-              y="1"
-              width="6"
-              height="2"
-              class="px-tree-light"
-            />
-            <rect
-              x="2"
-              y="3"
-              width="10"
-              height="3"
-              class="px-tree-light"
-            />
-            <rect
-              x="1"
-              y="5"
-              width="12"
-              height="3"
-              class="px-tree-mid"
-            />
-            <rect
-              x="3"
-              y="4"
-              width="3"
-              height="2"
-              class="px-tree-light"
-            />
-            <rect
-              x="1"
-              y="8"
-              width="12"
-              height="3"
-              class="px-tree-dark"
-            />
-            <rect
-              x="3"
-              y="7"
-              width="8"
-              height="2"
-              class="px-tree-mid"
-            />
-            <rect
-              x="5"
-              y="11"
-              width="4"
-              height="4"
-              class="px-trunk"
-            />
-            <rect
-              x="4"
-              y="14"
-              width="6"
-              height="2"
-              class="px-shadow"
-            />
-          </svg>
+          />
         </div>
 
         <svg
@@ -84,188 +22,24 @@
           height="92"
           viewBox="0 0 28 24"
           shape-rendering="crispEdges"
+          aria-hidden="true"
         >
           <rect
-            x="2"
-            y="22"
-            width="24"
-            height="2"
-            class="px-shadow"
-          />
-          <rect
-            x="5"
-            y="1"
-            width="18"
-            height="2"
-            class="px-seam"
-          />
-          <rect
-            x="4"
-            y="3"
-            width="20"
-            height="5"
-            class="px-roof"
-          />
-          <rect
-            x="6"
-            y="3"
-            width="16"
-            height="2"
-            class="px-roof-hi"
-          />
-          <rect
-            x="3"
-            y="7"
-            width="22"
-            height="2"
-            class="px-roof-dk"
-          />
-          <rect
-            x="4"
-            y="9"
-            width="20"
-            height="13"
-            class="px-wall"
-          />
-          <rect
-            x="21"
-            y="9"
-            width="3"
-            height="13"
-            class="px-wall-shade"
-          />
-          <rect
-            x="12"
-            y="6"
-            width="4"
-            height="4"
-            class="px-seam"
-          />
-          <rect
-            x="12"
-            y="6"
-            width="4"
-            height="2"
-            class="px-accent"
-          />
-          <rect
-            x="12"
-            y="8"
-            width="4"
-            height="2"
-            class="px-band"
-          />
-          <rect
-            x="13"
-            y="7"
-            width="2"
-            height="2"
-            class="px-seam"
-          />
-          <rect
-            x="6"
-            y="12"
-            width="5"
-            height="5"
-            class="px-window"
-          />
-          <rect
-            x="17"
-            y="12"
-            width="5"
-            height="5"
-            class="px-window"
-          />
-          <rect
-            x="12"
-            y="14"
-            width="4"
-            height="8"
-            class="px-roof-dk"
-          />
-          <rect
-            x="13"
-            y="15"
-            width="2"
-            height="7"
-            class="px-window"
-          />
-          <rect
-            x="6"
-            y="18"
-            width="5"
-            height="2"
-            class="px-accent"
+            v-for="(pixel, index) in HERO_MART_PIXELS"
+            :key="index"
+            :x="pixel.x"
+            :y="pixel.y"
+            :width="pixel.w"
+            :height="pixel.h"
+            :class="`px-${pixel.tone}`"
           />
         </svg>
 
         <div class="diorama-hero__trees">
-          <svg
+          <PixelTree
             v-for="n in 2"
             :key="`r-${n}`"
-            class="pixel-tree"
-            width="42"
-            height="48"
-            viewBox="0 0 14 16"
-            shape-rendering="crispEdges"
-          >
-            <rect
-              x="4"
-              y="1"
-              width="6"
-              height="2"
-              class="px-tree-light"
-            />
-            <rect
-              x="2"
-              y="3"
-              width="10"
-              height="3"
-              class="px-tree-light"
-            />
-            <rect
-              x="1"
-              y="5"
-              width="12"
-              height="3"
-              class="px-tree-mid"
-            />
-            <rect
-              x="3"
-              y="4"
-              width="3"
-              height="2"
-              class="px-tree-light"
-            />
-            <rect
-              x="1"
-              y="8"
-              width="12"
-              height="3"
-              class="px-tree-dark"
-            />
-            <rect
-              x="3"
-              y="7"
-              width="8"
-              height="2"
-              class="px-tree-mid"
-            />
-            <rect
-              x="5"
-              y="11"
-              width="4"
-              height="4"
-              class="px-trunk"
-            />
-            <rect
-              x="4"
-              y="14"
-              width="6"
-              height="2"
-              class="px-shadow"
-            />
-          </svg>
+          />
         </div>
       </div>
 
@@ -286,71 +60,11 @@
     <!-- Compact variant: Flanking trees + mini Poké Mart roof crest + Box Signboard -->
     <template v-else>
       <div class="diorama-compact">
-        <svg
-          class="pixel-tree diorama-compact__tree"
-          width="36"
-          height="42"
-          viewBox="0 0 14 16"
-          shape-rendering="crispEdges"
-          aria-hidden="true"
-        >
-          <rect
-            x="4"
-            y="1"
-            width="6"
-            height="2"
-            class="px-tree-light"
-          />
-          <rect
-            x="2"
-            y="3"
-            width="10"
-            height="3"
-            class="px-tree-light"
-          />
-          <rect
-            x="1"
-            y="5"
-            width="12"
-            height="3"
-            class="px-tree-mid"
-          />
-          <rect
-            x="3"
-            y="4"
-            width="3"
-            height="2"
-            class="px-tree-light"
-          />
-          <rect
-            x="1"
-            y="8"
-            width="12"
-            height="3"
-            class="px-tree-dark"
-          />
-          <rect
-            x="3"
-            y="7"
-            width="8"
-            height="2"
-            class="px-tree-mid"
-          />
-          <rect
-            x="5"
-            y="11"
-            width="4"
-            height="4"
-            class="px-trunk"
-          />
-          <rect
-            x="4"
-            y="14"
-            width="6"
-            height="2"
-            class="px-shadow"
-          />
-        </svg>
+        <PixelTree
+          class="diorama-compact__tree"
+          :width="36"
+          :height="42"
+        />
 
         <button
           type="button"
@@ -368,88 +82,13 @@
             aria-hidden="true"
           >
             <rect
-              x="5"
-              y="1"
-              width="18"
-              height="2"
-              class="px-seam"
-            />
-            <rect
-              x="4"
-              y="3"
-              width="20"
-              height="5"
-              class="px-roof"
-            />
-            <rect
-              x="6"
-              y="3"
-              width="16"
-              height="2"
-              class="px-roof-hi"
-            />
-            <rect
-              x="3"
-              y="7"
-              width="22"
-              height="2"
-              class="px-roof-dk"
-            />
-            <rect
-              x="4"
-              y="9"
-              width="20"
-              height="7"
-              class="px-wall"
-            />
-            <rect
-              x="21"
-              y="9"
-              width="3"
-              height="7"
-              class="px-wall-shade"
-            />
-            <rect
-              x="12"
-              y="6"
-              width="4"
-              height="4"
-              class="px-seam"
-            />
-            <rect
-              x="12"
-              y="6"
-              width="4"
-              height="2"
-              class="px-accent"
-            />
-            <rect
-              x="12"
-              y="8"
-              width="4"
-              height="2"
-              class="px-band"
-            />
-            <rect
-              x="13"
-              y="7"
-              width="2"
-              height="2"
-              class="px-seam"
-            />
-            <rect
-              x="6"
-              y="11"
-              width="5"
-              height="4"
-              class="px-window"
-            />
-            <rect
-              x="17"
-              y="11"
-              width="5"
-              height="4"
-              class="px-window"
+              v-for="(pixel, index) in SIGNBOARD_MART_PIXELS"
+              :key="index"
+              :x="pixel.x"
+              :y="pixel.y"
+              :width="pixel.w"
+              :height="pixel.h"
+              :class="`px-${pixel.tone}`"
             />
           </svg>
 
@@ -478,77 +117,59 @@
           </div>
         </button>
 
-        <svg
-          class="pixel-tree diorama-compact__tree"
-          width="36"
-          height="42"
-          viewBox="0 0 14 16"
-          shape-rendering="crispEdges"
-          aria-hidden="true"
-        >
-          <rect
-            x="4"
-            y="1"
-            width="6"
-            height="2"
-            class="px-tree-light"
-          />
-          <rect
-            x="2"
-            y="3"
-            width="10"
-            height="3"
-            class="px-tree-light"
-          />
-          <rect
-            x="1"
-            y="5"
-            width="12"
-            height="3"
-            class="px-tree-mid"
-          />
-          <rect
-            x="3"
-            y="4"
-            width="3"
-            height="2"
-            class="px-tree-light"
-          />
-          <rect
-            x="1"
-            y="8"
-            width="12"
-            height="3"
-            class="px-tree-dark"
-          />
-          <rect
-            x="3"
-            y="7"
-            width="8"
-            height="2"
-            class="px-tree-mid"
-          />
-          <rect
-            x="5"
-            y="11"
-            width="4"
-            height="4"
-            class="px-trunk"
-          />
-          <rect
-            x="4"
-            y="14"
-            width="6"
-            height="2"
-            class="px-shadow"
-          />
-        </svg>
+        <PixelTree
+          class="diorama-compact__tree"
+          :width="36"
+          :height="42"
+        />
       </div>
     </template>
   </header>
 </template>
 
 <script setup lang="ts">
+import PixelTree from '@/components/atoms/PixelTree.vue'
+
+type MartPixel = { x: number; y: number; w: number; h: number; tone: string }
+
+// Poké Mart roof with its Poké Ball crest, shared by the full hero building and the signboard's mini roof
+const MART_ROOF_PIXELS: readonly MartPixel[] = [
+  { x: 5, y: 1, w: 18, h: 2, tone: 'seam' },
+  { x: 4, y: 3, w: 20, h: 5, tone: 'roof' },
+  { x: 6, y: 3, w: 16, h: 2, tone: 'roof-hi' },
+  { x: 3, y: 7, w: 22, h: 2, tone: 'roof-dk' }
+]
+const MART_CREST_PIXELS: readonly MartPixel[] = [
+  { x: 12, y: 6, w: 4, h: 4, tone: 'seam' },
+  { x: 12, y: 6, w: 4, h: 2, tone: 'accent' },
+  { x: 12, y: 8, w: 4, h: 2, tone: 'band' },
+  { x: 13, y: 7, w: 2, h: 2, tone: 'seam' }
+]
+
+// Full building on a 28×24 grid: tall wall, two windows, door, and a ground shadow
+const HERO_MART_PIXELS: readonly MartPixel[] = [
+  { x: 2, y: 22, w: 24, h: 2, tone: 'shadow' },
+  ...MART_ROOF_PIXELS,
+  { x: 4, y: 9, w: 20, h: 13, tone: 'wall' },
+  { x: 21, y: 9, w: 3, h: 13, tone: 'wall-shade' },
+  ...MART_CREST_PIXELS,
+  { x: 6, y: 12, w: 5, h: 5, tone: 'window' },
+  { x: 17, y: 12, w: 5, h: 5, tone: 'window' },
+  { x: 12, y: 14, w: 4, h: 8, tone: 'roof-dk' },
+  { x: 13, y: 15, w: 2, h: 7, tone: 'window' },
+  { x: 6, y: 18, w: 5, h: 2, tone: 'accent' }
+]
+
+// Signboard topper on a 28×16 grid: the same roof over a short wall strip
+const SIGNBOARD_MART_PIXELS: readonly MartPixel[] = [
+  ...MART_ROOF_PIXELS,
+  { x: 4, y: 9, w: 20, h: 7, tone: 'wall' },
+  { x: 21, y: 9, w: 3, h: 7, tone: 'wall-shade' },
+  ...MART_CREST_PIXELS,
+  { x: 6, y: 11, w: 5, h: 4, tone: 'window' },
+  { x: 17, y: 11, w: 5, h: 4, tone: 'window' }
+]
+
 withDefaults(
   defineProps<{
     variant?: 'hero' | 'compact'
@@ -574,18 +195,6 @@ const emit = defineEmits<{
   flex-shrink: 0;
 }
 
-.px-tree-light {
-  fill: $MeadowTreeLight;
-}
-.px-tree-mid {
-  fill: $MeadowTreeMid;
-}
-.px-tree-dark {
-  fill: $MeadowTreeDark;
-}
-.px-trunk {
-  fill: $MeadowTrunk;
-}
 .px-shadow {
   fill: rgba(16, 24, 42, 0.2);
 }
@@ -617,7 +226,6 @@ const emit = defineEmits<{
   fill: $BallBand;
 }
 
-.pixel-tree,
 .pixel-mart {
   flex-shrink: 0;
 }

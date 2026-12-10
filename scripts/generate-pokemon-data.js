@@ -39,11 +39,14 @@ const fetchSpecies = async () =>
     )
   ).pokemonspecies
 
+// Postgres regex for the GraphQL `_regex` filter; mirrors REGIONAL_FORM_PATTERN in lib/config.js
+const REGIONAL_FORM_NAME_REGEX = '-(alola|galar|hisui|paldea)(-|$)'
+
 const fetchRegionalForms = async () =>
   (
     await gql(
       `{
-        pokemon(where: { id: { _gt: 10000 }, name: { _regex: "-(alola|galar|hisui|paldea)(-|$)" } }, order_by: { id: asc }) {
+        pokemon(where: { id: { _gt: 10000 }, name: { _regex: "${REGIONAL_FORM_NAME_REGEX}" } }, order_by: { id: asc }) {
           id
           name
           pokemon_species_id
@@ -60,7 +63,7 @@ const fetchRegionalForms = async () =>
 const fetchFormSpeciesVersionGroups = async () => {
   const data = await gql(
     `{
-      pokemon(where: { is_default: { _eq: true }, pokemonspecy: { pokemons: { name: { _regex: "-(alola|galar|hisui|paldea)(-|$)" } } } }) {
+      pokemon(where: { is_default: { _eq: true }, pokemonspecy: { pokemons: { name: { _regex: "${REGIONAL_FORM_NAME_REGEX}" } } } }) {
         pokemon_species_id
         pokemonmoves_aggregate(distinct_on: version_group_id) { nodes { versiongroup { name } } }
       }

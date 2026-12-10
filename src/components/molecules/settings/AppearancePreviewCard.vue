@@ -5,8 +5,7 @@
       class="preview-meadow"
       :class="{
         'is-caught': isPreviewCaught,
-        'is-dimmed-uncaught': isDimmedUncaught,
-        'no-labels': !userPreferencesStore.showCardLabels
+        'is-dimmed-uncaught': isDimmedUncaught
       }"
       aria-label="Toggle live meadow preview caught state"
       @click="handleTogglePreview"
@@ -26,12 +25,10 @@
         <PixelBallBadge
           v-if="isPreviewCaught"
           class="preview-meadow__ball"
-          :size="14"
         />
         <PixelSparkle
           v-if="isPreviewCaught"
           class="preview-meadow__sparkle"
-          :size="14"
         />
       </div>
 

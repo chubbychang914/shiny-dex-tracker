@@ -93,14 +93,13 @@ describe('useFilteredPokedex', () => {
     const filterStore = useFilterQueriesStore()
     const { filteredPokedexData } = useFilteredPokedex('national')
 
-    filterStore.setSelectedTypes(['fairy'])
+    filterStore.applyFilters({ sortBy: 'number-asc', regions: [], types: ['fairy'] })
     expect(filteredPokedexData.value.map((p) => p.id)).toEqual([122, 1006])
 
-    filterStore.setSelectedRegion(['paldea'])
+    filterStore.applyFilters({ sortBy: 'number-asc', regions: ['paldea'], types: ['fairy'] })
     expect(filteredPokedexData.value.map((p) => p.id)).toEqual([1006])
 
-    filterStore.setSelectedTypes([])
-    filterStore.setSelectedRegion([])
+    filterStore.applyFilters({ sortBy: 'number-asc', regions: [], types: [] })
     filterStore.setSearchQuery('mrmime')
     expect(filteredPokedexData.value.map((p) => p.id)).toEqual([122])
 
@@ -117,10 +116,10 @@ describe('useFilteredPokedex', () => {
     const { filteredPokedexData } = useFilteredPokedex('galar')
 
     const beforeIds = dataStore.getPokemonListByDex('galar').map((p) => p.id)
-    filterStore.setSelectedSortOption('number-desc')
+    filterStore.applyFilters({ sortBy: 'number-desc', regions: [], types: [] })
     expect(filteredPokedexData.value.map((p) => p.id)).toEqual([122, 25, 37])
 
-    filterStore.setSelectedSortOption('name-desc')
+    filterStore.applyFilters({ sortBy: 'name-desc', regions: [], types: [] })
     expect(filteredPokedexData.value.map((p) => p.displayName)).toEqual(['Vulpix', 'Pikachu', 'Mr. Mime'])
 
     const afterIds = dataStore.getPokemonListByDex('galar').map((p) => p.id)
