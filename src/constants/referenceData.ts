@@ -1,4 +1,4 @@
-import type { AllPokedexGroupsItem, DexGroup, GameGroupMeta } from '@/types'
+import type { AllPokedexGroupsItem, DexGroup, GameCaseVisualMeta, GameGroupMeta } from '@/types'
 import lgPikachu from '@/assets/images/gameIcons/lgPikachu.png'
 import lgEevee from '@/assets/images/gameIcons/lgEevee.png'
 import bDiamond from '@/assets/images/gameIcons/bDiamond.png'
@@ -70,6 +70,7 @@ export const ALL_POKEDEX_GROUPS: AllPokedexGroupsItem[] = [
     pokedexName: 'letsgo-kanto',
     displayName: 'Kanto',
     group: 'lgpe',
+    dexTag: 'Base',
     gameIconList: ['lgPikachu', 'lgEevee'],
     pokemonEntries: 153, // HOME 150
     homeExcludedIds: [151, 808, 809], // Mew, Meltan, Melmetal
@@ -80,6 +81,7 @@ export const ALL_POKEDEX_GROUPS: AllPokedexGroupsItem[] = [
     pokedexName: 'original-sinnoh',
     displayName: 'Sinnoh',
     group: 'bdsp',
+    dexTag: 'Base',
     gameIconList: ['bDiamond', 'sPearl'],
     pokemonEntries: 151, // HOME 150
     homeExcludedIds: [490], // Manaphy
@@ -90,6 +92,7 @@ export const ALL_POKEDEX_GROUPS: AllPokedexGroupsItem[] = [
     pokedexName: 'galar',
     displayName: 'Galar',
     group: 'swsh',
+    dexTag: 'Base',
     gameIconList: ['sword', 'shield'],
     pokemonEntries: 400,
     url: 'https://pokeapi.co/api/v2/pokedex/27/'
@@ -99,6 +102,7 @@ export const ALL_POKEDEX_GROUPS: AllPokedexGroupsItem[] = [
     pokedexName: 'isle-of-armor',
     displayName: 'Isle of Armor',
     group: 'swsh',
+    dexTag: 'DLC 1',
     gameIconList: ['sword', 'shield'],
     pokemonEntries: 211, // HOME 210
     homeExcludedIds: [893], // Zarude
@@ -109,6 +113,7 @@ export const ALL_POKEDEX_GROUPS: AllPokedexGroupsItem[] = [
     pokedexName: 'crown-tundra',
     displayName: 'Crown Tundra',
     group: 'swsh',
+    dexTag: 'DLC 2',
     gameIconList: ['sword', 'shield'],
     pokemonEntries: 210,
     url: 'https://pokeapi.co/api/v2/pokedex/29/'
@@ -118,6 +123,7 @@ export const ALL_POKEDEX_GROUPS: AllPokedexGroupsItem[] = [
     pokedexName: 'hisui',
     displayName: 'Hisui',
     group: 'pla',
+    dexTag: 'Base',
     gameIconList: ['plArceus'],
     pokemonEntries: 242,
     url: 'https://pokeapi.co/api/v2/pokedex/30/'
@@ -127,6 +133,7 @@ export const ALL_POKEDEX_GROUPS: AllPokedexGroupsItem[] = [
     pokedexName: 'paldea',
     displayName: 'Paldea',
     group: 'sv',
+    dexTag: 'Base',
     gameIconList: ['scarlet', 'violet'],
     pokemonEntries: 400,
     url: 'https://pokeapi.co/api/v2/pokedex/31/'
@@ -136,6 +143,7 @@ export const ALL_POKEDEX_GROUPS: AllPokedexGroupsItem[] = [
     pokedexName: 'kitakami',
     displayName: 'Kitakami',
     group: 'sv',
+    dexTag: 'DLC 1',
     gameIconList: ['scarlet', 'violet'],
     pokemonEntries: 200,
     url: 'https://pokeapi.co/api/v2/pokedex/32/'
@@ -145,6 +153,7 @@ export const ALL_POKEDEX_GROUPS: AllPokedexGroupsItem[] = [
     pokedexName: 'blueberry',
     displayName: 'Blueberry',
     group: 'sv',
+    dexTag: 'DLC 2',
     gameIconList: ['scarlet', 'violet'],
     pokemonEntries: 243, // HOME 240
     homeExcludedIds: [1009, 1010, 1025], // Walking Wake, Iron Leaves, Pecharunt
@@ -155,6 +164,7 @@ export const ALL_POKEDEX_GROUPS: AllPokedexGroupsItem[] = [
     pokedexName: 'lumiose-city',
     displayName: 'Lumiose City',
     group: 'plza',
+    dexTag: 'Base',
     gameIconList: ['plZA'],
     pokemonEntries: 232,
     url: 'https://pokeapi.co/api/v2/pokedex/34/'
@@ -164,6 +174,7 @@ export const ALL_POKEDEX_GROUPS: AllPokedexGroupsItem[] = [
     pokedexName: 'hyperspace',
     displayName: 'Hyperspace',
     group: 'plza',
+    dexTag: 'DLC',
     gameIconList: ['plZA'],
     pokemonEntries: 132,
     url: 'https://pokeapi.co/api/v2/pokedex/35/'
@@ -216,6 +227,75 @@ export const GAME_GROUP_LIST: readonly GameGroupMeta[] = [
     order: 6
   }
 ]
+
+export const GAME_CASE_VISUALS: Readonly<Record<Exclude<DexGroup, 'national'>, GameCaseVisualMeta>> = {
+  plza: {
+    subtitle: 'Kalos · Lumiose City',
+    spineTitle: 'POKÉMON LEGENDS Z-A',
+    regionWatermark: 'KALOS',
+    accentColor: '#34d399',
+    gradientStart: '#0d3a2f',
+    gradientMid: '#114c45',
+    gradientEnd: '#0f1b24',
+    glowColor: 'rgba(52, 211, 153, 0.34)',
+    mascotIds: [718]
+  },
+  sv: {
+    subtitle: 'Paldea · Area Zero',
+    spineTitle: 'SCARLET / VIOLET',
+    regionWatermark: 'PALDEA',
+    accentColor: '#fb7185',
+    gradientStart: '#521429',
+    gradientMid: '#34194a',
+    gradientEnd: '#151424',
+    glowColor: 'rgba(251, 113, 133, 0.32)',
+    mascotIds: [1007, 1008]
+  },
+  pla: {
+    subtitle: 'Ancient Hisui Region',
+    spineTitle: 'LEGENDS: ARCEUS',
+    regionWatermark: 'HISUI',
+    accentColor: '#f5c451',
+    gradientStart: '#3c2d12',
+    gradientMid: '#2d261a',
+    gradientEnd: '#141418',
+    glowColor: 'rgba(245, 196, 81, 0.36)',
+    mascotIds: [493]
+  },
+  swsh: {
+    subtitle: 'Galar · Crown & Armor',
+    spineTitle: 'SWORD / SHIELD',
+    regionWatermark: 'GALAR',
+    accentColor: '#38bdf8',
+    gradientStart: '#0d3652',
+    gradientMid: '#3a1839',
+    gradientEnd: '#131823',
+    glowColor: 'rgba(56, 189, 248, 0.32)',
+    mascotIds: [888, 889]
+  },
+  bdsp: {
+    subtitle: 'Sinnoh Underground',
+    spineTitle: 'BRILLIANT DIAMOND / PEARL',
+    regionWatermark: 'SINNOH',
+    accentColor: '#60a5fa',
+    gradientStart: '#17305c',
+    gradientMid: '#382147',
+    gradientEnd: '#151722',
+    glowColor: 'rgba(96, 165, 250, 0.32)',
+    mascotIds: [483, 484]
+  },
+  lgpe: {
+    subtitle: 'Kanto · Catch Combo',
+    spineTitle: "LET'S GO PIKACHU / EEVEE",
+    regionWatermark: 'KANTO',
+    accentColor: '#fbbf24',
+    gradientStart: '#4b380f',
+    gradientMid: '#3e2514',
+    gradientEnd: '#1b1713',
+    glowColor: 'rgba(251, 191, 36, 0.32)',
+    mascotIds: [25, 133]
+  }
+}
 
 const POKEDEX_BY_NAME: Readonly<Record<string, AllPokedexGroupsItem>> = Object.fromEntries(
   ALL_POKEDEX_GROUPS.map((item) => [item.pokedexName, item])

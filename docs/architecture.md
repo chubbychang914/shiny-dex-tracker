@@ -66,11 +66,12 @@ flowchart TD
 ## Component Hierarchy (Atomic Design)
 
 - `src/components/atoms/` — `BaseButton.vue`
-- `src/components/molecules/cards/` — `PokemonCard.vue`, `TrackProgressCard.vue`
+- `src/components/molecules/cards/` — `PokemonCard.vue`, `TrackProgressCard.vue`, `GameDexDock.vue`
 - `src/components/molecules/settings/` — `SettingsSection.vue`, `SettingsRow.vue`, `SettingsToggle.vue`, `SettingsSegmentedControl.vue`, `TrainerProfileCard.vue`, `AppearancePreviewCard.vue`
 - `src/components/organisms/layouts/` — `NavbarLayout.vue`, `FooterLayout.vue`, `DexLayout.vue`, `NoDataLayout.vue`
 - `src/components/organisms/drawers/` — `AdvancedFilters.vue`
 - `src/components/organisms/modals/` — `ConfirmDialog.vue`
+- `src/components/organisms/games/` — `SwitchCaseStage.vue` (three.js game-case carousel driven by `src/composables/useSwitchCaseCarousel.ts`, CSS fallback when WebGL is unavailable)
 - `src/components/organisms/settings/` — `AppearanceSettings.vue`, `HomeRulesSettings.vue`, `DataStorageSettings.vue`, `AboutSettings.vue` (sections composed by `_SettingsView.vue`; Data & Storage actions live in `src/composables/useSettingsActions.ts` and report back via a `status` event to the view's banner)
 
 ### `DexLayout.vue` Infinite Scroll Mechanics

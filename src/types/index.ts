@@ -39,11 +39,14 @@ export type DexFiltersType = {
 // ******************************
 // CONSTANTS
 // ******************************
+export type DexTierTag = 'Base' | 'DLC' | 'DLC 1' | 'DLC 2'
+
 export type AllPokedexGroupsItem = {
   order: number
   pokedexName: string
   displayName: string
   group: DexGroup
+  dexTag?: DexTierTag
   gameIconList: string[]
   pokemonEntries: number
   homeExcludedIds?: readonly number[]
@@ -56,6 +59,18 @@ export type GameGroupMeta = {
   shortName: string
   gameIconList: string[]
   order: number
+}
+
+export type GameCaseVisualMeta = {
+  subtitle: string
+  spineTitle: string
+  regionWatermark: string
+  accentColor: string
+  gradientStart: string
+  gradientMid: string
+  gradientEnd: string
+  glowColor: string
+  mascotIds: readonly number[]
 }
 
 // ******************************
