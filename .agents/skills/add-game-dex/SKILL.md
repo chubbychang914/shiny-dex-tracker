@@ -1,0 +1,57 @@
+---
+name: add-game-dex
+description: >-
+  Use this skill when adding a new Pokémon game, adding a new DLC Pokédex,
+  reordering game Pokédex cards, or modifying ALL_POKEDEX_GROUPS, DEX_GROUPS,
+  or GAME_ICONS in shiny-dex-tracker.
+---
+
+# Add or Update a Game / DLC Pokédex
+
+Adding a Pokémon game or DLC Pokédex touches several coordinated files across types, constants, assets, data generation, caught tracking, and tests. Follow every step in order.
+
+See `docs/data-and-storage.md` for the current `DexGroup` -> `pokedexName` mapping table.
+
+## Checklist
+
+### 1. Decide `DexGroup` vs. `pokedexName`
+- **Same game / new DLC** (e.g., adding a DLC for an existing Switch title): reuse the existing `DexGroup` so caught progress is shared HOME-style across base + DLC dexes.
+- **Brand-new game title**: add a new short lowercase key to the `DexGroup` union.
+
+### 2. Add Game Icon Asset(s) (if new game)
+1. Place PNG icon(s) in `src/assets/images/gameIcons/`.
+2. Import and register them in `GAME_ICONS` inside `src/constants/referenceData.ts`.
+   - `_GameDexView.vue` allocates width for up to 2 icons (`calc($gameIconWidth * 2 + 5px)`).
+
+### 3. Update Types & Reference Constants
+1. If adding a new `DexGroup`:
+   - Add it to `export type DexGroup` in `src/types/index.ts`.
+   - Add it to `export const DEX_GROUPS` in `src/constants/referenceData.ts`.
+2. Add the new entry to `ALL_POKEDEX_GROUPS` in `src/constants/referenceData.ts`:
+   - `order`: display priority (`1` is `national`; lower numbers appear higher in `_GameDexView.vue`, which sorts ascending by `order`).
+   - `pokedexName`: exact PokeAPI pokedex slug (must match keys in `PokemonEntry.dexMap` and `/game-dex/:pokedexName`).
+   - `displayName`: human-readable title shown in `_GameDexView.vue`, `TrackProgressCard.vue`, and `NavbarLayout.vue`.
+   - `group`: matching `DexGroup`.
+   - `gameIconList`: array of keys from `GAME_ICONS`.
+   - `pokemonEntries`: expected entry count.
+   - `url`: PokeAPI pokedex reference URL.
+3. If introducing a new origin region or type, also update `REGIONS` / `TYPES` in `src/constants/referenceData.ts` (and `src/assets/images/typeIcons/` for types).
+
+### 4. Update Data Generation Script
+1. Add the exact PokeAPI pokedex slug to `GAME_DEX_MAP` in `scripts/generate-pokemon-data.js`.
+2. **Ask the user before running** `npm run gen:pokemon-data` because it fetches 1,025 Pokémon from live PokeAPI with rate-limit delays. Never hand-edit `public/raw-pokemon-data.json`.
+
+### 5. Verify Caught-State Compatibility
+- `useCaughtPokemonStore` (`src/stores/caughtPokemon.ts`) builds `createEmptyGroups()` from `DEX_GROUPS` and copies existing groups during `loadOrMigrateCaughtData()`.
+- Confirm existing `pokedex/caught-data-v2` users automatically get an empty `{}` map for any newly added `DexGroup` without losing existing data.
+
+### 6. Update Docs & Tests
+1. Update the dex mapping table in `docs/data-and-storage.md`.
+2. Add or extend tests in `src/stores/__tests__/caughtPokemon.spec.ts` covering:
+   - Caught-state isolation for a new `DexGroup` (or shared progress if adding a DLC dex to an existing group).
+   - Hydration of existing v2 `localStorage` data that does not yet contain the new group key.
+3. Run verification (see `testing-and-verification` skill):
+   - `npm run type-check`
+   - `npm run test:unit -- --run`
+   - `npm run lint`
+   - Real browser verification: open `/`, `/game-dex`, and `/game-dex/<new-pokedexName>` at mobile viewport, toggle a Pokémon caught, reload, and verify progress updates on Home and persists across reload with zero console errors.

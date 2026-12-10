@@ -1,0 +1,79 @@
+# Architecture Overview
+
+`shiny-dex-tracker` is a mobile-first Vue 3 + TypeScript PWA for tracking Shiny Pokémon collections across the National Pokédex and Nintendo Switch game Pokédexes.
+
+## High-Level Data & UI Flow
+
+```mermaid
+flowchart TD
+  JSON["public/raw-pokemon-data.json"] -->|fetch on boot| PokeStore["usePokeApiDataStore (shallowRef + frozen)"]
+  RefData["src/constants/referenceData.ts"] --> PokeStore
+  RefData --> CaughtStore["useCaughtPokemonStore"]
+  LS["localStorage"] <--> CaughtStore
+  LS <--> DexFilters["src/utils/localStorageDB/dexFilters.ts"]
+  LS <--> ThemeStore["useThemeStore"]
+
+  PokeStore --> Filtered["useFilteredPokedex composable"]
+  FilterStore["useFilterQueriesStore"] --> Filtered
+  DexFilters --> FilterStore
+
+  Filtered --> Views["NationalDexView / GameDexDetailView"]
+  Views --> DexLayout["DexLayout (IntersectionObserver)"]
+  DexLayout --> Card["PokemonCard"]
+  CaughtStore <--> Card
+  CaughtStore --> Home["HomeView / TrackProgressCard"]
+```
+
+## App Bootstrap (`src/main.ts`)
+
+1. Registers selective Element Plus components (`ElDrawer`, `ElIcon`, `ElInput`) with per-component CSS imports and only the icons in use (`Check`, `CircleCloseFilled`, `Filter`, `Grid`, `Menu`).
+2. Installs Pinia (`createPinia()`).
+3. Eagerly initializes `useThemeStore()` so `document.documentElement[data-theme]` is set before first paint.
+4. Starts `void pokeApiDataStore.initData()` asynchronously so the UI mounts immediately without waiting on JSON parsing.
+5. Installs Vue Router and mounts `App.vue`.
+
+## Root Layout & Routing
+
+`src/App.vue` renders a fixed-viewport `100dvh` 3-row CSS grid:
+- **Top (`auto`)**: `NavbarLayout.vue` — displays route title (or Pokédex `displayName`), layout toggle (`default` 3-col / `mini` 6-col), filter drawer trigger, and debounced (`100ms`) search input on dex routes. Clears search query whenever `route.fullPath` changes.
+- **Middle (`1fr`)**: `<main class="main-content">` hosting `<RouterView>` inside `<keep-alive :include="['NationalDexView', 'GameDexDetailView']">`.
+- **Bottom (`auto`)**: `FooterLayout.vue` — 4-tab mobile navigation bar with `env(safe-area-inset-bottom)` padding.
+- **Global Overlay**: `<el-drawer direction="btt" :destroy-on-close="true">` driven by `useBottomDrawerStore` and lazily mapped via `drawerComponents` in `App.vue`.
+
+### Route Table (`src/router/index.ts`)
+
+| Path | Name | View File | Cached (`keep-alive`) |
+| :--- | :--- | :--- | :---: |
+| `/` | `Home` | `src/views/_HomeView.vue` | No |
+| `/national-dex` | `NationalDex` | `src/views/_NationalDexView.vue` | Yes (`NationalDexView`) |
+| `/game-dex` | `GameDexList` | `src/views/_GameDexView.vue` | No |
+| `/game-dex/:pokedexName` | `GameDexDetail` | `src/views/GameDexDetailView.vue` | Yes (`GameDexDetailView`) |
+| `/settings` | `Settings` | `src/views/_SettingsView.vue` | No |
+
+## Pinia Store Ownership (`src/stores/`)
+
+| Store | File | Responsibility | Persistence |
+| :--- | :--- | :--- | :--- |
+| `usePokeApiDataStore` | `src/stores/pokeApiData.ts` | Fetches, normalizes, freezes, and indexes catalog by `pokedexName` (`shallowRef`) | None (loaded from `public/raw-pokemon-data.json`) |
+| `useCaughtPokemonStore` | `src/stores/caughtPokemon.ts` | Tracks caught shiny Pokémon per `DexGroup` and computes per-dex progress | `localStorage` (`pokedex/caught-data-v2`) |
+| `useFilterQueriesStore` | `src/stores/filterQueries.ts` | Active search query, sort option, selected origin regions, and selected types | Synced per dex via `src/utils/localStorageDB/dexFilters.ts` |
+| `useBottomDrawerStore` | `src/stores/bottomDrawer.ts` | Controls global bottom drawer open state, height (`drawerSize`), and active component key | None |
+| `useThemeStore` | `src/stores/userPreferences/theme.ts` | Active theme (`pokeball` \| `greatball` \| `masterball`) and `<html data-theme>` sync | `localStorage` (`theme`) |
+| `useLayoutStore` | `src/stores/userPreferences/layout.ts` | Grid density (`default` 3-col vs. `mini` 6-col) | None (in-memory) |
+
+## Component Hierarchy (Atomic Design)
+
+- `src/components/atoms/` — `BaseButton.vue`
+- `src/components/molecules/cards/` — `PokemonCard.vue`, `TrackProgressCard.vue`
+- `src/components/organisms/layouts/` — `NavbarLayout.vue`, `FooterLayout.vue`, `DexLayout.vue`, `NoDataLayout.vue`
+- `src/components/organisms/drawers/` — `AdvancedFilters.vue`
+
+### `DexLayout.vue` Infinite Scroll Mechanics
+- Renders `INITIAL_BATCH_SIZE = 36` cards initially and increments by `ITEMS_PER_BATCH = 24` when the bottom `.sentinel` intersects `.pokemon-cards-container` (`rootMargin: '200px'`).
+- Calls `ensureViewportFilled()` on mount, layout switch, or list/dex change, guarding `containerRect.height === 0` so inactive `keep-alive` tabs do not trigger runaway loading.
+
+## Styling & Theming
+
+- `vite.config.ts` globally injects `@use "@/styles/variable.scss" as *;` into every SCSS block.
+- Themes override CSS custom properties on `:root` (default `pokeball`), `[data-theme="greatball"]`, and `[data-theme="masterball"]`.
+- SCSS variables (`$BgPrimary`, `$NavbarBg`, `$FooterBg`, `$TextPrimary`, `$PokemonCardBg`, `$PokemonCardBorder`, `$PokemonCardText`) wrap those CSS custom properties so components react live to theme changes.

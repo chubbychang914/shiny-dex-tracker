@@ -34,3 +34,6 @@ coverage
 
 # Vitest
 __screenshots__/
+
+# Synced AI skills (generated from .agents/skills via `npm run sync:skills`)
+.claude/skills/

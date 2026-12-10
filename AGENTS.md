@@ -1,0 +1,78 @@
+# AGENTS.md — Shiny Dex Tracker
+
+Project guide for AI coding agents working in `shiny-dex-tracker`.
+Keep this file concise and accurate; deeper references live in `docs/` and task-specific workflows live in `.agents/skills/`.
+
+## Project Overview
+
+Mobile-first Progressive Web App (PWA) for tracking Shiny Pokémon collections across the National Pokédex and Nintendo Switch game Pokédexes using Pokémon HOME-style game-group tracking.
+
+- **Stack**: Vue 3.5 (`<script setup lang="ts">`), TypeScript 5.9, Vite 7, Pinia 3 (Setup Stores), Vue Router 4, Element Plus (tree-shaken), Sass, `vite-plugin-pwa`, Vitest 4 + `@vue/test-utils` (`jsdom`).
+- **Node**: `^20.19.0 || >=22.12.0` (`.nvmrc` pinned; ESM `"type": "module"`).
+- **Path alias**: `@` -> `./src`.
+
+## Common Commands
+
+| Command | Purpose |
+| :--- | :--- |
+| `npm run dev` | Start Vite dev server (`http://localhost:5173`) |
+| `npm run type-check` | Type-check with `vue-tsc --build` |
+| `npm run test:unit -- --run` | Run Vitest suite once (non-watch) |
+| `npm run lint` | Run ESLint with `--fix --cache` |
+| `npm run format` / `npm run format:check` | Format / check `src/**/*.{js,ts,vue,json,css,scss}` |
+| `npm run build` | Parallel `type-check` + production `vite build` |
+| `npm run preview` | Preview production bundle locally |
+| `npm run sync:skills` | Mirror `.agents/skills/` -> `.claude/skills/` (also runs on `postinstall`) |
+| `npm run gen:pokemon-data` | Fetch 1,025 Pokémon from live PokeAPI -> `public/raw-pokemon-data.json` (**ask before running**) |
+
+## Repository Map
+
+- `src/main.ts` — App bootstrap, selective Element Plus component/icon registration, eager `useThemeStore()`, non-blocking `pokeApiDataStore.initData()`.
+- `src/App.vue` — Root `100dvh` grid (`NavbarLayout` / `RouterView` with `keep-alive` / `FooterLayout`) + global `<el-drawer>` registry.
+- `src/router/index.ts` — Routes: `/` (`Home`), `/national-dex` (`NationalDex`), `/game-dex` (`GameDexList`), `/game-dex/:pokedexName` (`GameDexDetail`), `/settings` (`Settings`).
+- `src/views/` — Top-level tab views use a leading `_` (`_HomeView.vue`, `_NationalDexView.vue`, `_GameDexView.vue`, `_SettingsView.vue`); detail view is `GameDexDetailView.vue`.
+- `src/components/` — Atomic Design: `atoms/`, `molecules/cards/`, `organisms/layouts/`, `organisms/drawers/`.
+- `src/stores/` — Pinia setup stores: `pokeApiData.ts`, `caughtPokemon.ts`, `filterQueries.ts`, `bottomDrawer.ts`, `userPreferences/{theme,layout}.ts`.
+- `src/composables/useFilteredPokedex.ts` — Reactive filter/search/sort pipeline and per-dex filter hydration.
+- `src/constants/referenceData.ts` — `REGIONS`, `TYPES`, `GAME_ICONS`, `ALL_POKEDEX_GROUPS`, `DEX_GROUPS`, and lookup helpers.
+- `src/utils/helpers.ts` — `normalizePokemonEntry`, `formatLegacyPokemonName`, `getPokemonSpriteUrl`, custom `debounce`.
+- `src/utils/localStorageDB/dexFilters.ts` — Per-dex filter persistence (`pokedex/dex-filters`).
+- `src/styles/` — `reset.scss` and `variable.scss` (auto-injected into all SCSS).
+- `src/types/index.ts` — Shared domain types (`Theme`, `DexGroup`, `SortOption`, `SpriteType`, `PokemonEntry`, `StructuredPokemonData`, `CaughtEntry`, `DrawerComponentName`).
+- `scripts/` — `generate-pokemon-data.js` and `sync-skills.js`.
+- `docs/` — Deeper references: [docs/architecture.md](docs/architecture.md) and [docs/data-and-storage.md](docs/data-and-storage.md).
+
+## Core Architecture Invariants
+
+1. **HOME-style group tracking**: Caught status is keyed by `DexGroup` (`national`, `lgpe`, `bdsp`, `swsh`, `pla`, `sv`, `plza`), **not** individual `pokedexName`. DLC dexes in the same group (e.g., `paldea`, `kitakami`, `blueberry` -> `sv`) share caught progress.
+2. **Frozen catalog in `shallowRef`**: `usePokeApiDataStore` freezes `PokemonEntry` objects and stores arrays in `shallowRef` (`pokeApiData`, `pokemonByDex`) to avoid Vue deep Proxy overhead across 1,000+ entries. Never mutate store entries/arrays in place (copy before sorting/reversing) and do not replace `shallowRef` with deep `ref`.
+3. **Dual-schema catalog normalization**: `normalizePokemonEntry` supports both legacy REST records (`StructuredPokemonData`) and pre-normalized entries (`PokemonEntry`). Keep backwards compatibility when evolving the schema.
+4. **Preserve `localStorage` migrations**: Do not break automatic migrations from `caught-pokemon-data` -> `pokedex/caught-data-v2` or `national-dex` -> `national` inside `pokedex/dex-filters`.
+5. **Selective Element Plus imports**: Only `ElDrawer`, `ElIcon`, `ElInput` and icons `{ Check, CircleCloseFilled, Filter, Grid, Menu }` are registered in `src/main.ts`. Any new Element Plus component or icon must be explicitly imported, styled, and registered there.
+6. **Global SCSS variables & theming**: `vite.config.ts` auto-injects `@use "@/styles/variable.scss" as *;`. Use theme variables (`$BgPrimary`, `$NavbarBg`, `$FooterBg`, `$TextPrimary`, `$PokemonCardBg`, etc.) driven by `[data-theme]` rather than hardcoded colors.
+7. **`keep-alive` views**: `App.vue` caches `['NationalDexView', 'GameDexDetailView']`. Keep matching `defineOptions({ name })` declarations and preserve the zero-height container guard in `DexLayout.vue`.
+8. **Formatting**: Follow `.prettierrc` — no semicolons, single quotes, no trailing commas, `printWidth: 120`, `singleAttributePerLine: true` in Vue templates.
+
+## Guardrails & Verification
+
+1. **Mandatory automated + real browser verification**:
+   - Before finishing code changes, run:
+     ```bash
+     npm run type-check
+     npm run test:unit -- --run
+     npm run lint
+     ```
+   - **Always run an actual browser test** for UI, routing, store, or persistence changes: start `npm run dev` (`http://localhost:5173`), open the app in a real browser at a mobile viewport (e.g., `390x844`), exercise the affected user flows (navigation, filters/drawers, caught toggle + reload persistence, theme/layout toggles), and confirm zero uncaught console or runtime errors. See `.agents/skills/testing-and-verification/SKILL.md`.
+2. **Protect generated data**: Never hand-edit `public/raw-pokemon-data.json`. Always ask the user before running `npm run gen:pokemon-data` because it makes 2,000+ live requests to PokeAPI.
+3. **Mobile-first & lean dependencies**: Preserve the mobile-first PWA layout (`100dvh`, `env(safe-area-inset-bottom)`, 3-col / 6-col grids, bottom drawers) and avoid adding new npm packages when a small local helper (like `debounce` in `src/utils/helpers.ts`) suffices.
+4. **Keep docs & skills in sync**: When changing architecture, storage schemas, or Pokédex lists, update `AGENTS.md`, `docs/`, and the relevant `.agents/skills/*/SKILL.md`. After editing any skill in `.agents/skills/`, run `npm run sync:skills` to refresh `.claude/skills/`.
+5. **Version & Vite config stability**: Do not modify `src/config/version.ts` or `vite.config.ts` (server or `VitePWA` settings) unless explicitly requested.
+
+## Project Skills (`.agents/skills/`)
+
+Activate the relevant skill before performing these workflows:
+- `add-game-dex` — Adding a new Pokémon game or DLC Pokédex.
+- `pokemon-data-pipeline` — Modifying data generation, normalization, naming rules, variants, or sprite URLs.
+- `vue-ui-conventions` — Building/refactoring views, Atomic Design components, drawers, themes, or `DexLayout`.
+- `testing-and-verification` — Writing Vitest unit tests and running mandatory real-browser verification.
+- `pwa-and-release` — Updating `version.ts`, `VitePWA` config, or verifying production builds (only when asked).
