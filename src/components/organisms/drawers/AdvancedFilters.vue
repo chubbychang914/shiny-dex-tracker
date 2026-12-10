@@ -111,8 +111,13 @@ import { useBottomDrawerStore } from '@/stores/bottomDrawer'
 import { useFilterQueriesStore } from '@/stores/filterQueries'
 import { capitalizeFirstLetter } from '@/utils/helpers'
 import { REFERENCE_DATA } from '@/constants/referenceData'
-import { getSingleDexFilter, clearSingleDexFilter, saveDexFiltersToStorage } from '@/utils/localStorageDB/dexFilters.ts'
-import type { DexFiltersType } from '@/types'
+import {
+  DEFAULT_DEX_FILTERS,
+  getSingleDexFilter,
+  clearSingleDexFilter,
+  saveDexFiltersToStorage
+} from '@/utils/localStorageDB/dexFilters'
+import type { SortOption } from '@/types'
 
 const route = useRoute()
 const bottomDrawerStore = useBottomDrawerStore()
@@ -121,37 +126,24 @@ const filterQueriesStore = useFilterQueriesStore()
 // ******************************
 // STATE
 // ******************************
-const DEFAULT_FILTERS = {
-  sortBy: 'number-asc',
-  regions: [],
-  types: []
-} as DexFiltersType
 const allTypes = REFERENCE_DATA.types
-const selectedSortOption = ref<string>('number-asc')
+const selectedSortOption = ref<SortOption>('number-asc')
 const selectedRegions = ref<string[]>([])
 const selectedTypes = ref<string[]>([])
 
-const dexName = computed(() => {
-  return route.path.split('/').pop() as string
-})
+const dexName = computed(() => (route.params.pokedexName as string) || 'national')
 
-const sortOptions = ref<{ value: string; label: string }[]>([
+const sortOptions: { value: SortOption; label: string }[] = [
   { value: 'number-asc', label: 'Num ⤴' },
   { value: 'number-desc', label: 'Num ⤵' },
   { value: 'name-asc', label: 'A-Z' },
   { value: 'name-desc', label: 'Z-A' }
-])
+]
 
-const allRegions = computed(() => {
-  const filteredRegions = REFERENCE_DATA.regions.map((region) => {
-    return {
-      value: region,
-      label: capitalizeFirstLetter(region)
-    }
-  })
-
-  return filteredRegions
-})
+const allRegions = REFERENCE_DATA.regions.map((region) => ({
+  value: region,
+  label: capitalizeFirstLetter(region)
+}))
 
 const typeIcons: Record<string, string> = import.meta.glob('/src/assets/images/typeIcons/*.png', {
   eager: true,
@@ -162,7 +154,7 @@ const typeIcons: Record<string, string> = import.meta.glob('/src/assets/images/t
 // METHODS
 // ******************************
 // Change sort option
-const handleChangeSortOption = (option: string) => {
+const handleChangeSortOption = (option: SortOption) => {
   selectedSortOption.value = option
 }
 
@@ -191,10 +183,10 @@ const handleSelectType = (type: string) => {
 }
 
 const loadSavedDexFilter = () => {
-  const savedFilter = getSingleDexFilter(dexName.value) || DEFAULT_FILTERS
+  const savedFilter = getSingleDexFilter(dexName.value) ?? DEFAULT_DEX_FILTERS
   selectedSortOption.value = savedFilter.sortBy
-  selectedRegions.value = savedFilter.regions
-  selectedTypes.value = savedFilter.types
+  selectedRegions.value = [...savedFilter.regions]
+  selectedTypes.value = [...savedFilter.types]
 }
 
 const handlePartialClear = (block: string) => {
@@ -215,25 +207,24 @@ const handleCloseFilter = () => {
 }
 
 const handleResetAllFilter = () => {
-  filterQueriesStore.setSelectedSortOption(DEFAULT_FILTERS.sortBy)
-  filterQueriesStore.setSelectedRegion(DEFAULT_FILTERS.regions)
-  filterQueriesStore.setSelectedTypes(DEFAULT_FILTERS.types)
+  selectedSortOption.value = DEFAULT_DEX_FILTERS.sortBy
+  selectedRegions.value = []
+  selectedTypes.value = []
+  filterQueriesStore.applyFilters(DEFAULT_DEX_FILTERS)
   clearSingleDexFilter(dexName.value)
-  saveDexFiltersToStorage(dexName.value, DEFAULT_FILTERS)
   nextTick(() => {
     bottomDrawerStore.closeDrawer()
   })
 }
 
 const handleApplyFilter = () => {
-  filterQueriesStore.setSelectedSortOption(selectedSortOption.value)
-  filterQueriesStore.setSelectedRegion(selectedRegions.value)
-  filterQueriesStore.setSelectedTypes(selectedTypes.value)
-  saveDexFiltersToStorage(dexName.value, {
+  const filters = {
     sortBy: selectedSortOption.value,
     regions: selectedRegions.value,
     types: selectedTypes.value
-  })
+  }
+  filterQueriesStore.applyFilters(filters)
+  saveDexFiltersToStorage(dexName.value, filters)
   nextTick(() => {
     bottomDrawerStore.closeDrawer()
   })

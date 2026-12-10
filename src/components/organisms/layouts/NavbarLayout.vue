@@ -7,7 +7,7 @@
       <div class="icon-container">
         <el-icon
           class="icon layout-icon"
-          v-show="showDexOptionsButtons"
+          v-show="isDexRoute"
           @click="handleChangeLayoutType"
         >
           <Menu v-show="layoutStore.gridLayoutType === 'default'" />
@@ -15,7 +15,7 @@
         </el-icon>
         <el-icon
           class="icon filter-icon"
-          v-show="showDexOptionsButtons"
+          v-show="isDexRoute"
           @click="handleClickAdvancedFilters"
           ><Filter
         /></el-icon>
@@ -23,7 +23,7 @@
     </div>
     <div
       class="navbar__middle"
-      v-if="showSearchBar"
+      v-if="isDexRoute"
     >
       <el-input
         v-model="searchQuery"
@@ -38,12 +38,13 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useBottomDrawerStore } from '@/stores/bottomDrawer.ts'
-import { useFilterQueriesStore } from '@/stores/filterQueries.ts'
+import { useBottomDrawerStore } from '@/stores/bottomDrawer'
+import { useFilterQueriesStore } from '@/stores/filterQueries'
 import { useLayoutStore } from '@/stores/userPreferences/layout'
-import debounce from 'lodash/debounce'
+import { getPokedexGroupConfig } from '@/constants/referenceData'
+import { debounce } from '@/utils/helpers'
 
 const route = useRoute()
 const router = useRouter()
@@ -58,16 +59,13 @@ const searchQuery = ref('')
 
 const navbarTitle = computed(() => {
   if (route.name === 'GameDexDetail') {
-    return route.params.pokedexName as string
+    const pokedexName = route.params.pokedexName as string
+    return getPokedexGroupConfig(pokedexName)?.displayName ?? pokedexName
   }
   return route.meta.title as string
 })
 
-const showSearchBar = computed(() => {
-  return route.name === 'NationalDex' || route.name === 'GameDexDetail'
-})
-
-const showDexOptionsButtons = computed(() => {
+const isDexRoute = computed(() => {
   return route.name === 'NationalDex' || route.name === 'GameDexDetail'
 })
 
@@ -88,6 +86,22 @@ const handleChangeLayoutType = () => {
 const navigateToHome = () => {
   router.replace('/')
 }
+
+// Clear search query when switching between dex views
+watch(
+  () => route.fullPath,
+  () => {
+    handleChangeSearchQuery.cancel()
+    if (searchQuery.value !== '' || filterQueriesStore.searchQuery !== '') {
+      searchQuery.value = ''
+      filterQueriesStore.setSearchQuery('')
+    }
+  }
+)
+
+onBeforeUnmount(() => {
+  handleChangeSearchQuery.cancel()
+})
 </script>
 
 <style lang="scss" scoped>

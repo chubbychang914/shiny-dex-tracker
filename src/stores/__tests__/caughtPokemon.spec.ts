@@ -1,0 +1,114 @@
+import { describe, it, expect, beforeEach } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { useCaughtPokemonStore, CAUGHT_STORAGE_KEY_V2, LEGACY_CAUGHT_STORAGE_KEY } from '@/stores/caughtPokemon'
+import { usePokeApiDataStore } from '@/stores/pokeApiData'
+import type { PokemonEntry } from '@/types'
+
+const sampleCatalog: PokemonEntry[] = [
+  {
+    id: 25,
+    speciesId: 25,
+    slug: 'pikachu',
+    displayName: 'Pikachu',
+    types: ['electric'],
+    originRegion: 'kanto',
+    isRegionalVariant: false,
+    dexMap: { national: 25, paldea: 74, kitakami: 21, galar: 194 }
+  },
+  {
+    id: 1,
+    speciesId: 1,
+    slug: 'bulbasaur',
+    displayName: 'Bulbasaur',
+    types: ['grass', 'poison'],
+    originRegion: 'kanto',
+    isRegionalVariant: false,
+    dexMap: { national: 1, 'isle-of-armor': 68, blueberry: 164 }
+  },
+  {
+    id: 10103,
+    speciesId: 37,
+    slug: 'vulpix-alola',
+    displayName: 'Alolan Vulpix',
+    types: ['ice'],
+    originRegion: 'alola',
+    isRegionalVariant: true,
+    dexMap: { national: 37, blueberry: 157 }
+  }
+]
+
+describe('useCaughtPokemonStore', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    setActivePinia(createPinia())
+  })
+
+  it('tracks caught status independently per game group (HOME-style)', () => {
+    const caughtStore = useCaughtPokemonStore()
+
+    expect(caughtStore.isCaught('sv', 25)).toBe(false)
+    expect(caughtStore.isCaught('swsh', 25)).toBe(false)
+    expect(caughtStore.isCaught('national', 25)).toBe(false)
+
+    caughtStore.toggleCaught('sv', 25)
+
+    expect(caughtStore.isCaught('sv', 25)).toBe(true)
+    expect(caughtStore.isCaught('swsh', 25)).toBe(false)
+    expect(caughtStore.isCaught('national', 25)).toBe(false)
+  })
+
+  it('shares caught progress across DLC dexes in the same game group', () => {
+    const pokeApiStore = usePokeApiDataStore()
+    pokeApiStore.hydrateCatalog(sampleCatalog)
+    const caughtStore = useCaughtPokemonStore()
+
+    // Catch Pikachu in SV (appears in both Paldea and Kitakami)
+    caughtStore.toggleCaught('sv', 25)
+
+    expect(caughtStore.getDexProgress('paldea')).toEqual({ caught: 1, total: 1 })
+    expect(caughtStore.getDexProgress('kitakami')).toEqual({ caught: 1, total: 1 })
+    expect(caughtStore.getDexProgress('blueberry')).toEqual({ caught: 0, total: 2 })
+    expect(caughtStore.getDexProgress('galar')).toEqual({ caught: 0, total: 1 })
+
+    // Catch Alolan Vulpix in SV (Blueberry)
+    caughtStore.toggleCaught('sv', 10103)
+    expect(caughtStore.getDexProgress('blueberry')).toEqual({ caught: 1, total: 2 })
+    expect(caughtStore.getDexProgress('national')).toEqual({ caught: 0, total: 3 })
+  })
+
+  it('persists caught state to v2 storage and restores cleanly', () => {
+    const store1 = useCaughtPokemonStore()
+    store1.toggleCaught('pla', 25)
+    store1.toggleCaught('national', 1)
+
+    const raw = localStorage.getItem(CAUGHT_STORAGE_KEY_V2)
+    expect(raw).not.toBeNull()
+    const parsed = JSON.parse(raw!)
+    expect(parsed.version).toBe(2)
+    expect(parsed.groups.pla[25].isShiny).toBe(true)
+    expect(parsed.groups.national[1].isShiny).toBe(true)
+
+    // Re-create Pinia to simulate fresh page load
+    setActivePinia(createPinia())
+    const store2 = useCaughtPokemonStore()
+    expect(store2.isCaught('pla', 25)).toBe(true)
+    expect(store2.isCaught('national', 1)).toBe(true)
+    expect(store2.isCaught('sv', 25)).toBe(false)
+  })
+
+  it('migrates legacy v1 localStorage entries into the national group automatically', () => {
+    localStorage.setItem(
+      LEGACY_CAUGHT_STORAGE_KEY,
+      JSON.stringify({
+        '1': { isShiny: true, timestamp: 1700000000000 },
+        '25': { name: 'pikachu', isShiny: true, timestamp: 1700000001000 }
+      })
+    )
+
+    const caughtStore = useCaughtPokemonStore()
+    expect(caughtStore.isCaught('national', 1)).toBe(true)
+    expect(caughtStore.isCaught('national', 25)).toBe(true)
+    expect(caughtStore.isCaught('sv', 25)).toBe(false)
+    expect(localStorage.getItem(CAUGHT_STORAGE_KEY_V2)).not.toBeNull()
+  })
+})

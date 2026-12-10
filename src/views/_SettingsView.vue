@@ -25,7 +25,7 @@ import type { Theme } from '@/types'
 
 const themeStore = useThemeStore()
 
-const themeOptions = [
+const themeOptions: { name: string; value: Theme }[] = [
   {
     name: 'Pokeball',
     value: 'pokeball'
@@ -41,7 +41,6 @@ const themeOptions = [
 ]
 
 const handleSetTheme = (theme: Theme) => {
-  console.log('⭐️handleSetTheme', theme)
   themeStore.setTheme(theme)
 }
 </script>

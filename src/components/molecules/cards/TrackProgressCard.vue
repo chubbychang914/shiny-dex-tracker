@@ -18,7 +18,6 @@ const props = defineProps<{
 }>()
 
 const navigateToDex = (dexName: string) => {
-  console.log('dexName', dexName)
   if (dexName === 'national') {
     router.push('/national-dex')
   } else {

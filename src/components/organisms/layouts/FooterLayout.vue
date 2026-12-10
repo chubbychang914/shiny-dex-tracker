@@ -27,26 +27,30 @@
 <script setup lang="ts">
 import { ref, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import pikachuIcon from '@/assets/images/squareIcons/pikachu-icon.jpg'
+import bulbasaurIcon from '@/assets/images/squareIcons/bulbasaur-icon.jpg'
+import charmanderIcon from '@/assets/images/squareIcons/charmander-icon.jpg'
+import squirtleIcon from '@/assets/images/squareIcons/squirtle-icon.jpg'
 
 const MENU_ITEMS: { name: string; icon: string; path: string }[] = [
   {
     name: 'Home',
-    icon: '/src/assets/images/squareIcons/pikachu-icon.jpg',
+    icon: pikachuIcon,
     path: '/'
   },
   {
     name: 'National',
-    icon: '/src/assets/images/squareIcons/bulbasaur-icon.jpg',
+    icon: bulbasaurIcon,
     path: '/national-dex'
   },
   {
     name: 'Games',
-    icon: '/src/assets/images/squareIcons/charmander-icon.jpg',
+    icon: charmanderIcon,
     path: '/game-dex'
   },
   {
     name: 'Settings',
-    icon: '/src/assets/images/squareIcons/squirtle-icon.jpg',
+    icon: squirtleIcon,
     path: '/settings'
   }
 ]

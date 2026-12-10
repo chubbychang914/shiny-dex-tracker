@@ -1,35 +1,122 @@
-import type { StructuredPokemonData } from '@/types/index.ts'
+import type { PokemonEntry, SpriteType, StructuredPokemonData } from '@/types'
 
-/** capitalize first letter */
-export const capitalizeFirstLetter = (string: string) => {
-  return string.charAt(0).toUpperCase() + string.slice(1)
+const SPECIAL_DISPLAY_NAMES: Record<string, string> = {
+  'nidoran-f': 'Nidoran♀',
+  'nidoran-m': 'Nidoran♂',
+  farfetchd: "Farfetch'd",
+  'mr-mime': 'Mr. Mime',
+  'ho-oh': 'Ho-Oh',
+  'mime-jr': 'Mime Jr.',
+  'porygon-z': 'Porygon-Z',
+  flabebe: 'Flabébé',
+  'type-null': 'Type: Null',
+  'jangmo-o': 'Jangmo-o',
+  'hakamo-o': 'Hakamo-o',
+  'kommo-o': 'Kommo-o',
+  sirfetchd: "Sirfetch'd",
+  'mr-rime': 'Mr. Rime',
+  'wo-chien': 'Wo-Chien',
+  'chien-pao': 'Chien-Pao',
+  'ting-lu': 'Ting-Lu',
+  'chi-yu': 'Chi-Yu'
 }
 
-/** format pokemon name */
-export const formatPokemonDisplayName = (singlePokemonData: StructuredPokemonData) => {
-  if (!singlePokemonData.name.includes('-')) {
-    return capitalizeFirstLetter(singlePokemonData.name)
-  }
-  // special case
-  if (singlePokemonData.name === 'ho-oh') {
-    return 'Ho-oh'
-  }
-  if (singlePokemonData.isRegionVariant) {
-    return singlePokemonData.name.split('-').map(capitalizeFirstLetter).join('-')
+const SPRITE_BASE_URL = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon'
+
+/** Capitalize first letter */
+export const capitalizeFirstLetter = (value: string): string => {
+  if (!value) return ''
+  return value.charAt(0).toUpperCase() + value.slice(1)
+}
+
+/** Format a legacy PokeAPI slug into a human-friendly display name */
+export const formatLegacyPokemonName = (
+  raw: Pick<StructuredPokemonData, 'name' | 'variants' | 'isRegionVariant'>
+): string => {
+  const lower = raw.name.toLowerCase()
+  const special = SPECIAL_DISPLAY_NAMES[lower]
+  if (special) return special
+
+  if (!raw.name.includes('-')) {
+    return capitalizeFirstLetter(raw.name)
   }
 
-  // if contains hyphen, remove hyphen and capitalize each word (example: iron-valiant -> Iron Valiant)
-  const formattedName = singlePokemonData.name
+  if (raw.isRegionVariant) {
+    return raw.name.split('-').map(capitalizeFirstLetter).join('-')
+  }
+
+  const formattedName = raw.name
     .split('-')
     .filter((part) => part.length > 0)
     .map(capitalizeFirstLetter)
     .join(' ')
 
-  // if contains variants, remove the last word (example: Deoxys Normal -> Deoxys)
-  if (singlePokemonData.variants.length > 1) {
+  // Base species with multiple forms in PokeAPI often carry a form suffix (e.g., deoxys-normal -> Deoxys)
+  if (raw.variants.length > 1) {
     const firstSpaceIndex = formattedName.indexOf(' ')
     return firstSpaceIndex !== -1 ? formattedName.slice(0, firstSpaceIndex) : formattedName
   }
 
   return formattedName
+}
+
+/** Resolve shiny sprite URL for a given sprite type */
+export const getPokemonSpriteUrl = (id: number, spriteType: SpriteType): string => {
+  switch (spriteType) {
+    case 'showdown':
+      return `${SPRITE_BASE_URL}/other/showdown/shiny/${id}.gif`
+    case 'artwork':
+      return `${SPRITE_BASE_URL}/other/official-artwork/shiny/${id}.png`
+    case 'home':
+      return `${SPRITE_BASE_URL}/other/home/shiny/${id}.png`
+    case 'default':
+    default:
+      return `${SPRITE_BASE_URL}/shiny/${id}.png`
+  }
+}
+
+/** Normalize a raw or already-normalized Pokémon object into a frozen PokemonEntry */
+export const normalizePokemonEntry = (raw: StructuredPokemonData | PokemonEntry): PokemonEntry => {
+  if ('speciesId' in raw && 'displayName' in raw) {
+    return Object.freeze({
+      ...raw,
+      types: Object.freeze([...raw.types]),
+      dexMap: Object.freeze({ ...raw.dexMap })
+    })
+  }
+
+  return Object.freeze({
+    id: raw.id,
+    speciesId: raw.id,
+    slug: raw.name,
+    displayName: formatLegacyPokemonName(raw),
+    types: Object.freeze([...raw.types]),
+    originRegion: raw.generationIntroduced,
+    isRegionalVariant: Boolean(raw.isRegionVariant),
+    dexMap: Object.freeze({ ...raw.dexMap })
+  })
+}
+
+/** Lightweight typed debounce utility (replaces lodash/debounce) */
+export const debounce = <T extends (...args: never[]) => void>(fn: T, delay: number) => {
+  let timeoutId: ReturnType<typeof setTimeout> | null = null
+
+  const debounced = (...args: Parameters<T>) => {
+    if (timeoutId !== null) {
+      clearTimeout(timeoutId)
+    }
+    timeoutId = setTimeout(() => {
+      timeoutId = null
+      fn(...args)
+    }, delay)
+  }
+
+  debounced.cancel = () => {
+    if (timeoutId !== null) {
+      clearTimeout(timeoutId)
+      timeoutId = null
+    }
+  }
+
+  return debounced
 }

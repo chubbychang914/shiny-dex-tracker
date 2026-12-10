@@ -1,3 +1,4 @@
+import type { AllPokedexGroupsItem, DexGroup } from '@/types'
 import lgPikachu from '@/assets/images/gameIcons/lgPikachu.png'
 import lgEevee from '@/assets/images/gameIcons/lgEevee.png'
 import bDiamond from '@/assets/images/gameIcons/bDiamond.png'
@@ -54,7 +55,7 @@ export const TYPES = [
 // ******************************************************************************************
 // Get all available pokedex => 'https://pokeapi.co/api/v2/pokedex?limit=100'
 // ******************************************************************************************
-export const ALL_POKEDEX_GROUPS = [
+export const ALL_POKEDEX_GROUPS: AllPokedexGroupsItem[] = [
   {
     order: 1,
     pokedexName: 'national',
@@ -164,6 +165,20 @@ export const ALL_POKEDEX_GROUPS = [
     url: 'https://pokeapi.co/api/v2/pokedex/35/'
   }
 ]
+
+export const DEX_GROUPS: readonly DexGroup[] = ['national', 'lgpe', 'bdsp', 'swsh', 'pla', 'sv', 'plza']
+
+const POKEDEX_BY_NAME: Readonly<Record<string, AllPokedexGroupsItem>> = Object.fromEntries(
+  ALL_POKEDEX_GROUPS.map((item) => [item.pokedexName, item])
+)
+
+export const getPokedexGroupConfig = (pokedexName: string): AllPokedexGroupsItem | undefined => {
+  return POKEDEX_BY_NAME[pokedexName]
+}
+
+export const getDexGroupByPokedexName = (pokedexName: string): DexGroup => {
+  return getPokedexGroupConfig(pokedexName)?.group ?? 'national'
+}
 
 export const REFERENCE_DATA = {
   regions: REGIONS,

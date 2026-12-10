@@ -39,7 +39,7 @@ export default defineConfig({
         // PRECACHE: Your app files (HTML, JS, CSS, JSON, icons)
         // Cached at install → instant offline access
         // ==================================================
-        globPatterns: ['**/*.{js,css,html,json,png,svg,ico}'], // "Find ALL files, in ANY directory (including subdirectories), that end with .js, .css, .html, .json, .png, .svg, or .ico"
+        globPatterns: ['**/*.{js,css,html,json,png,jpg,webp,svg,ico}'], // Precache all app assets including icons & webp
 
         // ==================================================
         // RUNTIME CACHE: External Pokémon sprites from GitHub

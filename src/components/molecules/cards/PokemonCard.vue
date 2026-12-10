@@ -15,13 +15,13 @@
         class="pokemon-card__header"
         v-show="layoutType === 'default'"
       >
-        <span class="dexNum">#{{ singlePokemonData.id }}</span>
+        <span class="dexNum">#{{ displayDexNumber }}</span>
       </div>
       <div class="pokemon-card__body">
         <div class="image-container">
           <img
             :src="pokemonCardImage"
-            alt="front-card-image"
+            :alt="singlePokemonData.displayName"
             loading="lazy"
             @error="handleImageError"
           />
@@ -31,50 +31,64 @@
         class="pokemon-card__footer"
         v-show="layoutType === 'default'"
       >
-        <span :style="{ 'font-size': nameFontSize }">{{ pokemonDisplayName }}</span>
+        <span :style="{ 'font-size': nameFontSize }">{{ singlePokemonData.displayName }}</span>
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-import { formatPokemonDisplayName } from '@/utils/helpers.ts'
-import type { StructuredPokemonData, CaughtPokemonData } from '@/types/index.ts'
-import { toggleCaughtStatus, loadFromStorage } from '@/utils/localStorageDB/caughtPokemonData.ts'
+import { ref, computed, watch } from 'vue'
+import { getPokemonSpriteUrl } from '@/utils/helpers'
+import { getEntryDexNumber } from '@/composables/useFilteredPokedex'
+import { useCaughtPokemonStore } from '@/stores/caughtPokemon'
+import type { DexGroup, PokemonEntry } from '@/types'
 
 // ******************************
 // Props
 // ******************************
-const props = defineProps<{
-  singlePokemonData: StructuredPokemonData
-  layoutType: string // 'default' or 'mini'
-}>()
+const props = withDefaults(
+  defineProps<{
+    singlePokemonData: PokemonEntry
+    layoutType: string // 'default' or 'mini'
+    pokedexName?: string
+    dexGroup?: DexGroup
+  }>(),
+  {
+    pokedexName: 'national',
+    dexGroup: 'national'
+  }
+)
+
+const caughtPokemonStore = useCaughtPokemonStore()
 
 // ******************************
 // STATE
 // ******************************
-const isCaught = ref(false)
-const useGif = ref(true)
+const useFallbackArtwork = ref(false)
 
-const pokemonCardImage = computed(() => {
-  const id = props.singlePokemonData.id
-
-  if (useGif.value) {
-    // Try GIF first
-    return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/showdown/shiny/${id}.gif`
-  } else {
-    // Fallback to static PNG
-    return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/shiny/${id}.png`
+watch(
+  () => props.singlePokemonData.id,
+  () => {
+    useFallbackArtwork.value = false
   }
+)
+
+const isCaught = computed(() => {
+  return caughtPokemonStore.isCaught(props.dexGroup, props.singlePokemonData.id)
 })
 
-const pokemonDisplayName = computed(() => {
-  return formatPokemonDisplayName(props.singlePokemonData)
+const displayDexNumber = computed(() => {
+  return getEntryDexNumber(props.singlePokemonData, props.pokedexName)
+})
+
+const pokemonCardImage = computed(() => {
+  const { id, spriteType } = props.singlePokemonData
+  return getPokemonSpriteUrl(id, useFallbackArtwork.value ? 'artwork' : (spriteType ?? 'showdown'))
 })
 
 const nameFontSize = computed(() => {
-  const length = pokemonDisplayName.value.length
+  const length = props.singlePokemonData.displayName.length
   if (length > 20) {
     return '0.7rem'
   } else if (length > 15) {
@@ -89,24 +103,14 @@ const nameFontSize = computed(() => {
 // Methods
 // ******************************
 const handleToggleCaughtStatus = () => {
-  const caughtState = toggleCaughtStatus(props.singlePokemonData.id, props.singlePokemonData.name)
-  isCaught.value = caughtState
+  caughtPokemonStore.toggleCaught(props.dexGroup, props.singlePokemonData.id)
 }
 
 const handleImageError = () => {
-  useGif.value = false
-}
-
-// ******************************
-// Lifecycle Hooks
-// ******************************
-onMounted(() => {
-  const storedData: Record<number, CaughtPokemonData> = loadFromStorage()
-  const singleData = storedData[props.singlePokemonData.id]
-  if (singleData) {
-    isCaught.value = true
+  if (!useFallbackArtwork.value) {
+    useFallbackArtwork.value = true
   }
-})
+}
 </script>
 
 <style lang="scss" scoped>

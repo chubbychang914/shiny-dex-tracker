@@ -17,6 +17,8 @@
         <PokemonCard
           :single-pokemon-data="pokemon"
           :layout-type="layoutType"
+          :pokedex-name="pokedexName"
+          :dex-group="dexGroup"
         />
       </div>
       <div
@@ -31,7 +33,8 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useLayoutStore } from '@/stores/userPreferences/layout'
-import type { StructuredPokemonData } from '@/types/index.ts'
+import { getDexGroupByPokedexName } from '@/constants/referenceData'
+import type { PokemonEntry } from '@/types'
 import PokemonCard from '@/components/molecules/cards/PokemonCard.vue'
 
 const layoutStore = useLayoutStore()
@@ -45,19 +48,26 @@ const displayCount = ref<number>(INITIAL_BATCH_SIZE) // how many cards are shown
 const sentinelRef = ref<HTMLElement | null>(null)
 const containerRef = ref<HTMLElement | null>(null)
 let observer: IntersectionObserver | null = null
+let fillTimeoutId: ReturnType<typeof setTimeout> | null = null
 
 // ******************************
 // PROPS
 // ******************************
-const props = defineProps<{
-  pokemonList: StructuredPokemonData[]
-}>()
+const props = withDefaults(
+  defineProps<{
+    pokemonList: readonly PokemonEntry[]
+    pokedexName?: string
+  }>(),
+  {
+    pokedexName: 'national'
+  }
+)
 
 // ******************************
 // STATE
 // ******************************
-const isLoading = ref(false)
 const layoutType = computed(() => layoutStore.gridLayoutType)
+const dexGroup = computed(() => getDexGroupByPokedexName(props.pokedexName))
 
 // ******************************
 // COMPUTED
@@ -66,40 +76,14 @@ const displayedPokemonList = computed(() => {
   return props.pokemonList.slice(0, displayCount.value)
 })
 
-// ******************************
-// WATCH
-// ******************************
-watch(layoutType, () => {
-  if (observer && sentinelRef.value) {
-    observer.disconnect()
-    observer.observe(sentinelRef.value)
-  }
-
-  setTimeout(() => {
-    ensureViewportFilled()
-  }, 100)
-})
-// watch(
-//   () => props.pokemonList,
-//   () => {
-//     displayCount.value = INITIAL_BATCH_SIZE
-//     if (containerRef.value) {
-//       containerRef.value.scrollTo({ top: 0, behavior: 'instant' })
-//     }
-//   },
-//   {
-//     immediate: true
-//   }
-// )
-
-// ******************************
-// INFINITE SCROLL
-// ******************************
 // determines if pokemon list has more items to load (displayCount will increment by ITEMS_PER_BATCH)
 const hasMore = computed(() => {
   return displayCount.value < props.pokemonList.length
 })
 
+// ******************************
+// INFINITE SCROLL
+// ******************************
 const setUpObserver = () => {
   if (!sentinelRef.value) return
   observer = new IntersectionObserver(
@@ -110,22 +94,35 @@ const setUpObserver = () => {
       }
     },
     {
-      root: containerRef.value, // uses viewport as boundary
-      rootMargin: '200px', // trigger when sentinel is 100px BEFORE entering viewport
-      threshold: 0 // trigger when sentinel is visible
+      root: containerRef.value,
+      rootMargin: '200px',
+      threshold: 0
     }
   )
   observer.observe(sentinelRef.value)
 }
 
-// if initial viewport is not filled, load more cards
-const ensureViewportFilled = () => {
-  const checkSentinel = () => {
-    const containerRect = containerRef?.value?.getBoundingClientRect()
-    const sentinelRect = sentinelRef?.value?.getBoundingClientRect()
-    const isVisible = sentinelRect?.top < containerRect?.bottom
+const clearFillTimer = () => {
+  if (fillTimeoutId !== null) {
+    clearTimeout(fillTimeoutId)
+    fillTimeoutId = null
+  }
+}
 
-    if (isVisible) {
+// if initial viewport is not filled, load more cards until filled or list exhausted
+const ensureViewportFilled = () => {
+  clearFillTimer()
+
+  const checkSentinel = () => {
+    if (!hasMore.value || !containerRef.value || !sentinelRef.value) return
+
+    const containerRect = containerRef.value.getBoundingClientRect()
+    const sentinelRect = sentinelRef.value.getBoundingClientRect()
+
+    // Guard against hidden/zero-size container (e.g. inactive keep-alive tab)
+    if (containerRect.height === 0) return
+
+    if (sentinelRect.top < containerRect.bottom) {
       displayCount.value += ITEMS_PER_BATCH
       nextTick(() => {
         checkSentinel()
@@ -133,16 +130,39 @@ const ensureViewportFilled = () => {
     }
   }
 
-  setTimeout(checkSentinel, 100)
+  fillTimeoutId = setTimeout(() => {
+    fillTimeoutId = null
+    checkSentinel()
+  }, 100)
 }
 
 // load more batch of cards when sentinel is visible
 const loadMore = () => {
-  if (isLoading.value || !hasMore.value) return
-  isLoading.value = true
+  if (!hasMore.value) return
   displayCount.value += ITEMS_PER_BATCH
-  isLoading.value = false
 }
+
+// ******************************
+// WATCH
+// ******************************
+watch(layoutType, () => {
+  if (observer && sentinelRef.value) {
+    observer.disconnect()
+    observer.observe(sentinelRef.value)
+  }
+  ensureViewportFilled()
+})
+
+watch(
+  () => [props.pokemonList, props.pokedexName] as const,
+  () => {
+    displayCount.value = INITIAL_BATCH_SIZE
+    if (containerRef.value) {
+      containerRef.value.scrollTo({ top: 0, behavior: 'instant' })
+    }
+    ensureViewportFilled()
+  }
+)
 
 // ******************************
 // LIFECYCLE HOOKS
@@ -153,6 +173,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  clearFillTimer()
   if (observer) {
     observer.disconnect()
     observer = null
@@ -195,6 +216,5 @@ onBeforeUnmount(() => {
 .sentinel {
   height: 1px;
   grid-column: 1 / -1;
-  background-color: blue;
 }
 </style>
