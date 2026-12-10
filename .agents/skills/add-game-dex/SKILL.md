@@ -21,14 +21,14 @@ See `docs/data-and-storage.md` for the current `DexGroup` -> `pokedexName` mappi
 ### 2. Add Game Icon Asset(s) (if new game)
 1. Place PNG icon(s) in `src/assets/images/gameIcons/`.
 2. Import and register them in `GAME_ICONS` inside `src/constants/referenceData.ts`.
-   - The `/game-dex` case covers and `GameDexDock.vue` lay out up to 2 icons per game.
+   - The `/game-dex` case covers and `GameDexStats.vue` lay out up to 2 icons per game.
 
 ### 3. Update Types & Reference Constants
 1. If adding a new `DexGroup`:
    - Add it to `export type DexGroup` in `src/types/index.ts`.
    - Add it to `export const DEX_GROUPS` in `src/constants/referenceData.ts`.
 2. Add the new entry to `ALL_POKEDEX_GROUPS` in `src/constants/referenceData.ts`:
-   - `order`: display priority (`1` is `national`; `GameDexDock.vue` lists a game's dexes ascending by `order`).
+   - `order`: display priority (`1` is `national`; `GameDexStats.vue` lists a game's dexes ascending by `order`).
    - `pokedexName`: exact PokeAPI pokedex slug (must match keys in `PokemonEntry.dexMap` and `/game-dex/:pokedexName`).
    - `displayName`: human-readable title shown in `_GameDexView.vue`, `TrackProgressCard.vue`, and `NavbarLayout.vue`.
    - `group`: matching `DexGroup`.

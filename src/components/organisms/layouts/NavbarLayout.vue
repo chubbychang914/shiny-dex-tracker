@@ -119,6 +119,12 @@ const navigateToHome = () => {
 }
 
 const navigateToGames = () => {
+  const pokedexName = route.params.pokedexName as string | undefined
+  const group = pokedexName ? getPokedexGroupConfig(pokedexName)?.group : undefined
+  if (group && group !== 'national') {
+    router.replace({ path: '/game-dex', query: { game: group, view: 'stats' } })
+    return
+  }
   router.replace('/game-dex')
 }
 

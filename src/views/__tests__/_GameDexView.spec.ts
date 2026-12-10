@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -45,7 +45,7 @@ const sampleCatalog: PokemonEntry[] = [
   }
 ]
 
-const createTestRouter = async () => {
+const createTestRouter = async (initialPath = '/game-dex') => {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -54,7 +54,7 @@ const createTestRouter = async () => {
       { path: '/settings', name: 'Settings', component: DummyView }
     ]
   })
-  await router.push('/game-dex')
+  await router.push(initialPath)
   await router.isReady()
   return router
 }
@@ -65,7 +65,11 @@ describe('_GameDexView', () => {
     setActivePinia(createPinia())
   })
 
-  it('renders all visible Switch game pills and defaults to Legends: Z-A with fallback when WebGL is unavailable', async () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('renders the full-page carousel with jump pills and keeps stats hidden initially', async () => {
     const pokeApiStore = usePokeApiDataStore()
     pokeApiStore.hydrateCatalog(sampleCatalog)
     const router = await createTestRouter()
@@ -77,14 +81,51 @@ describe('_GameDexView', () => {
     const jumpTabs = wrapper.findAll('[role="tab"]')
     expect(jumpTabs).toHaveLength(GAME_GROUP_LIST.length)
     expect(jumpTabs.map((t) => t.text())).toEqual(['Z-A', 'SV', 'PLA', 'SwSh', 'BDSP', 'LGPE'])
-
-    expect(wrapper.find('.game-dock__title').text()).toBe('Legends: Z-A')
-    expect(wrapper.findAll('.dex-row').map((r) => r.text())).toEqual(
-      expect.arrayContaining([expect.stringContaining('Lumiose City'), expect.stringContaining('Hyperspace')])
-    )
+    expect(wrapper.find('.switch-stage__caption-title').text()).toBe('Legends: Z-A')
+    expect(wrapper.find('.game-dex-stats').exists()).toBe(false)
   })
 
-  it('switches active Switch game via jump pills and navigates to selected Base/DLC dex', async () => {
+  it('morphs continuously from turning case to full-view stats with ?view=stats', async () => {
+    vi.useFakeTimers()
+    const pokeApiStore = usePokeApiDataStore()
+    pokeApiStore.hydrateCatalog(sampleCatalog)
+    const router = await createTestRouter()
+
+    const wrapper = mount(_GameDexView, {
+      global: { plugins: [router] }
+    })
+    await flushPromises()
+
+    await wrapper.find('.fallback-case').trigger('click')
+    await flushPromises()
+
+    const statsLayer = wrapper.find('.game-dex-stats-layer')
+    expect(statsLayer.exists()).toBe(true)
+    expect((statsLayer.element as HTMLElement).style.visibility).toBe('hidden')
+
+    // First half (< 50% progress): stats remains hidden while 3D case turns to 90deg
+    vi.advanceTimersByTime(200)
+    await flushPromises()
+    expect((statsLayer.element as HTMLElement).style.visibility).toBe('hidden')
+
+    // Second half (>= 50% progress): stats layer takes over mid-turn and expands
+    vi.advanceTimersByTime(180)
+    await flushPromises()
+    expect((statsLayer.element as HTMLElement).style.visibility).toBe('visible')
+    expect((statsLayer.element as HTMLElement).style.transform).toContain('rotateY(')
+    expect(wrapper.find('.game-dex-morph-rim').exists()).toBe(true)
+
+    // Settles at 100%: inline morph styles cleared, rim unmounted, route updated
+    vi.advanceTimersByTime(220)
+    await flushPromises()
+    expect((statsLayer.element as HTMLElement).style.visibility).toBe('')
+    expect(wrapper.find('.game-dex-morph-rim').exists()).toBe(false)
+    expect(wrapper.find('.game-stats__title').text()).toBe('Legends: Z-A')
+    expect(router.currentRoute.value.fullPath).toBe('/game-dex?game=plza&view=stats')
+  })
+
+  it('switches active Switch game via jump pills, opens SV stats, and navigates to selected Base/DLC dex', async () => {
+    vi.useFakeTimers()
     const pokeApiStore = usePokeApiDataStore()
     pokeApiStore.hydrateCatalog(sampleCatalog)
     const router = await createTestRouter()
@@ -95,8 +136,13 @@ describe('_GameDexView', () => {
 
     const svPill = wrapper.findAll('[role="tab"]').find((el) => el.text() === 'SV')!
     await svPill.trigger('click')
+    expect(wrapper.find('.switch-stage__caption-title').text()).toBe('Scarlet / Violet')
 
-    expect(wrapper.find('.game-dock__title').text()).toBe('Scarlet / Violet')
+    await wrapper.find('.switch-stage__caption').trigger('click')
+    vi.advanceTimersByTime(600)
+    await flushPromises()
+
+    expect(wrapper.find('.game-stats__title').text()).toBe('Scarlet / Violet')
     const dexRows = wrapper.findAll('.dex-row')
     expect(dexRows).toHaveLength(3)
     expect(dexRows[0]!.text()).toContain('Paldea')
@@ -108,67 +154,66 @@ describe('_GameDexView', () => {
     expect(router.currentRoute.value.fullPath).toBe('/game-dex/blueberry')
   })
 
-  it('updates live HOME-group and HOME-strict counts when caught state or preference changes', async () => {
+  it('updates live Caught, Remaining, Total, and HOME-strict counts inside GameDexStats', async () => {
     const pokeApiStore = usePokeApiDataStore()
     pokeApiStore.hydrateCatalog(sampleCatalog)
     const caughtStore = useCaughtPokemonStore()
     const prefsStore = useUserPreferencesStore()
-    const router = await createTestRouter()
+    const router = await createTestRouter('/game-dex?game=sv&view=stats')
 
     const wrapper = mount(_GameDexView, {
       global: { plugins: [router] }
     })
 
-    // Switch to Scarlet / Violet
-    await wrapper.findAll('[role="tab"]')[1]!.trigger('click')
-
     // Catch Pikachu (appears in both Paldea and Kitakami, counted once in HOME group total)
     caughtStore.toggleCaught('sv', 25)
     await flushPromises()
 
-    expect(wrapper.find('.game-dock__telemetry').text()).toContain('1 / 2')
+    const tileValues = wrapper.findAll('.stat-tile__value').map((el) => el.text())
+    expect(tileValues).toEqual(['1', '1', '2'])
     expect(wrapper.findAll('.dex-row')[2]!.text()).toContain('0 / 1')
 
     // Enable HOME strict: Pecharunt (1025) is excluded from Blueberry
     prefsStore.setHomeStrictDex(true)
     await flushPromises()
 
-    expect(wrapper.find('.game-dock__telemetry').text()).toContain('1 / 1')
+    const strictValues = wrapper.findAll('.stat-tile__value').map((el) => el.text())
+    expect(strictValues).toEqual(['1', '0', '1'])
     expect(wrapper.findAll('.dex-row')[2]!.text()).toContain('0 / 0')
   })
 
-  it('mirrors the selected game to ?game= and restores it on remount (Back from a dex)', async () => {
+  it('opens directly to stats from ?game=swsh&view=stats and reverse-morphs back to the carousel on All games', async () => {
+    vi.useFakeTimers()
     const pokeApiStore = usePokeApiDataStore()
     pokeApiStore.hydrateCatalog(sampleCatalog)
-    const router = await createTestRouter()
+    const router = await createTestRouter('/game-dex?game=swsh&view=stats')
 
     const wrapper = mount(_GameDexView, {
       global: { plugins: [router] }
     })
-    await wrapper
-      .findAll('[role="tab"]')
-      .find((el) => el.text() === 'SwSh')!
-      .trigger('click')
-    await flushPromises()
-    expect(router.currentRoute.value.fullPath).toBe('/game-dex?game=swsh')
 
-    // Fresh instance, as after Back from a dex (keep the first app mounted: vue-router resets on last app unmount)
-    const restored = mount(_GameDexView, {
-      global: { plugins: [router] }
-    })
-    expect(restored.find('.game-dock__title').text()).toBe('Sword / Shield')
-    restored.unmount()
-    wrapper.unmount()
+    expect(wrapper.find('.game-stats__title').text()).toBe('Sword / Shield')
+
+    await wrapper.find('.game-stats__back-btn').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('.game-dex-morph-rim').exists()).toBe(true)
+    vi.advanceTimersByTime(520)
+    await flushPromises()
+
+    expect(wrapper.find('.game-dex-stats').exists()).toBe(false)
+    expect(wrapper.find('.game-dex-morph-rim').exists()).toBe(false)
+    expect(router.currentRoute.value.fullPath).toBe('/game-dex?game=swsh')
+    expect(wrapper.find('.switch-stage__caption-title').text()).toBe('Sword / Shield')
   })
 
   it('falls back to the first visible game for an unknown ?game= value', async () => {
-    const router = await createTestRouter()
-    await router.replace('/game-dex?game=not-a-game')
+    const router = await createTestRouter('/game-dex?game=not-a-game')
 
     const wrapper = mount(_GameDexView, {
       global: { plugins: [router] }
     })
-    expect(wrapper.find('.game-dock__title').text()).toBe('Legends: Z-A')
+    expect(wrapper.find('.switch-stage__caption-title').text()).toBe('Legends: Z-A')
   })
 
   it('keeps the selected game when another game group is hidden', async () => {
@@ -188,7 +233,7 @@ describe('_GameDexView', () => {
     prefsStore.toggleGameGroupVisibility('plza')
     await flushPromises()
 
-    expect(wrapper.find('.game-dock__title').text()).toBe('Scarlet / Violet')
+    expect(wrapper.find('.switch-stage__caption-title').text()).toBe('Scarlet / Violet')
     expect(wrapper.find('[role="tab"][aria-selected="true"]').text()).toBe('SV')
   })
 

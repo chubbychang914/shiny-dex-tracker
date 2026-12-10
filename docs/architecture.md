@@ -66,12 +66,12 @@ flowchart TD
 ## Component Hierarchy (Atomic Design)
 
 - `src/components/atoms/` — `BaseButton.vue`
-- `src/components/molecules/cards/` — `PokemonCard.vue`, `TrackProgressCard.vue`, `GameDexDock.vue`
+- `src/components/molecules/cards/` — `PokemonCard.vue`, `TrackProgressCard.vue`
 - `src/components/molecules/settings/` — `SettingsSection.vue`, `SettingsRow.vue`, `SettingsToggle.vue`, `SettingsSegmentedControl.vue`, `TrainerProfileCard.vue`, `AppearancePreviewCard.vue`
 - `src/components/organisms/layouts/` — `NavbarLayout.vue`, `FooterLayout.vue`, `DexLayout.vue`, `NoDataLayout.vue`
 - `src/components/organisms/drawers/` — `AdvancedFilters.vue`
 - `src/components/organisms/modals/` — `ConfirmDialog.vue`
-- `src/components/organisms/games/` — `SwitchCaseStage.vue` (three.js game-case carousel driven by `src/composables/useSwitchCaseCarousel.ts`, CSS fallback when WebGL is unavailable)
+- `src/components/organisms/games/` — `SwitchCaseStage.vue` (full-page three.js game-case carousel driven by `src/composables/useSwitchCaseCarousel.ts`, 3D CSS flip fallback when WebGL is unavailable) and `GameDexStats.vue` (full-view shiny stats and Base/DLC Pokédex picker revealed after spinning a case to its back)
 - `src/components/organisms/settings/` — `AppearanceSettings.vue`, `HomeRulesSettings.vue`, `DataStorageSettings.vue`, `AboutSettings.vue` (sections composed by `_SettingsView.vue`; Data & Storage actions live in `src/composables/useSettingsActions.ts` and report back via a `status` event to the view's banner)
 
 ### `DexLayout.vue` Infinite Scroll Mechanics
