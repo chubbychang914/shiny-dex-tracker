@@ -51,4 +51,22 @@ describe('useDexBoxStore', () => {
     store.closeInspect()
     expect(store.inspectTarget).toBeNull()
   })
+
+  it('stores pendingJump and increments jumpRequestId without prematurely changing activeBoxByDex', () => {
+    const store = useDexBoxStore()
+    expect(store.jumpRequestId).toBe(0)
+    expect(store.pendingJump).toBeNull()
+
+    store.requestBoxJump('paldea', 3, 5)
+    expect(store.getBoxIndex('paldea')).toBe(0)
+    expect(store.pendingJump).toEqual({ dexName: 'paldea', index: 3 })
+    expect(store.jumpRequestId).toBe(1)
+
+    store.requestBoxJump('paldea', 99, 5)
+    expect(store.pendingJump).toEqual({ dexName: 'paldea', index: 4 })
+    expect(store.jumpRequestId).toBe(2)
+
+    store.clearPendingJump()
+    expect(store.pendingJump).toBeNull()
+  })
 })

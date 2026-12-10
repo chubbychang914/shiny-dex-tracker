@@ -83,7 +83,7 @@
         <button
           type="button"
           class="pill-icon-btn"
-          :aria-label="layoutStore.gridLayoutType === 'default' ? 'Switch to 30-Pokémon PC Box' : 'Switch to 4×4 Box'"
+          :aria-label="layoutStore.gridLayoutType === 'default' ? 'Switch to 6×5 PC Box' : 'Switch to 4×4 Box'"
           @click="handleChangeLayoutType"
         >
           <AppIcon

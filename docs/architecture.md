@@ -71,19 +71,19 @@ flowchart TD
 - `src/components/atoms/` — `AppIcon.vue`, `BallMark.vue`, `BaseButton.vue`, `PixelPokemonCenter.vue`, `PixelSparkle.vue`, `PixelTree.vue`
 - `src/components/molecules/cards/` — `PokemonCard.vue`, `TrackProgressCard.vue`
 - `src/components/molecules/drawers/` — `DrawerHeader.vue` (grab handle, title, close button for every bottom drawer)
-- `src/components/molecules/meadow/` — `PixelDioramaHeader.vue`, `BoxPaginationNav.vue`
+- `src/components/molecules/meadow/` — `PixelDioramaHeader.vue`
 - `src/components/molecules/settings/` — `SettingsSection.vue`, `SettingsRow.vue`, `SettingsToggle.vue`, `SettingsSegmentedControl.vue`, `TrainerProfileCard.vue`
 - `src/components/organisms/layouts/` — `NavbarLayout.vue`, `FooterLayout.vue`, `DexLayout.vue`, `NoDataLayout.vue`
 - `src/components/organisms/drawers/` — `AdvancedFilters.vue`, `BoxJumpDrawer.vue`
 - `src/components/organisms/modals/` — `ConfirmDialog.vue`
-- `src/components/organisms/meadow/` — `PokemonCenterInspect.vue` (lazy-loaded 3D voxel Pokémon Center diorama driven by `src/composables/usePokemonCenterDiorama.ts` on press-and-hold)
+- `src/components/organisms/meadow/` — `PokemonCenterInspect.vue` (lazy-loaded HD-2D pixel-art 3D Pokémon Center diorama driven by `src/composables/usePokemonCenterDiorama.ts` and `src/utils/pokemonCenterTexture.ts` on press-and-hold)
 - `src/components/organisms/games/` — `SwitchCaseStage.vue` (full-page three.js game-case carousel driven by `src/composables/useSwitchCaseCarousel.ts`, 3D CSS flip fallback when WebGL is unavailable) and `GameDexStats.vue` (full-view shiny stats and Base/DLC Pokédex picker revealed after spinning a case to its back)
 - `src/components/organisms/settings/` — `AppearanceSettings.vue`, `HomeRulesSettings.vue`, `DataStorageSettings.vue`, `AboutSettings.vue` (sections composed by `_SettingsView.vue`; Data & Storage actions live in `src/composables/useSettingsActions.ts` and report back via a `status` event to the view's banner)
 
 ### `DexLayout.vue` PC Box Mechanics
-- Paginates filtered Pokémon into PC Boxes of 16 (`4×4` default) or 30 (`5×6` mobile / `6×5` desktop mini), synced per dex in `useDexBoxStore`.
-- Supports horizontal pointer swipe, prev/next arrows, windowed pagination dots, ArrowLeft/ArrowRight keys, and `BoxJumpDrawer.vue`.
-- Resets to Box 1 when active search/filter/sort queries change and clamps safely on box density switches.
+- Renders one active frameless PC Box at a time (`4×4` 16-item default or `6×5` 30-item mini across all viewports), synced per dex in `useDexBoxStore`.
+- Supports vertical touch drag and wheel/trackpad scrolling with elastic edge rubber-banding (`src/utils/boxTransition.ts`) plus GSAP row-by-row exit and spring-bounce entrance transitions, edge cue buttons, `ArrowUp`/`ArrowDown`/`PageUp`/`PageDown` keys, and animated `BoxJumpDrawer.vue` jumps while `PixelDioramaHeader.vue` stays pinned at the top.
+- Resets cleanly to Box 1 when active search/filter/sort queries or layout change and clamps safely on list shrinks.
 
 ## Styling & Theming
 

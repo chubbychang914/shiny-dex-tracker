@@ -60,7 +60,7 @@ const dexBoxStore = useDexBoxStore()
 const activeBoxIndex = computed(() => dexBoxStore.getBoxIndex(dexBoxStore.jumpDexName))
 
 const handleSelectBox = (index: number) => {
-  dexBoxStore.setBoxIndex(dexBoxStore.jumpDexName, index, dexBoxStore.jumpBoxes.length)
+  dexBoxStore.requestBoxJump(dexBoxStore.jumpDexName, index, dexBoxStore.jumpBoxes.length)
   bottomDrawerStore.closeDrawer()
 }
 </script>

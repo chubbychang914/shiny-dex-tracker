@@ -1,6 +1,7 @@
-import { describe, it, expect, beforeEach } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
+import gsap from 'gsap'
 import DexLayout from '@/components/organisms/layouts/DexLayout.vue'
 import { useLayoutStore } from '@/stores/userPreferences/layout'
 import { useFilterQueriesStore } from '@/stores/filterQueries'
@@ -23,13 +24,27 @@ const makePokemonList = (count: number): PokemonEntry[] =>
     }
   })
 
+const flushGsapTransition = async () => {
+  gsap.globalTimeline.getChildren(false, true, false).forEach((tween) => tween.progress(1))
+  await flushPromises()
+  gsap.globalTimeline.getChildren(false, true, false).forEach((tween) => tween.progress(1))
+  await flushPromises()
+}
+
 describe('DexLayout', () => {
   beforeEach(() => {
     localStorage.clear()
     setActivePinia(createPinia())
+    vi.useFakeTimers()
   })
 
-  it('paginates 16 Pokémon per box in default 4×4 mode and navigates boxes via pagination buttons and keyboard', async () => {
+  afterEach(() => {
+    gsap.killTweensOf('*')
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  it('renders 16 Pokémon per box in 4×4 mode and runs staggered GSAP transition via edge cue and keyboard', async () => {
     const list = makePokemonList(35)
     const wrapper = mount(DexLayout, {
       props: {
@@ -38,25 +53,82 @@ describe('DexLayout', () => {
       }
     })
 
-    // Box 1: 1..16
+    // Box 1: 1..16, only bottom cue visible
     expect(wrapper.findAll('.pokemon-tile')).toHaveLength(16)
     expect(wrapper.find('.diorama-caption').text()).toBe('Box 1 · #0001–#0016 (0/16)')
-    expect(wrapper.findAll('.box-pagination__dot')).toHaveLength(3)
+    expect(wrapper.find('.box-edge-cue--prev').exists()).toBe(false)
+    expect(wrapper.find('.box-edge-cue--next').text()).toContain('Box 2')
 
-    await wrapper.find('button[aria-label="Next box"]').trigger('click')
+    // Click bottom edge cue -> staggered GSAP exit + swap + bounce entrance
+    await wrapper.find('.box-edge-cue--next').trigger('click')
+    await flushGsapTransition()
+
     expect(wrapper.find('.diorama-caption').text()).toBe('Box 2 · #0017–#0032 (0/16)')
+    expect(wrapper.find('.box-edge-cue--prev').text()).toContain('Box 1')
+    expect(wrapper.find('.box-edge-cue--next').text()).toContain('Box 3')
 
-    await wrapper.find('.dex-layout').trigger('keydown.right')
+    // Keyboard ArrowDown -> Box 3 (remaining 3 Pokémon)
+    await wrapper.find('.dex-layout').trigger('keydown.down')
+    await flushGsapTransition()
+
     expect(wrapper.find('.diorama-caption').text()).toBe('Box 3 · #0033–#0035 (0/3)')
     expect(wrapper.findAll('.pokemon-tile')).toHaveLength(3)
+    expect(wrapper.find('.box-edge-cue--next').exists()).toBe(false)
+
+    // Keyboard ArrowUp -> Box 2
+    await wrapper.find('.dex-layout').trigger('keydown.up')
+    await flushGsapTransition()
+    expect(wrapper.find('.diorama-caption').text()).toBe('Box 2 · #0017–#0032 (0/16)')
   })
 
-  it('switches to 30 Pokémon per box in mini layout and opens Quick Box Jump drawer from diorama', async () => {
+  it('switches 1 box on wheel detent with cooldown, ignores light wheel nudges, and handles BoxJumpDrawer', async () => {
     const layoutStore = useLayoutStore()
     const bottomDrawerStore = useBottomDrawerStore()
     const dexBoxStore = useDexBoxStore()
     layoutStore.setGridLayoutType('mini')
 
+    const list = makePokemonList(95)
+    const wrapper = mount(DexLayout, {
+      props: {
+        pokemonList: list,
+        pokedexName: 'national'
+      }
+    })
+
+    expect(wrapper.find('.pokemon-cards-container').classes()).toContain('box-layout-mini')
+    expect(wrapper.findAll('.pokemon-tile')).toHaveLength(30)
+
+    const stage = wrapper.find('.meadow-box-stage')
+
+    // Light wheel nudge below commit threshold stays on Box 1 and bounces back
+    await stage.trigger('wheel', { deltaY: 40, deltaX: 0 })
+    vi.advanceTimersByTime(200)
+    await flushGsapTransition()
+    expect(dexBoxStore.getBoxIndex('national')).toBe(0)
+
+    // Strong wheel scroll crosses threshold -> moves strictly 1 box despite extra inertia wheel ticks
+    await stage.trigger('wheel', { deltaY: 130, deltaX: 0 })
+    await stage.trigger('wheel', { deltaY: 150, deltaX: 0 })
+    await flushGsapTransition()
+    expect(dexBoxStore.getBoxIndex('national')).toBe(1)
+
+    // Open BoxJumpDrawer from diorama header & jump to Box 4
+    await wrapper.find('.diorama-trigger').trigger('click')
+    expect(bottomDrawerStore.isOpen).toBe(true)
+    expect(bottomDrawerStore.currentComponent).toBe('box-jump')
+    expect(dexBoxStore.jumpBoxes).toHaveLength(4)
+    expect(dexBoxStore.jumpBoxes[0]!.rangeText).toBe('#0001–#0030')
+
+    dexBoxStore.requestBoxJump('national', 3, 4)
+    await flushPromises()
+    await flushGsapTransition()
+    expect(dexBoxStore.getBoxIndex('national')).toBe(3)
+    expect(wrapper.find('.diorama-caption').text()).toBe('Box 4 · #0091–#0095 (0/5)')
+  })
+
+  it('hides edge cues when filtered to 1 box and resets to Box 1 on search change', async () => {
+    const filterStore = useFilterQueriesStore()
+    const dexBoxStore = useDexBoxStore()
     const list = makePokemonList(35)
     const wrapper = mount(DexLayout, {
       props: {
@@ -65,36 +137,14 @@ describe('DexLayout', () => {
       }
     })
 
-    expect(wrapper.findAll('.pokemon-tile')).toHaveLength(30)
-    expect(wrapper.findAll('.box-pagination__dot')).toHaveLength(2)
-
-    await wrapper.find('.diorama-trigger').trigger('click')
-    expect(bottomDrawerStore.isOpen).toBe(true)
-    expect(bottomDrawerStore.currentComponent).toBe('box-jump')
-    expect(dexBoxStore.jumpBoxes).toHaveLength(2)
-    expect(dexBoxStore.jumpBoxes[0]!.rangeText).toBe('#0001–#0030')
-    expect(dexBoxStore.jumpBoxes[1]!.rangeText).toBe('#0031–#0035')
-  })
-
-  it('hides pagination when filtered down to 1 box and resets to Box 1 on search change', async () => {
-    const filterStore = useFilterQueriesStore()
-    const dexBoxStore = useDexBoxStore()
-    const list = makePokemonList(20)
-    const wrapper = mount(DexLayout, {
-      props: {
-        pokemonList: list,
-        pokedexName: 'national'
-      }
-    })
-
-    dexBoxStore.setBoxIndex('national', 1, 2)
+    dexBoxStore.setBoxIndex('national', 1, 3)
     await wrapper.setProps({ pokemonList: list.slice(0, 5) })
     filterStore.setSearchQuery('Mon')
     await wrapper.vm.$nextTick()
 
     expect(dexBoxStore.getBoxIndex('national')).toBe(0)
     expect(wrapper.find('.diorama-caption').text()).toBe('Search · 5 found')
-    expect(wrapper.find('button[aria-label="Next box"]').exists()).toBe(false)
-    expect(wrapper.find('.box-pagination__dots').exists()).toBe(false)
+    expect(wrapper.find('.box-edge-cue--prev').exists()).toBe(false)
+    expect(wrapper.find('.box-edge-cue--next').exists()).toBe(false)
   })
 })

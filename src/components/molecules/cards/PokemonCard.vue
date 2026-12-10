@@ -33,16 +33,49 @@
         />
       </svg>
 
+      <div
+        v-if="!isImageLoaded"
+        class="pokemon-tile__placeholder"
+        :class="{ 'is-error': hasImageError }"
+        aria-hidden="true"
+      >
+        <svg
+          class="pokemon-tile__placeholder-ball"
+          viewBox="0 0 24 24"
+        >
+          <circle
+            cx="12"
+            cy="12"
+            r="9.5"
+          />
+          <line
+            x1="2.5"
+            y1="12"
+            x2="21.5"
+            y2="12"
+          />
+          <circle
+            class="pokemon-tile__placeholder-center"
+            cx="12"
+            cy="12"
+            r="3"
+          />
+        </svg>
+      </div>
+
       <img
+        ref="spriteImgRef"
         class="pokemon-tile__sprite"
         :class="{
           'is-pixel-sprite': isPixelSprite,
-          'is-catch-pop': isJustCaught
+          'is-catch-pop': isJustCaught,
+          'is-loading': !isImageLoaded
         }"
         :src="pokemonCardImage"
         :alt="singlePokemonData.displayName"
         loading="lazy"
         draggable="false"
+        @load="handleImageLoad"
         @error="handleImageError"
       />
 
@@ -68,7 +101,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { formatDexNumber, getPokemonSpriteUrl } from '@/utils/helpers'
 import { useCaughtPokemonStore } from '@/stores/caughtPokemon'
 import { useUserPreferencesStore } from '@/stores/userPreferences/settings'
@@ -106,6 +139,9 @@ const confirmDialogStore = useConfirmDialogStore()
 // ******************************
 // STATE
 // ******************************
+const spriteImgRef = ref<HTMLImageElement | null>(null)
+const isImageLoaded = ref(false)
+const hasImageError = ref(false)
 const useFallbackArtwork = ref(false)
 const isHolding = ref(false)
 const isJustCaught = ref(false)
@@ -115,6 +151,14 @@ let popTimer: ReturnType<typeof setTimeout> | null = null
 let holdTriggered = false
 let pointerStartX = 0
 let pointerStartY = 0
+
+const syncImageLoadedState = () => {
+  const img = spriteImgRef.value
+  if (img && img.complete && img.naturalWidth > 0) {
+    isImageLoaded.value = true
+    hasImageError.value = false
+  }
+}
 
 watch(
   () => [props.singlePokemonData.id, userPreferencesStore.spriteStyle] as const,
@@ -144,6 +188,12 @@ const isPixelSprite = computed(() => resolvedSpriteStyle.value === 'default')
 
 const pokemonCardImage = computed(() => {
   return getPokemonSpriteUrl(props.singlePokemonData.id, resolvedSpriteStyle.value)
+})
+
+watch(pokemonCardImage, () => {
+  isImageLoaded.value = false
+  hasImageError.value = false
+  nextTick(syncImageLoadedState)
 })
 
 const nameFontSize = computed(() => {
@@ -219,11 +269,22 @@ const handleToggleCaughtStatus = async () => {
   }
 }
 
+const handleImageLoad = () => {
+  isImageLoaded.value = true
+  hasImageError.value = false
+}
+
 const handleImageError = () => {
   if (!useFallbackArtwork.value) {
     useFallbackArtwork.value = true
+    return
   }
+  hasImageError.value = true
 }
+
+onMounted(() => {
+  syncImageLoadedState()
+})
 
 onBeforeUnmount(() => {
   cancelHold()
@@ -244,6 +305,18 @@ onBeforeUnmount(() => {
   }
   100% {
     transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes sprite-placeholder-pulse {
+  0%,
+  100% {
+    opacity: 0.48;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 0.88;
+    transform: scale(1);
   }
 }
 
@@ -308,6 +381,37 @@ onBeforeUnmount(() => {
     circle {
       stroke-dashoffset: 0;
     }
+  }
+
+  &__placeholder {
+    position: absolute;
+    inset: 14%;
+    border-radius: $RadiusPill;
+    background-color: $MeadowPanel;
+    border: 1px solid $MeadowBorder;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+    z-index: 1;
+    animation: sprite-placeholder-pulse 1.35s ease-in-out infinite;
+
+    &.is-error {
+      animation: none;
+      opacity: 0.45;
+    }
+  }
+
+  &__placeholder-ball {
+    width: 58%;
+    height: 58%;
+    fill: none;
+    stroke: $InkMuted;
+    stroke-width: 1.75;
+    opacity: 0.42;
+  }
+
+  &__placeholder-center {
+    fill: $MeadowPanel;
   }
 
   &__sprite {
@@ -387,9 +491,19 @@ onBeforeUnmount(() => {
       opacity: 1;
     }
   }
+
+  &.is-dimmed-uncaught .pokemon-tile__sprite.is-loading,
+  &.is-caught .pokemon-tile__sprite.is-loading,
+  .pokemon-tile__sprite.is-loading {
+    opacity: 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .pokemon-tile__placeholder {
+    animation: none;
+  }
+
   .pokemon-tile__sprite.is-catch-pop {
     animation: none;
   }

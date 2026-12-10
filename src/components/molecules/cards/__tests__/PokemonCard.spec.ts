@@ -123,4 +123,29 @@ describe('PokemonCard', () => {
     await tile.trigger('click')
     expect(caughtStore.isCaught('national', 25)).toBe(false)
   })
+
+  it('renders Poké Ball loading placeholder until sprite loads and handles double error state', async () => {
+    const wrapper = mount(PokemonCard, {
+      props: {
+        singlePokemonData: pikachu,
+        layoutType: 'default',
+        pokedexName: 'national',
+        dexGroup: 'national'
+      }
+    })
+
+    expect(wrapper.find('.pokemon-tile__placeholder').exists()).toBe(true)
+    expect(wrapper.find('.pokemon-tile__sprite').classes()).toContain('is-loading')
+
+    await wrapper.find('.pokemon-tile__sprite').trigger('error')
+    expect(wrapper.find('.pokemon-tile__placeholder').exists()).toBe(true)
+    expect(wrapper.find('.pokemon-tile__placeholder').classes()).not.toContain('is-error')
+
+    await wrapper.find('.pokemon-tile__sprite').trigger('error')
+    expect(wrapper.find('.pokemon-tile__placeholder').classes()).toContain('is-error')
+
+    await wrapper.find('.pokemon-tile__sprite').trigger('load')
+    expect(wrapper.find('.pokemon-tile__placeholder').exists()).toBe(false)
+    expect(wrapper.find('.pokemon-tile__sprite').classes()).not.toContain('is-loading')
+  })
 })

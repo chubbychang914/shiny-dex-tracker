@@ -9,6 +9,8 @@ export const useDexBoxStore = defineStore('dexBox', () => {
   const activeBoxByDex = ref<Record<string, number>>({})
   const jumpDexName = ref<string>('national')
   const jumpBoxes = ref<readonly BoxSummaryItem[]>([])
+  const jumpRequestId = ref(0)
+  const pendingJump = ref<{ dexName: string; index: number } | null>(null)
   const inspectTarget = ref<PokemonInspectTarget | null>(null)
 
   // ******************************
@@ -32,6 +34,17 @@ export const useDexBoxStore = defineStore('dexBox', () => {
     jumpBoxes.value = boxes
   }
 
+  const requestBoxJump = (dexName: string, index: number, totalBoxes?: number) => {
+    const safeMin = Math.max(0, Math.floor(index))
+    const clamped = typeof totalBoxes === 'number' ? Math.min(Math.max(0, totalBoxes - 1), safeMin) : safeMin
+    pendingJump.value = { dexName, index: clamped }
+    jumpRequestId.value += 1
+  }
+
+  const clearPendingJump = () => {
+    pendingJump.value = null
+  }
+
   const openInspect = (target: PokemonInspectTarget) => {
     inspectTarget.value = target
   }
@@ -44,10 +57,14 @@ export const useDexBoxStore = defineStore('dexBox', () => {
     activeBoxByDex,
     jumpDexName,
     jumpBoxes,
+    jumpRequestId,
+    pendingJump,
     inspectTarget,
     getBoxIndex,
     setBoxIndex,
     setJumpContext,
+    requestBoxJump,
+    clearPendingJump,
     openInspect,
     closeInspect
   }

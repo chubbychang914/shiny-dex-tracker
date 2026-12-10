@@ -14,7 +14,7 @@ Reference `docs/architecture.md` for route, layout, and store diagrams.
 - `src/components/atoms/` — Reusable low-level UI primitives (`AppIcon.vue`, `BallMark.vue`, `BaseButton.vue`, `PixelPokemonCenter.vue`, `PixelSparkle.vue`, `PixelTree.vue`). Use `BaseButton` for standard primary/secondary/danger buttons instead of hand-rolled button styles.
 - `src/components/molecules/cards/` — Composite cards/tiles (`PokemonCard.vue`, `TrackProgressCard.vue`).
 - `src/components/molecules/drawers/` — `DrawerHeader.vue`: the grab handle + title + close button every bottom drawer starts with.
-- `src/components/molecules/meadow/` — Pixel-art meadow scenery (`PixelDioramaHeader.vue`, `BoxPaginationNav.vue`).
+- `src/components/molecules/meadow/` — Pixel-art meadow scenery (`PixelDioramaHeader.vue`).
 - `src/components/molecules/settings/` — Settings building blocks (`SettingsSection`, `SettingsRow`, `SettingsToggle`, `SettingsSegmentedControl`, `TrainerProfileCard`).
 - `src/components/organisms/layouts/` — Page/section layouts (`NavbarLayout.vue`, `FooterLayout.vue`, `DexLayout.vue`, `NoDataLayout.vue`).
 - `src/components/organisms/drawers/` — Content rendered inside the global bottom drawer (`AdvancedFilters.vue`, `BoxJumpDrawer.vue`).
@@ -61,13 +61,14 @@ If you use a new Element Plus component in any template, you **must** import its
 - Use the type mixins (`@include text-title`, `text-heading`, `text-body`, `text-label`, `text-caption`, `text-dex-number`, `text-overline`) plus `focus-ring` and `pressable`. No raw hex in components.
 - `BallMark` (atom) draws the Poké Ball from tokens. Copy is sentence case; dex numbers are zero-padded to 4 digits.
 
-## Mobile-First Layout & `DexLayout.vue` PC Box Pagination
+## Mobile-First Layout & `DexLayout.vue` PC Box Switching
 - Root shell (`App.vue`) uses `display: grid; grid-template-rows: auto 1fr auto; height: 100dvh; overflow: hidden;` with `@include meadow-ground` behind transparent scrolling views and the floating frosted pill `FooterLayout.vue` dock.
 - `FooterLayout.vue` and drawer footers respect `env(safe-area-inset-bottom)` for notched mobile devices.
-- `DexLayout.vue` renders swipeable PC Box pages managed by `useDexBoxStore`:
-  - Supports `'default'` (`4×4`, 16 Pokémon/box) and `'mini'` (`5×6` mobile / `6×5` desktop, 30 Pokémon/box) via `useLayoutStore`.
-  - Pairs `<PixelDioramaHeader />` (Pokémon Center + 4 flanking trees + single-line caption opening `BoxJumpDrawer.vue`) with `<BoxPaginationNav />` (prev/next arrows and windowed pagination dots).
-  - Holding a Pokémon tile (~450ms) emits `inspect` to open the lazy `PokemonCenterInspect.vue` 3D diorama.
+- `DexLayout.vue` renders one frameless PC Box at a time synced with `useDexBoxStore`:
+  - Supports `'default'` (`4×4`, 16 Pokémon/box) and `'mini'` (`6×5`, 30 Pokémon/box across all viewports) via `useLayoutStore`.
+  - Keeps `<PixelDioramaHeader />` (Pokémon Center + 4 flanking trees + live caption opening `BoxJumpDrawer.vue`) pinned above the stage.
+  - Supports vertical touch drag and wheel/trackpad scrolling with elastic edge resistance (`elastic.out`) and GSAP row-by-row exit → bounce entrance transitions (`back.out`), subtle edge cue pills, and keyboard navigation (`ArrowUp`/`ArrowDown`).
+  - `PokemonCard.vue` shows a zero-CLS Poké Ball shimmer placeholder while sprites download, and holding a tile (~450ms) emits `inspect` to open the lazy `PokemonCenterInspect.vue` HD-2D 3D diorama.
 - Type icons are loaded eagerly once in `src/constants/referenceData.ts` (`import.meta.glob('/src/assets/images/typeIcons/*.png', …)`); use `getTypeIconUrl(type)`.
 - Format dex numbers with `formatDexNumber` and completion with `toPercent` from `@/utils/helpers` rather than inline `padStart` / percent math.
 

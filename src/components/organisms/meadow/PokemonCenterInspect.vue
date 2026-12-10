@@ -27,20 +27,95 @@
         :subtitle="`#${displayDexNumber} · ${originLabel}`"
       />
       <div class="fallback-sprite-wrap">
+        <div
+          v-if="!isOverlaySpriteLoaded"
+          class="inspect-sprite-placeholder"
+          :class="{ 'is-error': hasOverlaySpriteError }"
+          aria-hidden="true"
+        >
+          <svg
+            class="inspect-sprite-placeholder__ball"
+            viewBox="0 0 24 24"
+          >
+            <circle
+              cx="12"
+              cy="12"
+              r="9.5"
+            />
+            <line
+              x1="2.5"
+              y1="12"
+              x2="21.5"
+              y2="12"
+            />
+            <circle
+              class="inspect-sprite-placeholder__center"
+              cx="12"
+              cy="12"
+              r="3"
+            />
+          </svg>
+        </div>
         <img
+          ref="fallbackImgRef"
           :src="spriteUrl"
           :alt="target.pokemon.displayName"
-          :class="{ 'is-pixel-sprite': spriteStyle === 'default', 'is-dimmed': isDimmedUncaught }"
+          :class="{
+            'is-pixel-sprite': spriteStyle === 'default',
+            'is-dimmed': isDimmedUncaught,
+            'is-loading': !isOverlaySpriteLoaded
+          }"
+          @load="handleOverlayImgLoad"
           @error="handleOverlayImgError"
         />
       </div>
     </div>
 
     <!-- Projected Showdown Animated GIF Overlay -->
+    <div
+      v-if="isWebGLSupported && spriteStyle === 'showdown' && projectedOverlay.visible && !isOverlaySpriteLoaded"
+      class="inspect-overlay__projected-placeholder"
+      aria-hidden="true"
+      :style="{
+        left: `${projectedOverlay.x}px`,
+        top: `${projectedOverlay.y}px`,
+        width: `${projectedOverlay.size}px`,
+        height: `${projectedOverlay.size}px`
+      }"
+    >
+      <div
+        class="inspect-sprite-placeholder"
+        :class="{ 'is-error': hasOverlaySpriteError }"
+      >
+        <svg
+          class="inspect-sprite-placeholder__ball"
+          viewBox="0 0 24 24"
+        >
+          <circle
+            cx="12"
+            cy="12"
+            r="9.5"
+          />
+          <line
+            x1="2.5"
+            y1="12"
+            x2="21.5"
+            y2="12"
+          />
+          <circle
+            class="inspect-sprite-placeholder__center"
+            cx="12"
+            cy="12"
+            r="3"
+          />
+        </svg>
+      </div>
+    </div>
     <img
       v-if="isWebGLSupported && spriteStyle === 'showdown' && projectedOverlay.visible"
+      ref="projectedImgRef"
       class="inspect-overlay__projected-gif"
-      :class="{ 'is-dimmed': isDimmedUncaught }"
+      :class="{ 'is-dimmed': isDimmedUncaught, 'is-loading': !isOverlaySpriteLoaded }"
       :src="spriteUrl"
       :alt="target.pokemon.displayName"
       :style="{
@@ -49,6 +124,7 @@
         width: `${projectedOverlay.size}px`,
         height: `${projectedOverlay.size}px`
       }"
+      @load="handleOverlayImgLoad"
       @error="handleOverlayImgError"
     />
 
@@ -154,7 +230,11 @@ const dexBoxStore = useDexBoxStore()
 
 const canvasHostRef = ref<HTMLElement | null>(null)
 const backBtnRef = ref<HTMLButtonElement | null>(null)
+const fallbackImgRef = ref<HTMLImageElement | null>(null)
+const projectedImgRef = ref<HTMLImageElement | null>(null)
 const useFallbackArtwork = ref(false)
+const isOverlaySpriteLoaded = ref(false)
+const hasOverlaySpriteError = ref(false)
 
 const pokemonId = computed(() => props.target.pokemon.id)
 const spriteStyle = computed(() => (useFallbackArtwork.value ? 'artwork' : userPreferencesStore.spriteStyle))
@@ -205,9 +285,24 @@ const handleToggleCaught = async () => {
   caughtPokemonStore.toggleCaught(props.target.dexGroup, props.target.pokemon.id)
 }
 
+const handleOverlayImgLoad = () => {
+  isOverlaySpriteLoaded.value = true
+  hasOverlaySpriteError.value = false
+}
+
 const handleOverlayImgError = () => {
   if (!useFallbackArtwork.value) {
     useFallbackArtwork.value = true
+    return
+  }
+  hasOverlaySpriteError.value = true
+}
+
+const syncOverlayImgLoaded = () => {
+  const img = projectedImgRef.value ?? fallbackImgRef.value
+  if (img && img.complete && img.naturalWidth > 0) {
+    isOverlaySpriteLoaded.value = true
+    hasOverlaySpriteError.value = false
   }
 }
 
@@ -225,8 +320,15 @@ watch(
   }
 )
 
+watch(spriteUrl, () => {
+  isOverlaySpriteLoaded.value = false
+  hasOverlaySpriteError.value = false
+  nextTick(syncOverlayImgLoaded)
+})
+
 onMounted(() => {
   window.addEventListener('keydown', handleKeydown)
+  syncOverlayImgLoaded()
   nextTick(() => {
     backBtnRef.value?.focus()
   })
@@ -272,6 +374,7 @@ onBeforeUnmount(() => {
     padding: $Space6 $Space4;
 
     .fallback-sprite-wrap {
+      position: relative;
       width: 160px;
       height: 160px;
       display: flex;
@@ -283,6 +386,7 @@ onBeforeUnmount(() => {
         height: 100%;
         object-fit: contain;
         filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.25));
+        transition: opacity $DurBase $EaseOut;
 
         &.is-pixel-sprite {
           @include pixel-art;
@@ -291,8 +395,21 @@ onBeforeUnmount(() => {
         &.is-dimmed {
           filter: grayscale(0.75) opacity(0.6);
         }
+
+        &.is-loading {
+          opacity: 0;
+        }
       }
     }
+  }
+
+  &__projected-placeholder {
+    position: absolute;
+    z-index: 2;
+    transform: translate(-50%, -50%);
+    display: grid;
+    place-items: center;
+    pointer-events: none;
   }
 
   &__projected-gif {
@@ -302,10 +419,64 @@ onBeforeUnmount(() => {
     object-fit: contain;
     pointer-events: none;
     filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.28));
+    transition: opacity $DurBase $EaseOut;
 
     &.is-dimmed {
       filter: grayscale(0.75) opacity(0.6);
     }
+
+    &.is-loading {
+      opacity: 0;
+    }
+  }
+}
+
+@keyframes inspect-placeholder-pulse {
+  0%,
+  100% {
+    opacity: 0.48;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 0.88;
+    transform: scale(1);
+  }
+}
+
+.inspect-sprite-placeholder {
+  position: absolute;
+  width: 72%;
+  height: 72%;
+  border-radius: $RadiusPill;
+  background-color: $MeadowPanel;
+  border: 1px solid $MeadowBorder;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  animation: inspect-placeholder-pulse 1.35s ease-in-out infinite;
+
+  &.is-error {
+    animation: none;
+    opacity: 0.45;
+  }
+
+  &__ball {
+    width: 56%;
+    height: 56%;
+    fill: none;
+    stroke: $InkMuted;
+    stroke-width: 1.75;
+    opacity: 0.42;
+  }
+
+  &__center {
+    fill: $MeadowPanel;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inspect-sprite-placeholder {
+    animation: none;
   }
 }
 

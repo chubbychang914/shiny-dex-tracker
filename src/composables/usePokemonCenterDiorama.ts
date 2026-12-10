@@ -2,6 +2,12 @@ import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 import * as THREE from 'three'
 import { getPokemonSpriteUrl, prefersReducedMotion } from '@/utils/helpers'
 import { loadImageSafe } from '@/utils/switchCaseTexture'
+import {
+  createPokemonCenterTextureSet,
+  createToonGradientMap,
+  getPokemonCenterPalette,
+  type PokemonCenterTextureSet
+} from '@/utils/pokemonCenterTexture'
 import type { SpriteType, ThemeMode } from '@/types'
 
 // ******************************
@@ -148,7 +154,7 @@ export const usePokemonCenterDiorama = (options: UsePokemonCenterDioramaOptions)
   let lastPointerY = 0
   let sparkleBurst = 0
 
-  // Dynamic scene nodes
+  // Dynamic scene nodes & pixel-art materials
   let spritePlane: THREE.Mesh | null = null
   let spriteMaterial: THREE.MeshBasicMaterial | null = null
   let spriteTexture: THREE.Texture | null = null
@@ -157,11 +163,24 @@ export const usePokemonCenterDiorama = (options: UsePokemonCenterDioramaOptions)
   let cloudMeshes: THREE.Mesh[] = []
   let floorMesh: THREE.Mesh | null = null
   let floorTexture: THREE.CanvasTexture | null = null
-  let wallMat: THREE.MeshLambertMaterial | null = null
-  let windowMat: THREE.MeshStandardMaterial | null = null
-  let treeLightMat: THREE.MeshLambertMaterial | null = null
-  let treeDarkMat: THREE.MeshLambertMaterial | null = null
-  let stoneMat: THREE.MeshLambertMaterial | null = null
+  let toonGradientMap: THREE.DataTexture | null = null
+  let centerTextures: PokemonCenterTextureSet | null = null
+  let frontWallMat: THREE.MeshToonMaterial | null = null
+  let sideWallMat: THREE.MeshToonMaterial | null = null
+  let wallCapMat: THREE.MeshToonMaterial | null = null
+  let plinthMat: THREE.MeshToonMaterial | null = null
+  let canopyFrontMat: THREE.MeshToonMaterial | null = null
+  let canopySideMat: THREE.MeshToonMaterial | null = null
+  let canopySolidMat: THREE.MeshToonMaterial | null = null
+  let domeFrontMat: THREE.MeshToonMaterial | null = null
+  let domeTopMat: THREE.MeshToonMaterial | null = null
+  let crestTopMat: THREE.MeshToonMaterial | null = null
+  let crestBandMat: THREE.MeshToonMaterial | null = null
+  let seamMat: THREE.MeshToonMaterial | null = null
+  let treeFoliageTopMat: THREE.MeshToonMaterial | null = null
+  let treeFoliageBaseMat: THREE.MeshToonMaterial | null = null
+  let treeTrunkMat: THREE.MeshToonMaterial | null = null
+  let stoneMat: THREE.MeshToonMaterial | null = null
   let nightStarsGroup: THREE.Group | null = null
   let centerGlowLight: THREE.PointLight | null = null
   let ambientLight: THREE.AmbientLight | null = null
@@ -176,7 +195,7 @@ export const usePokemonCenterDiorama = (options: UsePokemonCenterDioramaOptions)
     x: number,
     y: number,
     z: number,
-    material: THREE.Material,
+    material: THREE.Material | THREE.Material[],
     castShadow = false
   ): THREE.Mesh => {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material)
@@ -190,6 +209,7 @@ export const usePokemonCenterDiorama = (options: UsePokemonCenterDioramaOptions)
   const applyThemeColors = () => {
     if (!scene) return
     const isDark = options.mode.value === 'dark'
+    const palette = getPokemonCenterPalette(isDark)
     const skyColor = isDark ? 0x0c1e19 : 0x6fd9b4
     scene.background = new THREE.Color(skyColor)
     scene.fog = new THREE.Fog(skyColor, 14, 30)
@@ -202,21 +222,68 @@ export const usePokemonCenterDiorama = (options: UsePokemonCenterDioramaOptions)
       mat.needsUpdate = true
     }
 
-    if (wallMat) wallMat.color.setHex(isDark ? 0xc4d4d0 : 0xe8eef8)
-    if (windowMat) {
-      windowMat.color.setHex(isDark ? 0xffe082 : 0x60a8e4)
-      windowMat.emissive.setHex(isDark ? 0xffc145 : 0x2c6eb0)
-      windowMat.emissiveIntensity = isDark ? 0.9 : 0.15
+    centerTextures?.dispose()
+    centerTextures = createPokemonCenterTextureSet(isDark)
+
+    if (frontWallMat) {
+      frontWallMat.map = centerTextures.frontWall
+      frontWallMat.emissiveMap = centerTextures.frontEmissive
+      frontWallMat.emissive.setHex(0xffffff)
+      frontWallMat.emissiveIntensity = isDark ? 0.9 : 0
+      frontWallMat.needsUpdate = true
     }
-    if (treeLightMat) treeLightMat.color.setHex(isDark ? 0x427350 : 0x8cc63f)
-    if (treeDarkMat) treeDarkMat.color.setHex(isDark ? 0x22422f : 0x528823)
-    if (stoneMat) stoneMat.color.setHex(isDark ? 0x2b4d42 : 0xd9ebe4)
+    if (sideWallMat) {
+      sideWallMat.map = centerTextures.sideWall
+      sideWallMat.emissiveMap = centerTextures.sideEmissive
+      sideWallMat.emissive.setHex(0xffffff)
+      sideWallMat.emissiveIntensity = isDark ? 0.9 : 0
+      sideWallMat.needsUpdate = true
+    }
+    if (wallCapMat) wallCapMat.color.set(palette.wallShade)
+    if (plinthMat) plinthMat.color.set(palette.wallShade)
+    if (canopyFrontMat) {
+      canopyFrontMat.map = centerTextures.canopyFront
+      canopyFrontMat.needsUpdate = true
+    }
+    if (canopySideMat) {
+      canopySideMat.map = centerTextures.canopySide
+      canopySideMat.needsUpdate = true
+    }
+    if (canopySolidMat) canopySolidMat.color.set(palette.canopy)
+    if (domeFrontMat) {
+      domeFrontMat.map = centerTextures.domeFront
+      domeFrontMat.needsUpdate = true
+    }
+    if (domeTopMat) {
+      domeTopMat.map = centerTextures.domeTop
+      domeTopMat.needsUpdate = true
+    }
+    if (crestBandMat) crestBandMat.color.set(palette.crestWhite)
+    if (seamMat) seamMat.color.set(palette.outline)
+    if (treeFoliageTopMat) {
+      treeFoliageTopMat.map = centerTextures.treeFoliage
+      treeFoliageTopMat.needsUpdate = true
+    }
+    if (treeFoliageBaseMat) {
+      treeFoliageBaseMat.map = centerTextures.treeFoliage
+      treeFoliageBaseMat.color.setHex(isDark ? 0xc2d4c8 : 0xd9e8d2)
+      treeFoliageBaseMat.needsUpdate = true
+    }
+    if (treeTrunkMat) {
+      treeTrunkMat.map = centerTextures.treeTrunk
+      treeTrunkMat.needsUpdate = true
+    }
+    if (stoneMat) {
+      stoneMat.map = centerTextures.steppingStone
+      stoneMat.needsUpdate = true
+    }
+
     if (nightStarsGroup) nightStarsGroup.visible = isDark
     cloudMeshes.forEach((m) => {
       m.visible = !isDark
     })
     if (centerGlowLight) centerGlowLight.intensity = isDark ? 2.4 : 0.4
-    if (ambientLight) ambientLight.intensity = isDark ? 0.85 : 1.15
+    if (ambientLight) ambientLight.intensity = isDark ? 0.9 : 1.18
     if (dirLight) {
       dirLight.intensity = isDark ? 0.95 : 1.35
       dirLight.color.setHex(isDark ? 0xb4cbff : 0xfff8eb)
@@ -306,68 +373,140 @@ export const usePokemonCenterDiorama = (options: UsePokemonCenterDioramaOptions)
     dirLight.position.set(6, 11, 7)
     dirLight.castShadow = true
     dirLight.shadow.mapSize.set(512, 512)
+    dirLight.shadow.bias = -0.001
+    dirLight.shadow.normalBias = 0.02
     scene.add(dirLight)
 
+    const isDark = options.mode.value === 'dark'
+    toonGradientMap = createToonGradientMap()
+    centerTextures = createPokemonCenterTextureSet(isDark)
+
     // Ground plane
-    floorTexture = createMeadowFloorTexture(options.mode.value === 'dark')
+    floorTexture = createMeadowFloorTexture(isDark)
     floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(36, 36), new THREE.MeshLambertMaterial({ map: floorTexture }))
     floorMesh.rotation.x = -Math.PI / 2
     floorMesh.receiveShadow = true
     scene.add(floorMesh)
 
-    // Stepping stone walkway
-    stoneMat = new THREE.MeshLambertMaterial({ color: 0xdce4f5 })
+    // Stepping stone walkway (pixel-art stone tiles)
+    stoneMat = new THREE.MeshToonMaterial({
+      map: centerTextures.steppingStone,
+      gradientMap: toonGradientMap
+    })
     for (let z = -1.2; z >= -3.8; z -= 0.85) {
       addVoxelBox(scene, 1.45, 0.06, 0.55, 0, 0.03, z, stoneMat)
     }
 
-    // Pokémon Center building (z = -5.4) — coral-orange ribbed dome + crimson canopy
+    // HD-2D Pokémon Center building (z = -5.4) — pixel-textured volumes + stepped toon shading
     const centerGroup = new THREE.Group()
     centerGroup.position.set(0, 0, -5.4)
     scene.add(centerGroup)
 
-    const trimMat = new THREE.MeshLambertMaterial({ color: 0xb8c8e0 })
-    wallMat = new THREE.MeshLambertMaterial({ color: 0xe8eef8 })
-    const canopyMat = new THREE.MeshLambertMaterial({ color: 0xcc3c54 })
-    const canopyDarkMat = new THREE.MeshLambertMaterial({ color: 0xa82c42 })
-    const domeHiMat = new THREE.MeshLambertMaterial({ color: 0xfcb490 })
-    const domeShadeMat = new THREE.MeshLambertMaterial({ color: 0xe47864 })
-    const crestTopMat = new THREE.MeshLambertMaterial({ color: CREST_HEX })
-    const crestBandMat = new THREE.MeshLambertMaterial({ color: 0xf5f7fc })
-    const seamMat = new THREE.MeshLambertMaterial({ color: 0x182b26 })
-    windowMat = new THREE.MeshStandardMaterial({ color: 0x60a8e4, roughness: 0.25, metalness: 0.1 })
+    plinthMat = new THREE.MeshToonMaterial({ color: 0xb8c8e0, gradientMap: toonGradientMap })
+    wallCapMat = new THREE.MeshToonMaterial({ color: 0xb8c8e0, gradientMap: toonGradientMap })
+    frontWallMat = new THREE.MeshToonMaterial({
+      map: centerTextures.frontWall,
+      emissiveMap: centerTextures.frontEmissive,
+      emissive: 0xffffff,
+      emissiveIntensity: isDark ? 0.9 : 0,
+      gradientMap: toonGradientMap
+    })
+    sideWallMat = new THREE.MeshToonMaterial({
+      map: centerTextures.sideWall,
+      emissiveMap: centerTextures.sideEmissive,
+      emissive: 0xffffff,
+      emissiveIntensity: isDark ? 0.9 : 0,
+      gradientMap: toonGradientMap
+    })
+    canopyFrontMat = new THREE.MeshToonMaterial({
+      map: centerTextures.canopyFront,
+      gradientMap: toonGradientMap
+    })
+    canopySideMat = new THREE.MeshToonMaterial({
+      map: centerTextures.canopySide,
+      gradientMap: toonGradientMap
+    })
+    canopySolidMat = new THREE.MeshToonMaterial({
+      color: 0xcc3c54,
+      gradientMap: toonGradientMap
+    })
+    domeFrontMat = new THREE.MeshToonMaterial({
+      map: centerTextures.domeFront,
+      gradientMap: toonGradientMap
+    })
+    domeTopMat = new THREE.MeshToonMaterial({
+      map: centerTextures.domeTop,
+      gradientMap: toonGradientMap
+    })
+    crestTopMat = new THREE.MeshToonMaterial({ color: CREST_HEX, gradientMap: toonGradientMap })
+    crestBandMat = new THREE.MeshToonMaterial({ color: 0xf5f7fc, gradientMap: toonGradientMap })
+    seamMat = new THREE.MeshToonMaterial({ color: 0x4a4c60, gradientMap: toonGradientMap })
 
-    addVoxelBox(centerGroup, 5.4, 0.44, 3.2, 0, 0.22, 0, trimMat, true)
-    addVoxelBox(centerGroup, 5.0, 2.0, 2.8, 0, 1.44, 0, wallMat, true)
-    addVoxelBox(centerGroup, 5.5, 0.56, 3.3, 0, 2.66, 0, canopyMat, true)
-    addVoxelBox(centerGroup, 5.54, 0.14, 3.34, 0, 2.42, 0, canopyDarkMat, true)
-    addVoxelBox(centerGroup, 4.9, 0.42, 2.8, 0, 3.12, 0, domeShadeMat, true)
-    addVoxelBox(centerGroup, 3.5, 0.44, 2.1, 0, 3.52, 0, domeHiMat, true)
+    // Plinth foundation
+    addVoxelBox(centerGroup, 5.4, 0.36, 3.2, 0, 0.18, 0, plinthMat, true)
 
-    // Ribbed dome accents along the front roof
-    for (const rx of [-2.0, -1.2, -0.4, 0.4, 1.2, 2.0]) {
-      addVoxelBox(centerGroup, 0.28, 0.46, 0.18, rx, 3.14, 1.38, Math.abs(rx) < 1.5 ? domeHiMat : domeShadeMat)
-    }
+    // Main building body (+x, -x, +y, -y, +z front, -z back) — door & P.C sign baked into front texture
+    addVoxelBox(
+      centerGroup,
+      5.0,
+      2.08,
+      2.8,
+      0,
+      1.4,
+      0,
+      [sideWallMat, sideWallMat, wallCapMat, wallCapMat, frontWallMat, sideWallMat],
+      true
+    )
 
-    // Centered crimson gable + Poké Ball crest on canopy front
-    addVoxelBox(centerGroup, 1.8, 0.45, 0.16, 0, 3.12, 1.48, canopyMat)
-    addVoxelBox(centerGroup, 1.05, 0.44, 0.2, 0, 2.86, 1.62, crestBandMat)
-    addVoxelBox(centerGroup, 0.9, 0.24, 0.22, 0, 2.86, 1.64, crestTopMat)
-    addVoxelBox(centerGroup, 1.08, 0.12, 0.24, 0, 2.84, 1.66, seamMat)
+    // Overhanging crimson canopy with pixel Poké Ball crest on front face
+    addVoxelBox(
+      centerGroup,
+      5.54,
+      0.62,
+      3.36,
+      0,
+      2.75,
+      0,
+      [canopySideMat, canopySideMat, canopySolidMat, canopySolidMat, canopyFrontMat, canopySideMat],
+      true
+    )
 
-    // Left-offset sliding glass door & right-offset P.C sign panel
-    addVoxelBox(centerGroup, 1.25, 1.5, 0.12, -0.75, 0.95, 1.42, windowMat)
-    addVoxelBox(centerGroup, 1.4, 0.85, 0.12, 1.15, 1.25, 1.42, crestBandMat)
-    addVoxelBox(centerGroup, 1.1, 0.22, 0.14, 1.15, 1.32, 1.44, canopyMat)
+    // Raised 3D gable & Poké Ball crest relief (cleanly offset on +z to prevent z-fighting)
+    addVoxelBox(centerGroup, 1.5, 0.38, 0.24, 0, 3.16, 1.56, canopySolidMat, true)
+    addVoxelBox(centerGroup, 0.92, 0.2, 0.12, 0, 2.94, 1.74, crestTopMat)
+    addVoxelBox(centerGroup, 0.92, 0.18, 0.12, 0, 2.66, 1.74, crestBandMat)
+    addVoxelBox(centerGroup, 0.96, 0.1, 0.14, 0, 2.8, 1.75, seamMat)
+
+    // Two-tier coral-orange ribbed dome with pixel-art rib textures
+    const domeMaterials: THREE.Material[] = [
+      domeFrontMat,
+      domeFrontMat,
+      domeTopMat,
+      domeTopMat,
+      domeFrontMat,
+      domeFrontMat
+    ]
+    addVoxelBox(centerGroup, 4.9, 0.48, 2.84, 0, 3.3, 0, domeMaterials, true)
+    addVoxelBox(centerGroup, 3.5, 0.44, 2.14, 0, 3.74, 0, domeMaterials, true)
 
     centerGlowLight = new THREE.PointLight(0xffd269, 1.2, 8)
     centerGlowLight.position.set(0, 1.4, -3.5)
     scene.add(centerGlowLight)
 
-    // 4 Tiered Pixel Trees
-    const trunkMat = new THREE.MeshLambertMaterial({ color: 0x785032 })
-    treeLightMat = new THREE.MeshLambertMaterial({ color: 0x8cc63f })
-    treeDarkMat = new THREE.MeshLambertMaterial({ color: 0x528823 })
+    // 4 Tiered HD-2D Pixel Trees
+    treeTrunkMat = new THREE.MeshToonMaterial({
+      map: centerTextures.treeTrunk,
+      gradientMap: toonGradientMap
+    })
+    treeFoliageTopMat = new THREE.MeshToonMaterial({
+      map: centerTextures.treeFoliage,
+      gradientMap: toonGradientMap
+    })
+    treeFoliageBaseMat = new THREE.MeshToonMaterial({
+      map: centerTextures.treeFoliage,
+      color: isDark ? 0xc2d4c8 : 0xd9e8d2,
+      gradientMap: toonGradientMap
+    })
     const treeCoords: [number, number][] = [
       [-4.2, -4.5],
       [4.2, -4.5],
@@ -377,10 +516,10 @@ export const usePokemonCenterDiorama = (options: UsePokemonCenterDioramaOptions)
     for (const [tx, tz] of treeCoords) {
       const tree = new THREE.Group()
       tree.position.set(tx, 0, tz)
-      addVoxelBox(tree, 0.5, 1.1, 0.5, 0, 0.55, 0, trunkMat, true)
-      addVoxelBox(tree, 1.75, 0.78, 1.75, 0, 1.45, 0, treeDarkMat, true)
-      addVoxelBox(tree, 1.35, 0.68, 1.35, 0, 2.15, 0, treeLightMat, true)
-      addVoxelBox(tree, 0.85, 0.52, 0.85, 0, 2.7, 0, treeLightMat, true)
+      addVoxelBox(tree, 0.5, 1.1, 0.5, 0, 0.55, 0, treeTrunkMat, true)
+      addVoxelBox(tree, 1.75, 0.78, 1.75, 0, 1.45, 0, treeFoliageBaseMat, true)
+      addVoxelBox(tree, 1.35, 0.68, 1.35, 0, 2.15, 0, treeFoliageTopMat, true)
+      addVoxelBox(tree, 0.85, 0.52, 0.85, 0, 2.7, 0, treeFoliageTopMat, true)
       scene.add(tree)
     }
 
@@ -665,6 +804,10 @@ export const usePokemonCenterDiorama = (options: UsePokemonCenterDioramaOptions)
       })
     }
 
+    centerTextures?.dispose()
+    centerTextures = null
+    toonGradientMap?.dispose()
+    toonGradientMap = null
     spriteTexture?.dispose()
     floorTexture?.dispose()
     renderer?.dispose()
