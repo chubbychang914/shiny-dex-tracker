@@ -34,10 +34,10 @@ Mobile-first Progressive Web App (PWA) for tracking Shiny Pokémon collections a
 - `src/components/` — Atomic Design: `atoms/`, `molecules/{cards,settings}/`, `organisms/{layouts,drawers,modals,settings,games}/`. `organisms/games/SwitchCaseStage.vue` is the three.js game-case carousel on `/game-dex`; `molecules/cards/GameDexDock.vue` lists the selected game's Base/DLC dexes.
 - `src/stores/` — Pinia setup stores: `pokeApiData.ts`, `caughtPokemon.ts`, `filterQueries.ts`, `bottomDrawer.ts`, `confirmDialog.ts`, `userPreferences/{theme,layout,settings}.ts`.
 - `src/composables/` — `useFilteredPokedex.ts` (filter/search/sort pipeline, per-dex filter hydration), `useSettingsActions.ts` (Settings backup/import, cache clear, resets behind the confirm dialog), `useSwitchCaseCarousel.ts` (three.js scene, gestures, WebGL lifecycle/disposal for `SwitchCaseStage`).
-- `src/constants/referenceData.ts` — `REGIONS`, `TYPES`, `GAME_ICONS`, `ALL_POKEDEX_GROUPS`, `DEX_GROUPS`, `GAME_GROUP_LIST`, `GAME_CASE_VISUALS`, and lookup helpers.
+- `src/constants/referenceData.ts` — `REGIONS`, `TYPES`, `GAME_ICONS`, `ALL_POKEDEX_GROUPS`, `DEX_GROUPS`, `GAME_GROUP_LIST`, `GAME_CASE_VISUALS`, `SWITCH_LOGO`/`SWITCH_LOGO_MARK`, optional `GAME_COVERS` (globbed from `src/assets/images/gameCovers/`, see its README) + `getGameCoverUrls`, and lookup helpers.
 - `src/utils/helpers.ts` — `normalizePokemonEntry`, `formatLegacyPokemonName`, `getPokemonSpriteUrl`, custom `debounce`.
 - `src/utils/localStorageDB/dexFilters.ts` — Per-dex filter persistence (`pokedex/dex-filters`).
-- `src/utils/switchCaseTexture.ts` — Canvas painters for the game-case front/spine/back textures (promise-cached image loads).
+- `src/utils/switchCaseTexture.ts` — Canvas painters for the game-case front/spine/back textures (promise-cached image loads; official covers when present, drawn case otherwise).
 - `src/styles/` — `reset.scss` and `variable.scss` (auto-injected into all SCSS).
 - `src/types/index.ts` — Shared domain types (`Theme`, `DexGroup`, `PokemonEntry`, `CaughtByGroup`, `UserPreferences`, `AppBackupPayload`, `DrawerComponentName`, …).
 - `scripts/` — `generate-pokemon-data.js` and `sync-skills.js`.

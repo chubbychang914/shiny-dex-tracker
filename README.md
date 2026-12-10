@@ -13,3 +13,6 @@ A simple app to track your Shiny Pokemon collection.
 ## Common commands
 - Build: npm run build
 - Test: npm run test:unit
+
+## Trademarks
+Pokémon and Pokémon character names are trademarks of Nintendo, Creatures Inc. and GAME FREAK inc. Nintendo Switch is a trademark of Nintendo. Game box art (in `src/assets/images/gameCovers/`) is © Nintendo / Creatures / GAME FREAK / The Pokémon Company. This is an unofficial fan project, not affiliated with or endorsed by them.

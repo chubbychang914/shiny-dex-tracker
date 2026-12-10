@@ -41,22 +41,44 @@ type CaseMeshEntry = {
 const CASE_WIDTH = 1.05
 const CASE_HEIGHT = 1.7
 const CASE_DEPTH = 0.12
-const SPARKLE_COUNT = 36
+const SPARKLE_COUNT = 18
+const CAMERA_FOV = 34
+const ACTIVE_CASE_Z = 0.56
+const ACTIVE_CASE_SCALE = 1.04
+/** Share of the canvas height the active case should fill */
+const ACTIVE_CASE_HEIGHT_FILL = 0.8
+/** Visible width needed around the active case (in case widths) so neighbours can peek on narrow canvases */
+const ACTIVE_CASE_WIDTH_ROOM = 1.6
+/** Scale below which a case is treated as hidden (cases two or more slots away shrink to nothing) */
+const HIDDEN_SCALE_EPSILON = 0.02
 const INSPECT_ROT_Y = -0.45
 const INSPECT_ROT_X = 0.06
 const SWIPE_THRESHOLD_PX = 38
 const TAP_THRESHOLD_PX = 8
 
-/** Resting pose of a case relative to the active slot (shared by initial snap and the damped animation) */
-const getCasePose = (diff: number) => {
+/**
+ * Resting pose of a case relative to the active slot (shared by initial snap and the damped animation).
+ * Only the direct neighbours stay on stage, peeking in from the edges; cases further away shrink to zero.
+ */
+export const getCasePose = (diff: number) => {
   const absDiff = Math.abs(diff)
-  return {
-    x: diff * 1.38,
-    z: diff === 0 ? 0.56 : -0.68 - (absDiff - 1) * 0.72,
-    scale: diff === 0 ? 1.04 : absDiff === 1 ? 0.78 : 0.6,
-    rotY: diff === 0 ? -0.18 : diff > 0 ? -0.58 : 0.58,
-    tint: diff === 0 ? 1 : absDiff === 1 ? 0.72 : 0.45
+  const side = Math.sign(diff)
+  if (diff === 0) {
+    return { x: 0, z: ACTIVE_CASE_Z, scale: ACTIVE_CASE_SCALE, rotY: -0.18, tint: 1 }
   }
+  if (absDiff === 1) {
+    return { x: side * 1.55, z: -0.68, scale: 0.78, rotY: -side * 0.58, tint: 0.55 }
+  }
+  return { x: side * 2.3, z: -1.4, scale: 0, rotY: -side * 0.58, tint: 0.4 }
+}
+
+/** Camera distance that makes the active case fill most of the canvas height without clipping narrow widths */
+export const getCameraDistance = (aspect: number): number => {
+  const halfFovTan = Math.tan(THREE.MathUtils.degToRad(CAMERA_FOV / 2))
+  const neededHeight = (CASE_HEIGHT * ACTIVE_CASE_SCALE) / ACTIVE_CASE_HEIGHT_FILL
+  const neededWidth = CASE_WIDTH * ACTIVE_CASE_SCALE * ACTIVE_CASE_WIDTH_ROOM
+  const visibleHeight = Math.max(neededHeight, neededWidth / Math.max(aspect, 0.1))
+  return visibleHeight / (2 * halfFovTan) + ACTIVE_CASE_Z
 }
 
 const createSoftShadowTexture = (): THREE.CanvasTexture => {
@@ -156,12 +178,20 @@ export const useSwitchCaseCarousel = (options: UseSwitchCaseCarouselOptions) => 
       frontTexture.colorSpace = THREE.SRGBColorSpace
       frontTexture.anisotropy = maxAnisotropy
 
-      const spineCanvas = createSpineCanvas(item.visual)
+      const spineCanvas = createSpineCanvas(item.visual, () => {
+        if (!isDisposed) {
+          spineTexture.needsUpdate = true
+        }
+      })
       const spineTexture = new THREE.CanvasTexture(spineCanvas)
       spineTexture.colorSpace = THREE.SRGBColorSpace
       spineTexture.anisotropy = maxAnisotropy
 
-      const backCanvas = createBackCoverCanvas(item.game, item.visual, item.progress)
+      const backCanvas = createBackCoverCanvas(item.game, item.visual, item.progress, () => {
+        if (!isDisposed) {
+          backTexture.needsUpdate = true
+        }
+      })
       const backTexture = new THREE.CanvasTexture(backCanvas)
       backTexture.colorSpace = THREE.SRGBColorSpace
       backTexture.anisotropy = maxAnisotropy
@@ -211,7 +241,8 @@ export const useSwitchCaseCarousel = (options: UseSwitchCaseCarouselOptions) => 
       const pose = getCasePose(getWrappedDiff(index, options.activeIndex.value, list.length))
       mesh.position.set(pose.x, 0, pose.z)
       mesh.rotation.y = pose.rotY
-      mesh.scale.setScalar(pose.scale)
+      mesh.scale.setScalar(Math.max(pose.scale, 0.0001))
+      mesh.visible = pose.scale > HIDDEN_SCALE_EPSILON
 
       activeScene.add(mesh)
       caseEntries.push({
@@ -241,7 +272,11 @@ export const useSwitchCaseCarousel = (options: UseSwitchCaseCarouselOptions) => 
       entry.frontMaterial.iridescence = isComplete ? 0.85 : 0
       entry.backMaterial.iridescence = isComplete ? 0.75 : 0
 
-      drawBackCoverProgress(entry.backCanvas, item.game, item.visual, item.progress)
+      drawBackCoverProgress(entry.backCanvas, item.game, item.visual, item.progress, () => {
+        if (!isDisposed) {
+          entry.backTexture.needsUpdate = true
+        }
+      })
       entry.backTexture.needsUpdate = true
 
       redrawFrontCoverProgress(entry.frontCanvas, item.game, item.visual, item.progress, () => {
@@ -256,7 +291,7 @@ export const useSwitchCaseCarousel = (options: UseSwitchCaseCarouselOptions) => 
     if (!camera || !renderer || width <= 0 || height <= 0) return
     const aspect = width / height
     camera.aspect = aspect
-    camera.position.z = aspect < 1.18 ? 5.25 : 4.75
+    camera.position.z = getCameraDistance(aspect)
     camera.updateProjectionMatrix()
     renderer.setSize(width, height, false)
   }
@@ -296,9 +331,15 @@ export const useSwitchCaseCarousel = (options: UseSwitchCaseCarouselOptions) => 
     for (let i = 0; i < count; i++) {
       const entry = caseEntries[i]!
       const diff = getWrappedDiff(i, activeIdx, count)
-      const isVisible = Math.abs(diff) <= 2
-      entry.mesh.visible = isVisible
-      if (!isVisible) continue
+      // Far cases stay parked off-stage so they never intercept taps or pop in over the active slot
+      if (Math.abs(diff) > 2) {
+        const hiddenPose = getCasePose(diff)
+        entry.mesh.position.set(hiddenPose.x, 0, hiddenPose.z)
+        entry.mesh.rotation.set(0, hiddenPose.rotY, 0)
+        entry.mesh.scale.setScalar(0.0001)
+        entry.mesh.visible = false
+        continue
+      }
 
       const pose = getCasePose(diff)
       const targetX = pose.x + (isDragging && !options.isSpinInspect.value ? swipeOffsetWorld : 0)
@@ -337,7 +378,8 @@ export const useSwitchCaseCarousel = (options: UseSwitchCaseCarouselOptions) => 
       entry.mesh.position.z = THREE.MathUtils.lerp(entry.mesh.position.z, targetZ, damp)
 
       const scaleVal = THREE.MathUtils.lerp(entry.mesh.scale.x, targetScale, damp)
-      entry.mesh.scale.setScalar(scaleVal)
+      entry.mesh.scale.setScalar(Math.max(scaleVal, 0.0001))
+      entry.mesh.visible = scaleVal > HIDDEN_SCALE_EPSILON
 
       if (diff === 0 && options.isSpinInspect.value && isDragging) {
         entry.mesh.rotation.y = targetRotY
@@ -434,7 +476,7 @@ export const useSwitchCaseCarousel = (options: UseSwitchCaseCarouselOptions) => 
         pointerNdc.y = -((event.clientY - rect.top) / rect.height) * 2 + 1
         raycaster.setFromCamera(pointerNdc, camera)
         const hits = raycaster.intersectObjects(
-          caseEntries.map((e) => e.mesh),
+          caseEntries.filter((e) => e.mesh.visible).map((e) => e.mesh),
           false
         )
         const hit = hits[0]
@@ -501,8 +543,8 @@ export const useSwitchCaseCarousel = (options: UseSwitchCaseCarouselOptions) => 
     scene = new THREE.Scene()
     const width = container.clientWidth || 360
     const height = container.clientHeight || 260
-    camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 50)
-    camera.position.set(0, 0.06, width / height < 1.18 ? 5.25 : 4.75)
+    camera = new THREE.PerspectiveCamera(CAMERA_FOV, width / height, 0.1, 50)
+    camera.position.set(0, 0.06, getCameraDistance(width / height))
     camera.lookAt(0, -0.02, 0)
     updateCameraAspect(width, height)
 

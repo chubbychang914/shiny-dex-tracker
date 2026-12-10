@@ -37,7 +37,8 @@ See `docs/data-and-storage.md` for the current `DexGroup` -> `pokedexName` mappi
    - `pokemonEntries`: expected entry count.
    - `url`: PokeAPI pokedex reference URL.
 3. If adding a new `DexGroup` (game title), also add it to `GAME_GROUP_LIST` (case order, `shortName` jump pill) and `GAME_CASE_VISUALS` (cover colors, subtitle, spine title, mascot IDs) in `src/constants/referenceData.ts`.
-4. If introducing a new origin region or type, also update `REGIONS` / `TYPES` in `src/constants/referenceData.ts` (and `src/assets/images/typeIcons/` for types).
+4. Optional official box art: drop one portrait cover per version into `src/assets/images/gameCovers/`, named after its `GAME_ICONS` key (`<key>.jpg|png|webp`, ~512 px wide, <100 KB). `GAME_COVERS` picks them up via `import.meta.glob`; the case uses them only when every version in `gameIconList` has a cover (two versions are split diagonally), otherwise it stays drawn in code.
+5. If introducing a new origin region or type, also update `REGIONS` / `TYPES` in `src/constants/referenceData.ts` (and `src/assets/images/typeIcons/` for types).
 
 ### 4. Update Data Generation Script
 1. Add the exact PokeAPI pokedex slug to `GAME_DEX_MAP` in `scripts/generate-pokemon-data.js`.

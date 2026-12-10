@@ -6,15 +6,6 @@
     @keydown.left.prevent="selectPrevious"
     @keydown.right.prevent="selectNext"
   >
-    <!-- Oversized Low-Opacity Region Watermark -->
-    <div
-      v-if="activeItem"
-      class="switch-stage__watermark"
-      aria-hidden="true"
-    >
-      {{ activeItem.visual.regionWatermark }}
-    </div>
-
     <!-- Shifting Radial Ambient Backlight -->
     <div
       v-if="activeItem"
@@ -23,23 +14,22 @@
       aria-hidden="true"
     />
 
-    <!-- Floating Frosted HUD -->
+    <!-- Floating Frosted HUD (overlays the canvas so the case gets the full stage height) -->
     <div class="switch-stage__hud">
-      <span class="frosted-pill switch-stage__counter"> {{ activeIndex + 1 }} / {{ items.length }} </span>
-
       <button
         v-if="isWebGLSupported"
         type="button"
         class="frosted-pill switch-stage__spin-btn"
         :style="{ borderColor: isSpinInspect ? activeAccent : undefined }"
         :aria-pressed="isSpinInspect"
+        :aria-label="isSpinInspect ? 'Exit 360° spin' : '360° spin'"
         @click="toggleSpinInspect"
       >
         <span
           class="switch-stage__spin-dot"
           :style="{ backgroundColor: isSpinInspect ? activeAccent : 'rgba(255, 255, 255, 0.45)' }"
         />
-        <span>{{ isSpinInspect ? 'Exit 360°' : '360° Spin' }}</span>
+        <span>{{ isSpinInspect ? 'Done' : '360°' }}</span>
       </button>
     </div>
 
@@ -118,21 +108,8 @@
       ›
     </button>
 
-    <!-- Tick-Mark Scrubber + High-Contrast Quick-Jump Pills -->
+    <!-- High-Contrast Quick-Jump Pills -->
     <div class="switch-stage__bottom">
-      <div
-        class="tick-scrubber"
-        aria-hidden="true"
-      >
-        <span
-          v-for="(item, idx) in items"
-          :key="item.game.group"
-          class="tick-scrubber__tick"
-          :class="{ 'tick-scrubber__tick--active': idx === activeIndex }"
-          :style="{ backgroundColor: idx === activeIndex ? activeAccent : undefined }"
-        />
-      </div>
-
       <div
         class="jump-pills"
         role="tablist"
@@ -223,7 +200,8 @@ const { isWebGLSupported, handlePointerDown, handlePointerMove, handlePointerUp,
 .switch-stage {
   position: relative;
   width: 100%;
-  height: 332px;
+  // Grow with the phone's height so the active case reads at a glance
+  height: clamp(332px, 50dvh, 520px);
   border-radius: 20px;
   overflow: hidden;
   background-color: #0d0e12;
@@ -238,20 +216,6 @@ const { isWebGLSupported, handlePointerDown, handlePointerMove, handlePointerUp,
     outline-offset: -2px;
   }
 
-  &__watermark {
-    position: absolute;
-    inset: 42px 0 auto;
-    text-align: center;
-    font-size: 3.75rem;
-    font-weight: 900;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: rgba(255, 255, 255, 0.045);
-    pointer-events: none;
-    user-select: none;
-    white-space: nowrap;
-  }
-
   &__aura {
     position: absolute;
     inset: 0;
@@ -260,22 +224,10 @@ const { isWebGLSupported, handlePointerDown, handlePointerMove, handlePointerUp,
   }
 
   &__hud {
-    position: relative;
+    position: absolute;
+    top: 10px;
+    right: 12px;
     z-index: 4;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 10px 12px 0;
-    pointer-events: none;
-
-    > * {
-      pointer-events: auto;
-    }
-  }
-
-  &__counter {
-    font-variant-numeric: tabular-nums;
-    font-weight: 700;
   }
 
   &__spin-btn {
@@ -354,15 +306,17 @@ const { isWebGLSupported, handlePointerDown, handlePointerMove, handlePointerUp,
     &:active {
       transform: translateY(-50%) scale(0.94);
     }
+
+    // Touch users swipe or tap the pills; the steppers would only cover the peeking cases
+    @media (hover: none) {
+      display: none;
+    }
   }
 
   &__bottom {
     position: relative;
     z-index: 4;
     padding: 0 10px 10px;
-    display: flex;
-    flex-direction: column;
-    gap: 7px;
   }
 }
 
@@ -457,28 +411,6 @@ const { isWebGLSupported, handlePointerDown, handlePointerMove, handlePointerUp,
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-  }
-}
-
-.tick-scrubber {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-
-  &__tick {
-    width: 4px;
-    height: 4px;
-    border-radius: 9999px;
-    background-color: rgba(255, 255, 255, 0.24);
-    transition:
-      width 0.25s ease,
-      background-color 0.25s ease;
-
-    &--active {
-      width: 18px;
-      height: 5px;
-    }
   }
 }
 
