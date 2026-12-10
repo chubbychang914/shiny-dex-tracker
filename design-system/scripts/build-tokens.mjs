@@ -5,8 +5,9 @@
 //
 // Outputs:
 //   design-system/tokens.css                 compiled tokens (same layout the design-system page writes)
-//   design-system/components/bundle.css      only the block between the @ball-map markers
-//   src/styles/tokens.scss                   the app's copy: tokens + ball map + motion
+//   src/styles/tokens.scss                   the app's copy: tokens + motion
+//
+// The first theme in tokens.json (light) is also the :root fallback when data-theme is missing.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -28,19 +29,6 @@ const byName = new Map(colors.map((t) => [t.name, t]))
 const rawValue = (value, theme) => (typeof value === 'string' ? value : (value[theme] ?? value[firstTheme]))
 const toCss = (value) => value.replace(/^\{(.+)\}$/, 'var(--$1)')
 const cssValue = (value, theme) => toCss(rawValue(value, theme))
-
-// Balls: every `<id>-accent` token. The ball map remaps the semantic accent tokens to them.
-const BALL_SLOTS = [
-  ['accent', 'accent'],
-  ['accent-pressed', 'accent-pressed'],
-  ['on-accent', 'on-accent'],
-  ['accent-ink', 'accent-ink'],
-  ['accent-soft', 'accent-soft'],
-  ['ball-trim', 'trim']
-]
-const balls = colors
-  .map((t) => /^(.+)-accent$/.exec(t.name)?.[1])
-  .filter((id) => id && BALL_SLOTS.every(([, slot]) => byName.has(`${id}-${slot}`)))
 
 // ******************************
 // CSS
@@ -84,20 +72,10 @@ const buildTypeClasses = () => {
   return css
 }
 
-const buildBallMap = () => {
-  let css = '/* @ball-map:start — generated from tokens.json ball tokens */\n'
-  for (const id of balls) {
-    css += `:root[data-ball='${id}'], [data-ball='${id}'] {\n`
-    for (const [semantic, slot] of BALL_SLOTS) css += `  --${semantic}: var(--${id}-${slot});\n`
-    css += '}\n'
-  }
-  return css + '/* @ball-map:end */\n'
-}
-
 const APP_HEADER = `// ******************************
 // DESIGN TOKENS — GENERATED from design-system/tokens.json. Do not edit by hand:
 // change tokens.json, then run \`npm run ds:tokens\`.
-// Mode: data-theme="dark|light" on <html>. Ball: data-ball="<ball id>" on <html> (or any element).
+// Mode: data-theme="light|dark" on <html>; light is the fallback when it is missing.
 // Imported once in main.ts; components read them through the SCSS aliases in variable.scss.
 // ******************************
 `
@@ -108,11 +86,11 @@ const APP_MOTION = `
   --dur-fast: 150ms;
   --dur-base: 220ms;
   --dur-sheet: 260ms;
-  color-scheme: dark;
+  color-scheme: light;
 }
 
-[data-theme='light'] {
-  color-scheme: light;
+[data-theme='dark'] {
+  color-scheme: dark;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -153,13 +131,12 @@ const PAIRS = [
   ['seam', 'ball-band', 3]
 ]
 
-const resolveHex = (name, theme, ball) => {
-  const slot = BALL_SLOTS.find(([semantic]) => semantic === name)
-  const token = byName.get(slot ? `${ball}-${slot[1]}` : name)
+const resolveHex = (name, theme) => {
+  const token = byName.get(name)
   if (!token) throw new Error(`Contrast check: unknown token "${name}"`)
   const v = rawValue(token.value, theme)
   const alias = /^\{(.+)\}$/.exec(v)
-  return alias ? resolveHex(alias[1], theme, ball) : v
+  return alias ? resolveHex(alias[1], theme) : v
 }
 
 const luminance = (hex) => {
@@ -177,12 +154,10 @@ const contrast = (a, b) => {
 }
 
 const failures = []
-for (const ball of balls) {
-  for (const theme of themes) {
-    for (const [fg, bg, min] of PAIRS) {
-      const ratio = contrast(resolveHex(fg, theme, ball), resolveHex(bg, theme, ball))
-      if (ratio < min) failures.push(`${ball}/${theme}: ${fg} on ${bg} = ${ratio.toFixed(2)} (needs ${min})`)
-    }
+for (const theme of themes) {
+  for (const [fg, bg, min] of PAIRS) {
+    const ratio = contrast(resolveHex(fg, theme), resolveHex(bg, theme))
+    if (ratio < min) failures.push(`${theme}: ${fg} on ${bg} = ${ratio.toFixed(2)} (needs ${min})`)
   }
 }
 
@@ -195,26 +170,12 @@ const format = async (source, filepath) => {
 }
 
 const tokensCss = buildTokensCss()
-const ballMap = buildBallMap()
-
-const bundlePath = path('design-system/components/bundle.css')
-const bundle = readFileSync(bundlePath, 'utf8')
-if (!bundle.includes('@ball-map:start')) throw new Error('bundle.css is missing its @ball-map markers')
 
 const outputs = [
   ['design-system/tokens.css', tokensCss + buildTypeClasses()],
-  ['design-system/components/bundle.css', bundle.replace(/\/\* @ball-map:start[\s\S]*?@ball-map:end \*\/\n/, ballMap)],
   [
     'src/styles/tokens.scss',
-    await format(
-      APP_HEADER +
-        tokensCss.replace(/^\/\*.*\*\/\n/, '') +
-        '\n// Ball map: remaps the semantic accent tokens to the selected ball.\n' +
-        ballMap.split('\n').slice(1, -2).join('\n') +
-        '\n' +
-        APP_MOTION,
-      path('src/styles/tokens.scss')
-    )
+    await format(APP_HEADER + tokensCss.replace(/^\/\*.*\*\/\n/, '') + APP_MOTION, path('src/styles/tokens.scss'))
   ]
 ]
 
@@ -226,7 +187,7 @@ for (const [file, content] of outputs) {
   else writeFileSync(path(file), content)
 }
 
-console.log(`[ds:tokens] ${balls.length} balls × ${themes.length} modes: ${balls.join(', ')} / ${themes.join(', ')}`)
+console.log(`[ds:tokens] ${themes.length} modes: ${themes.join(', ')}`)
 if (failures.length) console.error(`[ds:tokens] Contrast failures:\n  ${failures.join('\n  ')}`)
 if (stale.length) console.error(`[ds:tokens] Out of date (run npm run ds:tokens):\n  ${stale.join('\n  ')}`)
 if (!CHECK && !failures.length) console.log('[ds:tokens] Files written; contrast OK.')

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light" data-ball="pokeball">
+<html lang="en" data-theme="light">
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -16,21 +16,21 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="Shiny Dex Tracker">
 
+    <!-- Browser / PWA status bar colour: the mode's surface-0 token (kept in sync by useThemeStore) -->
+    <meta name="theme-color" content="#a0bff2">
+
     <!-- Display face (falls back to Avenir Next / system-ui when offline) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&display=swap">
 
-    <!-- Apply saved mode + ball before first paint (mirrors useThemeStore) -->
+    <!-- Apply saved mode before first paint (mirrors useThemeStore). Hex values mirror surface-0 in design-system/tokens.json. -->
     <script>
       (function () {
         try {
-          var root = document.documentElement
-          var ball = localStorage.getItem('theme')
-          var mode = localStorage.getItem('theme-mode') || 'light'
-          if (['pokeball', 'greatball', 'masterball', 'safariball'].indexOf(ball) > -1) root.setAttribute('data-ball', ball)
-          if (mode === 'system') mode = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
-          if (mode === 'light' || mode === 'dark') root.setAttribute('data-theme', mode)
+          var mode = localStorage.getItem('theme-mode') === 'dark' ? 'dark' : 'light'
+          document.documentElement.setAttribute('data-theme', mode)
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', mode === 'dark' ? '#172036' : '#a0bff2')
         } catch (e) {}
       })()
     </script>

@@ -4,4 +4,4 @@ Markup: `<button class="sd-chip" aria-pressed="false">Kanto</button>` inside `.s
 
 - Consumer provides: label, selected state.
 - One-of-many choices use SegmentedControl instead.
-- Type chips stay plain text; don't recolour them per type (it fights the ball theme).
+- Type chips stay plain text; don't recolour them per type (it fights the accent).

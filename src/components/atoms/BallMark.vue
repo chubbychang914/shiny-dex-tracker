@@ -1,7 +1,6 @@
 <template>
   <span
     class="ball-mark"
-    :data-ball="ball"
     :style="{ '--ball-size': `${size}px` }"
     :role="label ? 'img' : undefined"
     :aria-label="label"
@@ -13,13 +12,9 @@
 </template>
 
 <script setup lang="ts">
-import type { BallTheme } from '@/types'
-
-// The app's identity glyph, drawn from accent / ball-band / ball-trim / seam.
-// Without `ball` it follows the current data-ball on <html>.
+// The app's identity glyph: a Poké Ball drawn from accent / ball-band / ball-trim / seam.
 withDefaults(
   defineProps<{
-    ball?: BallTheme
     size?: number
     label?: string
   }>(),

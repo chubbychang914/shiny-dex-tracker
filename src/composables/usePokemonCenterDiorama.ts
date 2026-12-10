@@ -2,7 +2,7 @@ import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 import * as THREE from 'three'
 import { getPokemonSpriteUrl } from '@/utils/helpers'
 import { loadImageSafe } from '@/utils/switchCaseTexture'
-import type { BallTheme, ResolvedThemeMode, SpriteType } from '@/types'
+import type { SpriteType, ThemeMode } from '@/types'
 
 // ******************************
 // CONSTANTS & PURE MATH HELPERS
@@ -23,12 +23,8 @@ export const DIORAMA_MAX_PITCH = 1.18
 const PAN_IN_MS = 680
 const PAN_OUT_MS = 420
 
-const BALL_CREST_HEX: Record<BallTheme, number> = {
-  pokeball: 0xdc1f28,
-  greatball: 0x1a6fd1,
-  masterball: 0x7b2fa0,
-  safariball: 0x4c7a2e
-}
+// Poké Ball red, matching the app accent.
+const CREST_HEX = 0xdc1f28
 
 export const easeOutCubic = (t: number): number => {
   const clamped = Math.max(0, Math.min(1, t))
@@ -119,8 +115,7 @@ export type UsePokemonCenterDioramaOptions = {
   spriteStyle: Ref<SpriteType>
   isCaught: Ref<boolean>
   isDimmedUncaught: Ref<boolean>
-  mode: Ref<ResolvedThemeMode>
-  ball: Ref<BallTheme>
+  mode: Ref<ThemeMode>
 }
 
 export const usePokemonCenterDiorama = (options: UsePokemonCenterDioramaOptions) => {
@@ -162,7 +157,6 @@ export const usePokemonCenterDiorama = (options: UsePokemonCenterDioramaOptions)
   let cloudMeshes: THREE.Mesh[] = []
   let floorMesh: THREE.Mesh | null = null
   let floorTexture: THREE.CanvasTexture | null = null
-  let crestTopMat: THREE.MeshLambertMaterial | null = null
   let roofMainMat: THREE.MeshLambertMaterial | null = null
   let roofDarkMat: THREE.MeshLambertMaterial | null = null
   let wallMat: THREE.MeshLambertMaterial | null = null
@@ -211,7 +205,6 @@ export const usePokemonCenterDiorama = (options: UsePokemonCenterDioramaOptions)
       mat.needsUpdate = true
     }
 
-    if (crestTopMat) crestTopMat.color.setHex(BALL_CREST_HEX[options.ball.value] ?? 0xdc1f28)
     if (wallMat) wallMat.color.setHex(isDark ? 0xcad4eb : 0xf7f9ff)
     if (roofMainMat) roofMainMat.color.setHex(0xe04f47)
     if (roofDarkMat) roofDarkMat.color.setHex(0xb3362f)
@@ -343,7 +336,7 @@ export const usePokemonCenterDiorama = (options: UsePokemonCenterDioramaOptions)
     wallMat = new THREE.MeshLambertMaterial({ color: 0xf7f9ff })
     roofMainMat = new THREE.MeshLambertMaterial({ color: 0xe04f47 })
     roofDarkMat = new THREE.MeshLambertMaterial({ color: 0xb3362f })
-    crestTopMat = new THREE.MeshLambertMaterial({ color: BALL_CREST_HEX[options.ball.value] ?? 0xdc1f28 })
+    const crestTopMat = new THREE.MeshLambertMaterial({ color: CREST_HEX })
     const crestBandMat = new THREE.MeshLambertMaterial({ color: 0xffffff })
     const seamMat = new THREE.MeshLambertMaterial({ color: 0x1a2030 })
     windowMat = new THREE.MeshStandardMaterial({ color: 0x94d5ff, roughness: 0.25, metalness: 0.1 })
@@ -627,7 +620,7 @@ export const usePokemonCenterDiorama = (options: UsePokemonCenterDioramaOptions)
   // ******************************
   // WATCHERS & CLEANUP
   // ******************************
-  watch([options.mode, options.ball], () => {
+  watch(options.mode, () => {
     applyThemeColors()
   })
 

@@ -1,4 +1,4 @@
-AppBar is the top bar of every screen, painted in the ball's accent with a seam underneath.
+AppBar is the top bar of every screen, painted in the accent with a seam underneath.
 
 Markup: `header.sd-appbar` with an optional leading `.sd-icon-btn` (back), `.sd-appbar__title`, then up to two trailing icon buttons (layout, filters).
 

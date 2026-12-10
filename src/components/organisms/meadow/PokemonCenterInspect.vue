@@ -197,8 +197,7 @@ const {
   spriteStyle,
   isCaught,
   isDimmedUncaught,
-  mode: computed(() => themeStore.resolvedMode),
-  ball: computed(() => themeStore.currentTheme)
+  mode: computed(() => themeStore.themeMode)
 })
 
 const handleClose = () => {
