@@ -29,7 +29,7 @@ describe('DexLayout', () => {
     setActivePinia(createPinia())
   })
 
-  it('paginates 16 Pokémon per box in default 4×4 mode and navigates boxes via fence buttons and keyboard', async () => {
+  it('paginates 16 Pokémon per box in default 4×4 mode and navigates boxes via pagination buttons and keyboard', async () => {
     const list = makePokemonList(35)
     const wrapper = mount(DexLayout, {
       props: {
@@ -40,19 +40,18 @@ describe('DexLayout', () => {
 
     // Box 1: 1..16
     expect(wrapper.findAll('.pokemon-tile')).toHaveLength(16)
-    expect(wrapper.find('.signboard__title').text()).toBe('Box 1 · #0001–#0016')
-    expect(wrapper.find('.fence-nav__jump').text()).toBe('Box 1/3')
+    expect(wrapper.find('.diorama-caption').text()).toBe('Box 1 · #0001–#0016 (0/16)')
+    expect(wrapper.findAll('.box-pagination__dot')).toHaveLength(3)
 
     await wrapper.find('button[aria-label="Next box"]').trigger('click')
-    expect(wrapper.find('.signboard__title').text()).toBe('Box 2 · #0017–#0032')
-    expect(wrapper.find('.fence-nav__jump').text()).toBe('Box 2/3')
+    expect(wrapper.find('.diorama-caption').text()).toBe('Box 2 · #0017–#0032 (0/16)')
 
     await wrapper.find('.dex-layout').trigger('keydown.right')
-    expect(wrapper.find('.signboard__title').text()).toBe('Box 3 · #0033–#0035')
+    expect(wrapper.find('.diorama-caption').text()).toBe('Box 3 · #0033–#0035 (0/3)')
     expect(wrapper.findAll('.pokemon-tile')).toHaveLength(3)
   })
 
-  it('switches to 30 Pokémon per box in mini layout and opens Quick Box Jump drawer from signboard', async () => {
+  it('switches to 30 Pokémon per box in mini layout and opens Quick Box Jump drawer from diorama', async () => {
     const layoutStore = useLayoutStore()
     const bottomDrawerStore = useBottomDrawerStore()
     const dexBoxStore = useDexBoxStore()
@@ -67,9 +66,9 @@ describe('DexLayout', () => {
     })
 
     expect(wrapper.findAll('.pokemon-tile')).toHaveLength(30)
-    expect(wrapper.find('.fence-nav__jump').text()).toBe('Box 1/2')
+    expect(wrapper.findAll('.box-pagination__dot')).toHaveLength(2)
 
-    await wrapper.find('.signboard-wrap').trigger('click')
+    await wrapper.find('.diorama-trigger').trigger('click')
     expect(bottomDrawerStore.isOpen).toBe(true)
     expect(bottomDrawerStore.currentComponent).toBe('box-jump')
     expect(dexBoxStore.jumpBoxes).toHaveLength(2)
@@ -77,7 +76,7 @@ describe('DexLayout', () => {
     expect(dexBoxStore.jumpBoxes[1]!.rangeText).toBe('#0031–#0035')
   })
 
-  it('hides prev/next/dots when filtered down to 1 box and resets to Box 1 on search change', async () => {
+  it('hides pagination when filtered down to 1 box and resets to Box 1 on search change', async () => {
     const filterStore = useFilterQueriesStore()
     const dexBoxStore = useDexBoxStore()
     const list = makePokemonList(20)
@@ -94,8 +93,8 @@ describe('DexLayout', () => {
     await wrapper.vm.$nextTick()
 
     expect(dexBoxStore.getBoxIndex('national')).toBe(0)
-    expect(wrapper.find('.signboard__title').text()).toBe('Search · 5 found')
+    expect(wrapper.find('.diorama-caption').text()).toBe('Search · 5 found')
     expect(wrapper.find('button[aria-label="Next box"]').exists()).toBe(false)
-    expect(wrapper.find('.fence-nav__dots').exists()).toBe(false)
+    expect(wrapper.find('.box-pagination__dots').exists()).toBe(false)
   })
 })

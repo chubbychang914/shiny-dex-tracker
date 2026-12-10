@@ -62,10 +62,10 @@ const createMeadowFloorTexture = (isDark: boolean): THREE.CanvasTexture => {
   canvas.width = 128
   canvas.height = 128
   const ctx = canvas.getContext('2d')!
-  ctx.fillStyle = isDark ? '#172036' : '#a0bff2'
+  ctx.fillStyle = isDark ? '#122922' : '#61d0a9'
   ctx.fillRect(0, 0, 128, 128)
 
-  ctx.fillStyle = isDark ? '#2a3b61' : '#7c9dd9'
+  ctx.fillStyle = isDark ? '#1f4539' : '#42b38c'
   const tufts: readonly [number, number][] = [
     [16, 22],
     [76, 36],
@@ -79,9 +79,15 @@ const createMeadowFloorTexture = (isDark: boolean): THREE.CanvasTexture => {
   }
 
   if (isDark) {
-    ctx.fillStyle = '#3d5485'
+    ctx.fillStyle = '#3b705f'
     ctx.fillRect(58, 14, 3, 3)
     ctx.fillRect(14, 108, 3, 3)
+  } else {
+    ctx.fillStyle = '#8fe3c4'
+    for (const [x, y] of tufts) {
+      ctx.fillRect(x + 2, y + 4, 3, 4)
+      ctx.fillRect(x + 7, y + 2, 3, 6)
+    }
   }
 
   const tex = new THREE.CanvasTexture(canvas)
@@ -155,7 +161,6 @@ export const usePokemonCenterDiorama = (options: UsePokemonCenterDioramaOptions)
   let windowMat: THREE.MeshStandardMaterial | null = null
   let treeLightMat: THREE.MeshLambertMaterial | null = null
   let treeDarkMat: THREE.MeshLambertMaterial | null = null
-  let fenceMat: THREE.MeshLambertMaterial | null = null
   let stoneMat: THREE.MeshLambertMaterial | null = null
   let nightStarsGroup: THREE.Group | null = null
   let centerGlowLight: THREE.PointLight | null = null
@@ -185,7 +190,7 @@ export const usePokemonCenterDiorama = (options: UsePokemonCenterDioramaOptions)
   const applyThemeColors = () => {
     if (!scene) return
     const isDark = options.mode.value === 'dark'
-    const skyColor = isDark ? 0x0f172b : 0x99c4f7
+    const skyColor = isDark ? 0x0c1e19 : 0x6fd9b4
     scene.background = new THREE.Color(skyColor)
     scene.fog = new THREE.Fog(skyColor, 14, 30)
 
@@ -197,16 +202,15 @@ export const usePokemonCenterDiorama = (options: UsePokemonCenterDioramaOptions)
       mat.needsUpdate = true
     }
 
-    if (wallMat) wallMat.color.setHex(isDark ? 0xcad4eb : 0xf7f9ff)
+    if (wallMat) wallMat.color.setHex(isDark ? 0xc4d4d0 : 0xe8eef8)
     if (windowMat) {
-      windowMat.color.setHex(isDark ? 0xffe082 : 0x94d5ff)
-      windowMat.emissive.setHex(isDark ? 0xffc145 : 0x3b78b8)
+      windowMat.color.setHex(isDark ? 0xffe082 : 0x60a8e4)
+      windowMat.emissive.setHex(isDark ? 0xffc145 : 0x2c6eb0)
       windowMat.emissiveIntensity = isDark ? 0.9 : 0.15
     }
-    if (treeLightMat) treeLightMat.color.setHex(isDark ? 0x386347 : 0x6cb339)
-    if (treeDarkMat) treeDarkMat.color.setHex(isDark ? 0x254531 : 0x4a8522)
-    if (fenceMat) fenceMat.color.setHex(isDark ? 0xcad6f0 : 0xffffff)
-    if (stoneMat) stoneMat.color.setHex(isDark ? 0x546487 : 0xdce4f5)
+    if (treeLightMat) treeLightMat.color.setHex(isDark ? 0x427350 : 0x8cc63f)
+    if (treeDarkMat) treeDarkMat.color.setHex(isDark ? 0x22422f : 0x528823)
+    if (stoneMat) stoneMat.color.setHex(isDark ? 0x2b4d42 : 0xd9ebe4)
     if (nightStarsGroup) nightStarsGroup.visible = isDark
     cloudMeshes.forEach((m) => {
       m.visible = !isDark
@@ -317,35 +321,44 @@ export const usePokemonCenterDiorama = (options: UsePokemonCenterDioramaOptions)
       addVoxelBox(scene, 1.45, 0.06, 0.55, 0, 0.03, z, stoneMat)
     }
 
-    // Pokémon Center building (z = -5.4)
+    // Pokémon Center building (z = -5.4) — coral-orange ribbed dome + crimson canopy
     const centerGroup = new THREE.Group()
     centerGroup.position.set(0, 0, -5.4)
     scene.add(centerGroup)
 
-    const trimMat = new THREE.MeshLambertMaterial({ color: 0xb7c6e6 })
-    wallMat = new THREE.MeshLambertMaterial({ color: 0xf7f9ff })
-    const roofMainMat = new THREE.MeshLambertMaterial({ color: 0xe04f47 })
-    const roofDarkMat = new THREE.MeshLambertMaterial({ color: 0xb3362f })
+    const trimMat = new THREE.MeshLambertMaterial({ color: 0xb8c8e0 })
+    wallMat = new THREE.MeshLambertMaterial({ color: 0xe8eef8 })
+    const canopyMat = new THREE.MeshLambertMaterial({ color: 0xcc3c54 })
+    const canopyDarkMat = new THREE.MeshLambertMaterial({ color: 0xa82c42 })
+    const domeHiMat = new THREE.MeshLambertMaterial({ color: 0xfcb490 })
+    const domeShadeMat = new THREE.MeshLambertMaterial({ color: 0xe47864 })
     const crestTopMat = new THREE.MeshLambertMaterial({ color: CREST_HEX })
-    const crestBandMat = new THREE.MeshLambertMaterial({ color: 0xffffff })
-    const seamMat = new THREE.MeshLambertMaterial({ color: 0x1a2030 })
-    windowMat = new THREE.MeshStandardMaterial({ color: 0x94d5ff, roughness: 0.25, metalness: 0.1 })
+    const crestBandMat = new THREE.MeshLambertMaterial({ color: 0xf5f7fc })
+    const seamMat = new THREE.MeshLambertMaterial({ color: 0x182b26 })
+    windowMat = new THREE.MeshStandardMaterial({ color: 0x60a8e4, roughness: 0.25, metalness: 0.1 })
 
     addVoxelBox(centerGroup, 5.4, 0.44, 3.2, 0, 0.22, 0, trimMat, true)
     addVoxelBox(centerGroup, 5.0, 2.0, 2.8, 0, 1.44, 0, wallMat, true)
-    addVoxelBox(centerGroup, 5.5, 0.42, 3.3, 0, 2.65, 0, roofDarkMat, true)
-    addVoxelBox(centerGroup, 4.7, 0.44, 2.7, 0, 3.06, 0, roofMainMat, true)
-    addVoxelBox(centerGroup, 3.3, 0.36, 1.9, 0, 3.45, 0, roofMainMat, true)
+    addVoxelBox(centerGroup, 5.5, 0.56, 3.3, 0, 2.66, 0, canopyMat, true)
+    addVoxelBox(centerGroup, 5.54, 0.14, 3.34, 0, 2.42, 0, canopyDarkMat, true)
+    addVoxelBox(centerGroup, 4.9, 0.42, 2.8, 0, 3.12, 0, domeShadeMat, true)
+    addVoxelBox(centerGroup, 3.5, 0.44, 2.1, 0, 3.52, 0, domeHiMat, true)
 
-    // Poké Ball crest on roof front
-    addVoxelBox(centerGroup, 1.05, 0.44, 0.2, 0, 3.05, 1.45, crestTopMat)
-    addVoxelBox(centerGroup, 1.05, 0.28, 0.2, 0, 2.68, 1.45, crestBandMat)
-    addVoxelBox(centerGroup, 1.08, 0.12, 0.22, 0, 2.84, 1.48, seamMat)
+    // Ribbed dome accents along the front roof
+    for (const rx of [-2.0, -1.2, -0.4, 0.4, 1.2, 2.0]) {
+      addVoxelBox(centerGroup, 0.28, 0.46, 0.18, rx, 3.14, 1.38, Math.abs(rx) < 1.5 ? domeHiMat : domeShadeMat)
+    }
 
-    // Entrance doors & windows
-    addVoxelBox(centerGroup, 1.2, 1.5, 0.12, 0, 0.95, 1.42, windowMat)
-    addVoxelBox(centerGroup, 0.95, 0.78, 0.12, -1.65, 1.3, 1.42, windowMat)
-    addVoxelBox(centerGroup, 0.95, 0.78, 0.12, 1.65, 1.3, 1.42, windowMat)
+    // Centered crimson gable + Poké Ball crest on canopy front
+    addVoxelBox(centerGroup, 1.8, 0.45, 0.16, 0, 3.12, 1.48, canopyMat)
+    addVoxelBox(centerGroup, 1.05, 0.44, 0.2, 0, 2.86, 1.62, crestBandMat)
+    addVoxelBox(centerGroup, 0.9, 0.24, 0.22, 0, 2.86, 1.64, crestTopMat)
+    addVoxelBox(centerGroup, 1.08, 0.12, 0.24, 0, 2.84, 1.66, seamMat)
+
+    // Left-offset sliding glass door & right-offset P.C sign panel
+    addVoxelBox(centerGroup, 1.25, 1.5, 0.12, -0.75, 0.95, 1.42, windowMat)
+    addVoxelBox(centerGroup, 1.4, 0.85, 0.12, 1.15, 1.25, 1.42, crestBandMat)
+    addVoxelBox(centerGroup, 1.1, 0.22, 0.14, 1.15, 1.32, 1.44, canopyMat)
 
     centerGlowLight = new THREE.PointLight(0xffd269, 1.2, 8)
     centerGlowLight.position.set(0, 1.4, -3.5)
@@ -353,8 +366,8 @@ export const usePokemonCenterDiorama = (options: UsePokemonCenterDioramaOptions)
 
     // 4 Tiered Pixel Trees
     const trunkMat = new THREE.MeshLambertMaterial({ color: 0x785032 })
-    treeLightMat = new THREE.MeshLambertMaterial({ color: 0x6cb339 })
-    treeDarkMat = new THREE.MeshLambertMaterial({ color: 0x4a8522 })
+    treeLightMat = new THREE.MeshLambertMaterial({ color: 0x8cc63f })
+    treeDarkMat = new THREE.MeshLambertMaterial({ color: 0x528823 })
     const treeCoords: [number, number][] = [
       [-4.2, -4.5],
       [4.2, -4.5],
@@ -369,16 +382,6 @@ export const usePokemonCenterDiorama = (options: UsePokemonCenterDioramaOptions)
       addVoxelBox(tree, 1.35, 0.68, 1.35, 0, 2.15, 0, treeLightMat, true)
       addVoxelBox(tree, 0.85, 0.52, 0.85, 0, 2.7, 0, treeLightMat, true)
       scene.add(tree)
-    }
-
-    // Left & right white picket fences
-    fenceMat = new THREE.MeshLambertMaterial({ color: 0xffffff })
-    for (const side of [-1, 1]) {
-      addVoxelBox(scene, 2.4, 0.12, 0.12, side * 3.1, 0.55, -1.1, fenceMat)
-      addVoxelBox(scene, 2.4, 0.12, 0.12, side * 3.1, 0.28, -1.1, fenceMat)
-      for (let i = 0; i < 4; i++) {
-        addVoxelBox(scene, 0.22, 0.84, 0.16, side * (2.15 + i * 0.62), 0.42, -1.1, fenceMat, true)
-      }
     }
 
     // Day clouds

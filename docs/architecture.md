@@ -23,7 +23,7 @@ flowchart TD
   Views --> DexLayout["DexLayout (PC Box Pagination)"]
   DexLayout --> Card["PokemonCard (Meadow Tile)"]
   CaughtStore <--> Card
-  CaughtStore --> Home["HomeView / TrackProgressCard"]
+  CaughtStore --> Home["HomeView (Placeholder)"]
 ```
 
 ## App Bootstrap (`src/main.ts`)
@@ -37,7 +37,7 @@ flowchart TD
 ## Root Layout & Routing
 
 `src/App.vue` renders a fixed-viewport `100dvh` 3-row CSS grid:
-- **Top (`auto`)**: `NavbarLayout.vue` — seamless floating meadow header with frosted pill controls (Back, title pill, `4×4` / `30`-Pokémon box toggle, filter drawer trigger, and debounced `100ms` frosted search pill on dex routes). Clears search query whenever `route.fullPath` changes.
+- **Top (`auto`)**: `NavbarLayout.vue` — seamless floating meadow header with frosted pill controls (Back, title pill, in-place search toggle/input, `4×4` / `30`-Pokémon box toggle, and filter drawer trigger on dex routes). Clears search query whenever `route.fullPath` changes.
 - **Middle (`1fr`)**: `<main class="main-content">` hosting `<RouterView>` inside `<keep-alive :include="['NationalDexView', 'GameDexDetailView']">`.
 - **Bottom (`auto`)**: `FooterLayout.vue` — frosted translucent floating pill 4-tab dock with `env(safe-area-inset-bottom)` padding.
 - **Global Overlays**: `<el-drawer direction="btt" :destroy-on-close="true">` driven by `useBottomDrawerStore` and lazily mapped via `drawerComponents` in `App.vue` (`advanced-filters`, `box-jump`), `<ConfirmDialog />` (native `<dialog>`) driven by `useConfirmDialogStore`, and lazy `<PokemonCenterInspect />` driven by `useDexBoxStore`.
@@ -68,10 +68,10 @@ flowchart TD
 
 ## Component Hierarchy (Atomic Design)
 
-- `src/components/atoms/` — `AppIcon.vue`, `BallMark.vue`, `BaseButton.vue`, `PixelBallBadge.vue`, `PixelSparkle.vue`, `PixelTree.vue`
+- `src/components/atoms/` — `AppIcon.vue`, `BallMark.vue`, `BaseButton.vue`, `PixelPokemonCenter.vue`, `PixelSparkle.vue`, `PixelTree.vue`
 - `src/components/molecules/cards/` — `PokemonCard.vue`, `TrackProgressCard.vue`
 - `src/components/molecules/drawers/` — `DrawerHeader.vue` (grab handle, title, close button for every bottom drawer)
-- `src/components/molecules/meadow/` — `PixelDioramaHeader.vue`, `PixelFenceNav.vue`
+- `src/components/molecules/meadow/` — `PixelDioramaHeader.vue`, `BoxPaginationNav.vue`
 - `src/components/molecules/settings/` — `SettingsSection.vue`, `SettingsRow.vue`, `SettingsToggle.vue`, `SettingsSegmentedControl.vue`, `TrainerProfileCard.vue`
 - `src/components/organisms/layouts/` — `NavbarLayout.vue`, `FooterLayout.vue`, `DexLayout.vue`, `NoDataLayout.vue`
 - `src/components/organisms/drawers/` — `AdvancedFilters.vue`, `BoxJumpDrawer.vue`
@@ -82,7 +82,7 @@ flowchart TD
 
 ### `DexLayout.vue` PC Box Mechanics
 - Paginates filtered Pokémon into PC Boxes of 16 (`4×4` default) or 30 (`5×6` mobile / `6×5` desktop mini), synced per dex in `useDexBoxStore`.
-- Supports horizontal pointer swipe, prev/next pixel fence arrows, windowed pagination dots, ArrowLeft/ArrowRight keys, and `BoxJumpDrawer.vue`.
+- Supports horizontal pointer swipe, prev/next arrows, windowed pagination dots, ArrowLeft/ArrowRight keys, and `BoxJumpDrawer.vue`.
 - Resets to Box 1 when active search/filter/sort queries change and clamps safely on box density switches.
 
 ## Styling & Theming

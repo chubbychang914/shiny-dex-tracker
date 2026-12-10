@@ -1,10 +1,10 @@
-Shiny Dex is a mobile-first tracker for shiny Pokémon collections. The interface is a cozy pixel-art meadow (pastel blue daytime pasture or starry twilight meadow) framing colourful sprites, frosted meadow-glass cards, and the user's chosen Poké Ball accent. Every theme is a ball: change the ball and the dock highlight, buttons, selection, active box dot, and caught badges change with it, while layout, type and spacing stay the same.
+Shiny Dex is a mobile-first tracker for shiny Pokémon collections. The interface is a cozy pixel-art meadow (mint-green daytime pasture or starry forest-emerald twilight meadow) framing colourful sprites, frosted meadow-glass cards, and the user's chosen Poké Ball accent. Every theme is a ball: change the ball and the dock highlight, buttons, selection, active box dot, and caught badges change with it, while layout, type and spacing stay the same.
 
 ## Principles
 
 - **The sprites are the colour.** Pokémon sit framelessly on the tufted meadow; frosted cards stay neutral and translucent. Never add noisy decorative colour to grids or lists.
 - **One accent, used for state.** `accent` marks what is active, selected or caught. If everything is accented, nothing is.
-- **Caught = shiny pops on the meadow.** Uncaught Pokémon rest softly dimmed on the grass; caught shinies pop in full colour with golden pixel sparkles, a warm ground halo, and a mini pixel Poké Ball badge.
+- **Caught = shiny pops on the meadow.** Uncaught Pokémon rest softly dimmed on the grass; caught shinies pop in full colour with a golden pixel sparkle.
 - **Shiny is earned.** `shiny` gold is only for shiny marks and completed dexes/boxes, never for general highlights.
 - **Thumb-first.** Controls are at least `size-tap`, primary actions sit low on the screen, and overlays are bottom sheets.
 

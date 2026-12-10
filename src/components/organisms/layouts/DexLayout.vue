@@ -7,10 +7,7 @@
     @keydown.right.prevent="goToNextBox"
   >
     <PixelDioramaHeader
-      variant="compact"
-      :title="signboardTitle"
-      :subtitle="signboardSubtitle"
-      :badge-text="`${boxCaughtCount} / ${currentBoxPokemon.length}`"
+      :title="dioramaCaption"
       @select="openBoxJumpDrawer"
     />
 
@@ -43,13 +40,12 @@
       </div>
     </div>
 
-    <PixelFenceNav
+    <BoxPaginationNav
       :current-box="boxIndex"
       :total-boxes="totalBoxes"
       @prev="goToPreviousBox"
       @next="goToNextBox"
       @select-box="goToBox"
-      @open-jump="openBoxJumpDrawer"
     />
   </div>
 </template>
@@ -66,7 +62,7 @@ import { formatDexNumber } from '@/utils/helpers'
 import type { BoxSummaryItem, PokemonEntry } from '@/types'
 import PokemonCard from '@/components/molecules/cards/PokemonCard.vue'
 import PixelDioramaHeader from '@/components/molecules/meadow/PixelDioramaHeader.vue'
-import PixelFenceNav from '@/components/molecules/meadow/PixelFenceNav.vue'
+import BoxPaginationNav from '@/components/molecules/meadow/BoxPaginationNav.vue'
 
 const DEFAULT_BOX_SIZE = 16 // 4x4 grid
 const MINI_BOX_SIZE = 30 // 5x6 / 6x5 PC box
@@ -136,19 +132,13 @@ const getRangeLabel = (items: readonly PokemonEntry[]): string => {
   return `#${formatDexNumber(first, props.pokedexName)}–#${formatDexNumber(last, props.pokedexName)}`
 }
 
-const signboardTitle = computed(() => {
+const dioramaCaption = computed(() => {
   if (isFiltered.value) {
     return `Search · ${props.pokemonList.length} found`
   }
   const range = getRangeLabel(currentBoxPokemon.value)
-  return range ? `Box ${boxIndex.value + 1} · ${range}` : `Box ${boxIndex.value + 1}`
-})
-
-const signboardSubtitle = computed(() => {
-  if (isFiltered.value && totalBoxes.value > 1) {
-    return `Box ${boxIndex.value + 1} of ${totalBoxes.value} · Hold Pokémon for 3D`
-  }
-  return 'Tap to jump box · Hold Pokémon for 3D'
+  const count = `(${boxCaughtCount.value}/${currentBoxPokemon.value.length})`
+  return range ? `Box ${boxIndex.value + 1} · ${range} ${count}` : `Box ${boxIndex.value + 1} ${count}`
 })
 
 // ******************************
@@ -275,7 +265,7 @@ watch(
   min-height: 0;
   width: 100%;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
   overflow-y: auto;
   overflow-x: hidden;

@@ -5,8 +5,8 @@ import { useThemeStore, THEME_MODE_STORAGE_KEY } from '@/stores/userPreferences/
 
 // Minimal stand-in for the generated tokens so the theme-color sync has a surface-0 to read.
 const TOKEN_STYLE = `
-  :root, [data-theme='light'] { --surface-0: #a0bff2; }
-  [data-theme='dark'] { --surface-0: #172036; }
+  :root, [data-theme='light'] { --surface-0: #61d0a9; }
+  [data-theme='dark'] { --surface-0: #122922; }
 `
 
 const themeColor = () => document.querySelector('meta[name="theme-color"]')?.getAttribute('content')
@@ -63,10 +63,10 @@ describe('useThemeStore', () => {
 
   it('keeps the theme-color meta in sync with the mode surface colour', async () => {
     const store = useThemeStore()
-    expect(themeColor()).toBe('#a0bff2')
+    expect(themeColor()).toBe('#61d0a9')
 
     store.setThemeMode('dark')
     await nextTick()
-    expect(themeColor()).toBe('#172036')
+    expect(themeColor()).toBe('#122922')
   })
 })

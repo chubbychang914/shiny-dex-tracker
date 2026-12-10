@@ -28,7 +28,7 @@ describe('PokemonCard', () => {
     vi.useRealTimers()
   })
 
-  it('renders frameless meadow tile with pixel sprite, dimmed uncaught state, and 4-digit dex label', () => {
+  it('renders frameless meadow tile with pixel sprite, dimmed uncaught state, and name-only label', () => {
     const wrapper = mount(PokemonCard, {
       props: {
         singlePokemonData: pikachu,
@@ -41,14 +41,16 @@ describe('PokemonCard', () => {
     const tile = wrapper.find('.pokemon-tile')
     expect(tile.classes()).toContain('is-dimmed-uncaught')
     expect(tile.classes()).not.toContain('is-caught')
+    expect(tile.attributes('aria-label')).toBe('Pikachu, #0025')
     expect(wrapper.find('.pokemon-tile__sprite').classes()).toContain('is-pixel-sprite')
     expect(wrapper.find('.pokemon-tile__name').text()).toBe('Pikachu')
-    expect(wrapper.find('.pokemon-tile__dex').text()).toBe('#0025')
+    expect(wrapper.find('.pokemon-tile__dex').exists()).toBe(false)
+    expect(wrapper.find('.pokemon-tile__shadow').exists()).toBe(false)
     expect(wrapper.find('.pixel-sparkle').exists()).toBe(false)
     expect(wrapper.find('.pixel-ball-badge').exists()).toBe(false)
   })
 
-  it('toggles caught state on tap, showing pixel sparkle & ball badge, and hides labels in mini 30-box mode', async () => {
+  it('toggles caught state on tap, showing pixel sparkle, and hides labels in mini 30-box mode', async () => {
     const caughtStore = useCaughtPokemonStore()
     const wrapper = mount(PokemonCard, {
       props: {
@@ -63,7 +65,7 @@ describe('PokemonCard', () => {
     expect(caughtStore.isCaught('national', 25)).toBe(true)
     expect(wrapper.find('.pokemon-tile').classes()).toContain('is-caught')
     expect(wrapper.find('.pixel-sparkle').exists()).toBe(true)
-    expect(wrapper.find('.pixel-ball-badge').exists()).toBe(true)
+    expect(wrapper.find('.pixel-ball-badge').exists()).toBe(false)
 
     await wrapper.setProps({ layoutType: 'mini' })
     expect(wrapper.find('.pokemon-tile__labels').exists()).toBe(false)

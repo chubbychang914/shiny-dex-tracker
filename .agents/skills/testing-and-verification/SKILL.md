@@ -56,13 +56,13 @@ Do **not** skip browser testing after UI, routing, store, filter, theme, or pers
 ### Verification Checklist
 Run the checks relevant to your change (and at least a smoke pass across core routes):
 1. **Console & Network**: Confirm zero uncaught console errors, Vue warnings, or failed app asset/JSON requests (including `/raw-pokemon-data.json`).
-2. **Home (`/`)**: Confirm `TrackProgressCard` items render for all Pokédex groups with accurate `caught / total` counts.
+2. **Home (`/`)**: Confirm the Home placeholder renders cleanly on the mint-green tufted meadow without console errors.
 3. **National Dex (`/national-dex`) & Game Dex (`/game-dex` -> `/game-dex/<pokedexName>`)**:
    - Confirm Pokémon cards render with shiny sprites (and fallback artwork works if a showdown GIF is missing).
    - Toggle a Pokémon's caught state -> confirm `.is-caught` animation/styling applies.
    - **Reload the page** -> confirm caught state persists in `localStorage` (`pokedex/caught-data-v2`) and shared DLC dexes (e.g., `paldea` & `kitakami` in group `sv`) reflect the same caught Pokémon.
 4. **Search, Filters & Bottom Drawer**:
-   - Type a query in the navbar search bar (e.g., name or dex number) and confirm filtered results update; switch routes and confirm search clears cleanly.
+   - Tap the navbar Search icon to expand the in-place search input, type a query (e.g., name or dex number), confirm filtered results update, and close or switch routes to confirm search collapses/clears cleanly.
    - Open `AdvancedFilters` from the navbar filter icon -> select sort option, region, and/or type -> click `Apply filters` -> verify cards reorder/filter and persist after navigating away and back (or reloading).
    - Click `Reset` and verify defaults restore.
 5. **Grid Layout & Themes**:

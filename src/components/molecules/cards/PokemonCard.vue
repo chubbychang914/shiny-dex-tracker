@@ -21,11 +21,6 @@
     @keydown.space.prevent="handleToggleCaughtStatus"
   >
     <div class="pokemon-tile__stage">
-      <div
-        class="pokemon-tile__shadow"
-        aria-hidden="true"
-      />
-
       <svg
         class="pokemon-tile__hold-ring"
         viewBox="0 0 40 40"
@@ -51,11 +46,6 @@
         @error="handleImageError"
       />
 
-      <PixelBallBadge
-        v-if="isCaught"
-        class="pokemon-tile__ball"
-        :size="layoutType === 'mini' ? 11 : 14"
-      />
       <PixelSparkle
         v-if="isCaught"
         class="pokemon-tile__sparkle"
@@ -73,7 +63,6 @@
       >
         {{ singlePokemonData.displayName }}
       </span>
-      <span class="pokemon-tile__dex">#{{ displayDexNumber }}</span>
     </div>
   </div>
 </template>
@@ -84,7 +73,6 @@ import { formatDexNumber, getPokemonSpriteUrl } from '@/utils/helpers'
 import { useCaughtPokemonStore } from '@/stores/caughtPokemon'
 import { useUserPreferencesStore } from '@/stores/userPreferences/settings'
 import { useConfirmDialogStore } from '@/stores/confirmDialog'
-import PixelBallBadge from '@/components/atoms/PixelBallBadge.vue'
 import PixelSparkle from '@/components/atoms/PixelSparkle.vue'
 import type { DexGroup, PokemonEntry } from '@/types'
 
@@ -292,18 +280,6 @@ onBeforeUnmount(() => {
     justify-content: center;
   }
 
-  &__shadow {
-    position: absolute;
-    bottom: 4%;
-    width: 64%;
-    height: 18%;
-    border-radius: $RadiusPill;
-    background: rgba(22, 32, 56, 0.2);
-    transition:
-      background $DurBase $EaseOut,
-      transform $DurBase $EaseOut;
-  }
-
   &__hold-ring {
     position: absolute;
     inset: 2px;
@@ -356,17 +332,10 @@ onBeforeUnmount(() => {
     }
   }
 
-  &__ball {
-    position: absolute;
-    top: 2px;
-    left: 2px;
-    z-index: 3;
-  }
-
   &__sparkle {
     position: absolute;
-    top: 1px;
-    right: 2px;
+    top: 2px;
+    right: 4px;
     z-index: 3;
   }
 
@@ -388,14 +357,6 @@ onBeforeUnmount(() => {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-  }
-
-  &__dex {
-    @include text-dex-number;
-    font-size: 10px;
-    line-height: 12px;
-    color: $InkMuted;
-    text-shadow: var(--meadow-text-halo);
   }
 
   &.tile-layout-mini {
@@ -421,13 +382,8 @@ onBeforeUnmount(() => {
   }
 
   &.is-caught {
-    .pokemon-tile__shadow {
-      background: radial-gradient(circle, rgba(245, 196, 81, 0.58) 0%, rgba(22, 32, 56, 0.22) 85%);
-      transform: scale(1.08);
-    }
-
     .pokemon-tile__sprite {
-      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3));
+      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.28));
       opacity: 1;
     }
   }

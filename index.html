@@ -17,7 +17,7 @@
     <meta name="apple-mobile-web-app-title" content="Shiny Dex Tracker">
 
     <!-- Browser / PWA status bar colour: the mode's surface-0 token (kept in sync by useThemeStore) -->
-    <meta name="theme-color" content="#a0bff2">
+    <meta name="theme-color" content="#61d0a9">
 
     <!-- Display face (falls back to Avenir Next / system-ui when offline) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -30,7 +30,7 @@
         try {
           var mode = localStorage.getItem('theme-mode') === 'dark' ? 'dark' : 'light'
           document.documentElement.setAttribute('data-theme', mode)
-          document.querySelector('meta[name="theme-color"]').setAttribute('content', mode === 'dark' ? '#172036' : '#a0bff2')
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', mode === 'dark' ? '#122922' : '#61d0a9')
         } catch (e) {}
       })()
     </script>

@@ -1,6 +1,42 @@
 <template>
   <header class="navbar">
-    <div class="navbar__bar">
+    <div
+      v-if="isDexRoute && isSearchOpen"
+      class="navbar__bar navbar__bar--search"
+    >
+      <div class="navbar__search">
+        <el-input
+          ref="searchInputRef"
+          v-model="searchQuery"
+          size="large"
+          placeholder="Search name or #"
+          aria-label="Search Pokémon"
+          clearable
+          @input="handleChangeSearchQuery"
+          @keydown.escape="closeSearch"
+        >
+          <template #prefix>
+            <AppIcon name="search" />
+          </template>
+        </el-input>
+      </div>
+      <button
+        type="button"
+        class="pill-icon-btn"
+        aria-label="Close search"
+        @click="closeSearch"
+      >
+        <AppIcon
+          name="close"
+          :size="20"
+        />
+      </button>
+    </div>
+
+    <div
+      v-else
+      class="navbar__bar"
+    >
       <div class="navbar__left">
         <button
           v-if="isDetailRoute"
@@ -30,6 +66,23 @@
         <button
           type="button"
           class="pill-icon-btn"
+          :class="{ 'is-active': hasActiveSearch }"
+          aria-label="Search Pokémon"
+          @click="openSearch"
+        >
+          <AppIcon
+            name="search"
+            :size="20"
+          />
+          <span
+            v-if="hasActiveSearch"
+            class="pill-icon-btn__dot"
+            aria-hidden="true"
+          />
+        </button>
+        <button
+          type="button"
+          class="pill-icon-btn"
           :aria-label="layoutStore.gridLayoutType === 'default' ? 'Switch to 30-Pokémon PC Box' : 'Switch to 4×4 Box'"
           @click="handleChangeLayoutType"
         >
@@ -51,28 +104,11 @@
         </button>
       </div>
     </div>
-    <div
-      class="navbar__search"
-      v-if="isDexRoute"
-    >
-      <el-input
-        v-model="searchQuery"
-        size="large"
-        placeholder="Search name or #"
-        aria-label="Search Pokémon"
-        clearable
-        @input="handleChangeSearchQuery"
-      >
-        <template #prefix>
-          <AppIcon name="search" />
-        </template>
-      </el-input>
-    </div>
   </header>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, nextTick, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useBottomDrawerStore } from '@/stores/bottomDrawer'
 import { useFilterQueriesStore } from '@/stores/filterQueries'
@@ -92,6 +128,8 @@ const layoutStore = useLayoutStore()
 // STATE
 // ******************************
 const searchQuery = ref('')
+const isSearchOpen = ref(false)
+const searchInputRef = ref<{ focus?: () => void } | null>(null)
 
 const navbarTitle = computed(() => {
   if (route.name === 'GameDexDetail') {
@@ -107,12 +145,26 @@ const isDexRoute = computed(() => {
   return route.name === 'NationalDex' || route.name === 'GameDexDetail'
 })
 
+const hasActiveSearch = computed(() => Boolean(searchQuery.value.trim()))
+
 // ******************************
 // METHODS
 // ******************************
+const openSearch = () => {
+  isSearchOpen.value = true
+  nextTick(() => {
+    searchInputRef.value?.focus?.()
+  })
+}
+
+const closeSearch = () => {
+  isSearchOpen.value = false
+}
+
 const handleClickAdvancedFilters = () => {
   bottomDrawerStore.openDrawer('advanced-filters', '85%')
 }
+
 const handleChangeSearchQuery = debounce(() => {
   filterQueriesStore.setSearchQuery(searchQuery.value)
 }, 100)
@@ -135,11 +187,12 @@ const navigateToGames = () => {
   router.replace('/game-dex')
 }
 
-// Clear search query when switching between dex views
+// Clear search query and collapse inline bar when switching between dex views
 watch(
   () => route.fullPath,
   () => {
     handleChangeSearchQuery.cancel()
+    isSearchOpen.value = false
     if (searchQuery.value !== '' || filterQueriesStore.searchQuery !== '') {
       searchQuery.value = ''
       filterQueriesStore.setSearchQuery('')
@@ -157,9 +210,6 @@ onBeforeUnmount(() => {
   width: 100%;
   background-color: transparent;
   padding: calc(#{$Space2} + env(safe-area-inset-top)) $Space3 $Space1;
-  display: flex;
-  flex-direction: column;
-  gap: $Space2;
 
   &__bar {
     display: flex;
@@ -208,6 +258,9 @@ onBeforeUnmount(() => {
   }
 
   &__search {
+    flex: 1;
+    min-width: 0;
+
     :deep(.el-input__wrapper) {
       min-height: 40px;
       padding: 0 $Space3;
@@ -239,6 +292,7 @@ onBeforeUnmount(() => {
 }
 
 .pill-icon-btn {
+  position: relative;
   @include meadow-card;
   display: grid;
   place-items: center;
@@ -249,6 +303,20 @@ onBeforeUnmount(() => {
   color: $Ink;
   @include pressable;
   @include focus-ring;
+
+  &.is-active {
+    color: $AccentInk;
+  }
+
+  &__dot {
+    position: absolute;
+    top: 7px;
+    right: 7px;
+    width: 7px;
+    height: 7px;
+    border-radius: $RadiusPill;
+    background-color: $Accent;
+  }
 
   &:active {
     background-color: $AccentSoft;
