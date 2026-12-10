@@ -12,7 +12,7 @@ Reference `docs/architecture.md` for route, layout, and store diagrams.
 
 ## Component Placement (Atomic Design)
 - `src/components/atoms/` — Reusable low-level UI primitives (`AppIcon.vue`, `BallMark.vue`, `BaseButton.vue`, `PixelPokemonCenter.vue`, `PixelSparkle.vue`, `PixelTree.vue`). Use `BaseButton` for standard primary/secondary/danger buttons instead of hand-rolled button styles.
-- `src/components/molecules/cards/` — Composite cards/tiles (`PokemonCard.vue`, `TrackProgressCard.vue`).
+- `src/components/molecules/cards/` — Composite cards/tiles (`PokemonCard.vue`).
 - `src/components/molecules/drawers/` — `DrawerHeader.vue`: the grab handle + title + close button every bottom drawer starts with.
 - `src/components/molecules/meadow/` — Pixel-art meadow scenery (`PixelDioramaHeader.vue`).
 - `src/components/molecules/settings/` — Settings building blocks (`SettingsSection`, `SettingsRow`, `SettingsToggle`, `SettingsSegmentedControl`, `TrainerProfileCard`).

@@ -61,15 +61,19 @@ describe('NavbarLayout', () => {
       }
     })
 
-    expect(wrapper.find('.navbar__search').exists()).toBe(false)
+    expect(wrapper.find('.navbar__bar--search').exists()).toBe(false)
+    expect(wrapper.get('.navbar__search').attributes('inert')).toBeDefined()
+
     await wrapper.find('button[aria-label="Search Pokémon"]').trigger('click')
-    expect(wrapper.find('.navbar__search').exists()).toBe(true)
+    expect(wrapper.find('.navbar__bar--search').exists()).toBe(true)
+    expect(wrapper.get('.navbar__search').attributes('inert')).toBeUndefined()
 
     await wrapper.find('button[aria-label="Close search"]').trigger('click')
-    expect(wrapper.find('.navbar__search').exists()).toBe(false)
+    expect(wrapper.find('.navbar__bar--search').exists()).toBe(false)
+    expect(wrapper.get('.navbar__search').attributes('inert')).toBeDefined()
 
     await wrapper.find('button[aria-label="Search Pokémon"]').trigger('click')
-    expect(wrapper.find('.navbar__search').exists()).toBe(true)
+    expect(wrapper.find('.navbar__bar--search').exists()).toBe(true)
 
     await router.push('/')
     await flushPromises()

@@ -30,7 +30,7 @@ See `docs/data-and-storage.md` for the current `DexGroup` -> `pokedexName` mappi
 2. Add the new entry to `ALL_POKEDEX_GROUPS` in `src/constants/referenceData.ts`:
    - `order`: display priority (`1` is `national`; `GameDexStats.vue` lists a game's dexes ascending by `order`).
    - `pokedexName`: exact PokeAPI pokedex slug (must match keys in `PokemonEntry.dexMap` and `/game-dex/:pokedexName`).
-   - `displayName`: human-readable title shown in `_GameDexView.vue`, `TrackProgressCard.vue`, and `NavbarLayout.vue`.
+   - `displayName`: human-readable title shown in `_GameDexView.vue`, `GameDexStats.vue`, and `NavbarLayout.vue`.
    - `group`: matching `DexGroup`.
    - `dexTag`: `'Base'`, `'DLC'`, `'DLC 1'` or `'DLC 2'` (tag shown on the dex row).
    - `gameIconList`: array of keys from `GAME_ICONS`.

@@ -2,7 +2,7 @@
   <header class="diorama-header">
     <!-- Interactive Dex Box variant: Pokémon Center + 4 flanking trees + single-line meadow caption -->
     <button
-      v-if="interactive"
+      v-if="interactive && variant !== 'hero'"
       type="button"
       class="diorama-trigger"
       :aria-label="title ? `${title}. Open box jump` : 'Open box jump'"

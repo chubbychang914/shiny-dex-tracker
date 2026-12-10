@@ -1,43 +1,16 @@
 <template>
   <header class="navbar">
     <div
-      v-if="isDexRoute && isSearchOpen"
-      class="navbar__bar navbar__bar--search"
-    >
-      <div class="navbar__search">
-        <el-input
-          ref="searchInputRef"
-          v-model="searchQuery"
-          size="large"
-          placeholder="Search name or #"
-          aria-label="Search Pokémon"
-          clearable
-          @input="handleChangeSearchQuery"
-          @keydown.escape="closeSearch"
-        >
-          <template #prefix>
-            <AppIcon name="search" />
-          </template>
-        </el-input>
-      </div>
-      <button
-        type="button"
-        class="pill-icon-btn"
-        aria-label="Close search"
-        @click="closeSearch"
-      >
-        <AppIcon
-          name="close"
-          :size="20"
-        />
-      </button>
-    </div>
-
-    <div
-      v-else
       class="navbar__bar"
+      :class="{
+        'navbar__bar--dex': isDexRoute,
+        'navbar__bar--search': isDexRoute && isSearchOpen
+      }"
     >
-      <div class="navbar__left">
+      <div
+        class="navbar__left"
+        :inert="(isDexRoute && isSearchOpen) || undefined"
+      >
         <button
           v-if="isDetailRoute"
           type="button"
@@ -59,49 +32,114 @@
           <h1 class="navbar__title">{{ navbarTitle }}</h1>
         </button>
       </div>
+
+      <div
+        v-if="isDexRoute"
+        class="navbar__search"
+        :inert="!isSearchOpen || undefined"
+      >
+        <el-input
+          ref="searchInputRef"
+          v-model="searchQuery"
+          size="large"
+          placeholder="Search name or #"
+          aria-label="Search Pokémon"
+          clearable
+          @input="handleChangeSearchQuery"
+          @keydown.escape="closeSearch"
+        >
+          <template #prefix>
+            <AppIcon name="search" />
+          </template>
+        </el-input>
+      </div>
+
       <div
         v-if="isDexRoute"
         class="navbar__actions"
       >
-        <button
-          type="button"
-          class="pill-icon-btn"
-          :class="{ 'is-active': hasActiveSearch }"
-          aria-label="Search Pokémon"
-          @click="openSearch"
+        <div
+          class="navbar__slot"
+          :class="{ 'is-hidden': isSearchOpen }"
+          :inert="isSearchOpen || undefined"
         >
-          <AppIcon
-            name="search"
-            :size="20"
-          />
-          <span
-            v-if="hasActiveSearch"
-            class="pill-icon-btn__dot"
-            aria-hidden="true"
-          />
-        </button>
-        <button
-          type="button"
-          class="pill-icon-btn"
-          :aria-label="layoutStore.gridLayoutType === 'default' ? 'Switch to 6×5 PC Box' : 'Switch to 4×4 Box'"
-          @click="handleChangeLayoutType"
+          <div class="navbar__slot-inner">
+            <button
+              type="button"
+              class="pill-icon-btn"
+              :class="{ 'is-active': hasActiveSearch }"
+              aria-label="Search Pokémon"
+              @click="openSearch"
+            >
+              <AppIcon
+                name="search"
+                :size="20"
+              />
+              <span
+                v-if="hasActiveSearch"
+                class="pill-icon-btn__dot"
+                aria-hidden="true"
+              />
+            </button>
+          </div>
+        </div>
+        <div
+          class="navbar__slot"
+          :class="{ 'is-hidden': isSearchOpen }"
+          :inert="isSearchOpen || undefined"
         >
-          <AppIcon
-            :name="layoutStore.gridLayoutType === 'default' ? 'list' : 'grid'"
-            :size="20"
-          />
-        </button>
-        <button
-          type="button"
-          class="pill-icon-btn"
-          aria-label="Filters"
-          @click="handleClickAdvancedFilters"
+          <div class="navbar__slot-inner">
+            <button
+              type="button"
+              class="pill-icon-btn"
+              :aria-label="layoutStore.gridLayoutType === 'default' ? 'Switch to 6×5 PC Box' : 'Switch to 4×4 Box'"
+              @click="handleChangeLayoutType"
+            >
+              <AppIcon
+                :name="layoutStore.gridLayoutType === 'default' ? 'list' : 'grid'"
+                :size="20"
+              />
+            </button>
+          </div>
+        </div>
+        <div
+          class="navbar__slot"
+          :class="{ 'is-hidden': isSearchOpen }"
+          :inert="isSearchOpen || undefined"
         >
-          <AppIcon
-            name="filter"
-            :size="20"
-          />
-        </button>
+          <div class="navbar__slot-inner">
+            <button
+              type="button"
+              class="pill-icon-btn"
+              aria-label="Filters"
+              @click="handleClickAdvancedFilters"
+            >
+              <AppIcon
+                name="filter"
+                :size="20"
+              />
+            </button>
+          </div>
+        </div>
+        <div
+          class="navbar__slot"
+          :class="{ 'is-hidden': !isSearchOpen }"
+          :inert="!isSearchOpen || undefined"
+        >
+          <div class="navbar__slot-inner">
+            <button
+              type="button"
+              class="pill-icon-btn"
+              aria-label="Close search"
+              @click="closeSearch"
+            >
+              <AppIcon
+                name="close"
+                :size="20"
+              />
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   </header>
@@ -129,7 +167,7 @@ const layoutStore = useLayoutStore()
 // ******************************
 const searchQuery = ref('')
 const isSearchOpen = ref(false)
-const searchInputRef = ref<{ focus?: () => void } | null>(null)
+const searchInputRef = ref<{ focus?: () => void; blur?: () => void } | null>(null)
 
 const navbarTitle = computed(() => {
   if (route.name === 'GameDexDetail') {
@@ -158,6 +196,7 @@ const openSearch = () => {
 }
 
 const closeSearch = () => {
+  searchInputRef.value?.blur?.()
   isSearchOpen.value = false
 }
 
@@ -192,7 +231,7 @@ watch(
   () => route.fullPath,
   () => {
     handleChangeSearchQuery.cancel()
-    isSearchOpen.value = false
+    closeSearch()
     if (searchQuery.value !== '' || filterQueriesStore.searchQuery !== '') {
       searchQuery.value = ''
       filterQueriesStore.setSearchQuery('')
@@ -217,6 +256,44 @@ onBeforeUnmount(() => {
     justify-content: space-between;
     gap: $Space2;
     min-height: 44px;
+
+    &--dex {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 0fr) auto;
+      gap: 0;
+      transition: grid-template-columns $DurBase $EaseOut;
+
+      .navbar__left {
+        opacity: 1;
+        transition: opacity $DurFast $EaseOut;
+      }
+
+      .navbar__search {
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity $DurFast $EaseOut;
+      }
+
+      .navbar__actions {
+        margin-left: $Space2;
+      }
+    }
+
+    &--search {
+      grid-template-columns: minmax(0, 0fr) minmax(0, 1fr) auto;
+
+      .navbar__left {
+        overflow: hidden;
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      .navbar__search {
+        overflow: visible;
+        opacity: 1;
+        pointer-events: auto;
+      }
+    }
   }
 
   &__left {
@@ -253,13 +330,58 @@ onBeforeUnmount(() => {
   &__actions {
     display: flex;
     align-items: center;
-    gap: $Space2;
     flex-shrink: 0;
   }
 
-  &__search {
-    flex: 1;
+  &__slot {
+    display: grid;
+    grid-template-columns: 40px;
     min-width: 0;
+    margin-left: 0;
+    opacity: 1;
+    transition:
+      grid-template-columns $DurBase $EaseOut,
+      margin-left $DurBase $EaseOut,
+      opacity $DurFast $EaseOut;
+
+    &:not(.is-hidden) + &:not(.is-hidden) {
+      margin-left: $Space2;
+    }
+
+    &.is-hidden {
+      grid-template-columns: 0px;
+      margin-left: 0;
+      opacity: 0;
+      pointer-events: none;
+    }
+  }
+
+  &__slot-inner {
+    display: flex;
+    justify-content: center;
+    min-width: 0;
+
+    .pill-icon-btn {
+      width: 100%;
+      max-width: 40px;
+      overflow: hidden;
+    }
+  }
+
+  &__slot.is-hidden &__slot-inner {
+    overflow: hidden;
+  }
+
+  &__search {
+    min-width: 0;
+    overflow: hidden;
+
+    :deep(.el-input),
+    :deep(.el-input__wrapper) {
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+    }
 
     :deep(.el-input__wrapper) {
       min-height: 40px;
@@ -268,7 +390,8 @@ onBeforeUnmount(() => {
       @include meadow-card;
     }
 
-    :deep(.el-input__wrapper.is-focus) {
+    :deep(.el-input__wrapper.is-focus),
+    :deep(.el-input__wrapper:focus-within) {
       outline: 2px solid $Focus;
       outline-offset: 2px;
     }

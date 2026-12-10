@@ -79,6 +79,7 @@ Mobile-first Progressive Web App (PWA) for tracking Shiny Pokémon collections a
 ## Project Skills (`.agents/skills/`)
 
 Activate the relevant skill before performing these workflows:
+- `code-trimming` — Removing redundant or unused code. Reshuffle only when the benefit is large.
 - `add-game-dex` — Adding a new Pokémon game or DLC Pokédex.
 - `pokemon-data-pipeline` — Modifying data generation, normalization, naming rules, variants, or sprite URLs.
 - `vue-ui-conventions` — Building/refactoring views, Atomic Design components, drawers, themes, or `DexLayout`.
