@@ -137,6 +137,21 @@ export type AppBackupPayload = {
 }
 
 // ==============================
-// BOTTOM DRAWER TYPES
+// BOTTOM DRAWER & BOX TYPES
 // ==============================
-export type DrawerComponentName = 'advanced-filters' | null
+export type DrawerComponentName = 'advanced-filters' | 'box-jump' | null
+
+export type BoxSummaryItem = {
+  index: number
+  label: string
+  rangeText: string
+  caught: number
+  total: number
+  isComplete: boolean
+}
+
+export type PokemonInspectTarget = {
+  pokemon: PokemonEntry
+  pokedexName: string
+  dexGroup: DexGroup
+}

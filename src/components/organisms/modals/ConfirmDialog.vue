@@ -101,6 +101,7 @@ watch(
 
   &__panel {
     background-color: $Surface2;
+    border: 1px solid $MeadowBorder;
     border-radius: $RadiusLg;
     padding: $Space5 $Space5 $Space4;
     display: flex;

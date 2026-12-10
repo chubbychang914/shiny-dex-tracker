@@ -88,7 +88,7 @@
 
     <SettingsRow
       title="Show card labels"
-      description="Display Dex # and name on 3-column cards"
+      description="Display Dex # and name beneath 4×4 Pokémon"
     >
       <SettingsToggle
         :model-value="userPreferencesStore.showCardLabels"
@@ -132,8 +132,8 @@ const spriteStyleOptions: { value: SpriteType; label: string; description: strin
 ]
 
 const gridLayoutOptions: { value: GridLayoutType; label: string }[] = [
-  { value: 'default', label: '3-Col' },
-  { value: 'mini', label: '6-Col Mini' }
+  { value: 'default', label: '4×4 (16)' },
+  { value: 'mini', label: 'Box (30)' }
 ]
 
 // ******************************

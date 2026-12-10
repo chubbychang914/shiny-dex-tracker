@@ -24,13 +24,13 @@ describe('useThemeStore', () => {
     setActivePinia(createPinia())
   })
 
-  it('defaults to the Poké Ball in dark mode and applies both attributes', () => {
+  it('defaults to the Poké Ball in light (day meadow) mode and applies both attributes', () => {
     mockColorScheme(false)
     const store = useThemeStore()
     expect(store.currentTheme).toBe('pokeball')
-    expect(store.themeMode).toBe('dark')
+    expect(store.themeMode).toBe('light')
     expect(document.documentElement.getAttribute('data-ball')).toBe('pokeball')
-    expect(document.documentElement.getAttribute('data-theme')).toBe('dark')
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light')
   })
 
   it('keeps the legacy `theme` key as the ball so existing installs migrate', () => {
@@ -47,7 +47,7 @@ describe('useThemeStore', () => {
     localStorage.setItem(THEME_MODE_STORAGE_KEY, 'sepia')
     const store = useThemeStore()
     expect(store.currentTheme).toBe('pokeball')
-    expect(store.themeMode).toBe('dark')
+    expect(store.themeMode).toBe('light')
   })
 
   it('persists ball and mode independently across reloads', async () => {

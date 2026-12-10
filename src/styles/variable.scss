@@ -41,6 +41,22 @@ $Focus: var(--focus);
 $ShadowRaised: var(--shadow-raised);
 $ShadowOverlay: var(--shadow-overlay);
 
+// Meadow atmosphere & pixel scenery
+$MeadowPanel: var(--meadow-panel);
+$MeadowDock: var(--meadow-dock);
+$MeadowBorder: var(--meadow-border);
+$MeadowShadow: var(--meadow-shadow);
+$MeadowTreeLight: var(--meadow-tree-light);
+$MeadowTreeMid: var(--meadow-tree-mid);
+$MeadowTreeDark: var(--meadow-tree-dark);
+$MeadowTrunk: var(--meadow-trunk);
+$MeadowRoof: var(--meadow-roof);
+$MeadowRoofHi: var(--meadow-roof-hi);
+$MeadowRoofDk: var(--meadow-roof-dk);
+$MeadowWall: var(--meadow-wall);
+$MeadowWallShade: var(--meadow-wall-shade);
+$MeadowWindow: var(--meadow-window);
+
 // Spacing
 $Space1: var(--space-1);
 $Space2: var(--space-2);
@@ -149,4 +165,23 @@ $DurSheet: var(--dur-sheet);
   &:active {
     transform: scale(0.97);
   }
+}
+
+@mixin meadow-ground {
+  background-color: $Surface0;
+  background-image: var(--meadow-ground-image);
+  background-size: 64px 64px;
+}
+
+@mixin meadow-card {
+  background-color: $MeadowPanel;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid $MeadowBorder;
+  box-shadow: 0 2px 10px $MeadowShadow;
+}
+
+@mixin pixel-art {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
 }

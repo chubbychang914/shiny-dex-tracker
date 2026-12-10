@@ -11,8 +11,8 @@ const VALID_AVATARS: readonly TrainerAvatarId[] = ['pikachu', 'bulbasaur', 'char
 const HIDEABLE_GAME_GROUPS: readonly DexGroup[] = DEX_GROUPS.filter((g) => g !== 'national')
 
 export const DEFAULT_USER_PREFERENCES: UserPreferences = {
-  spriteStyle: 'showdown',
-  uncaughtCardStyle: 'default',
+  spriteStyle: 'default',
+  uncaughtCardStyle: 'dimmed',
   showCardLabels: true,
   autoSyncToNational: false,
   homeStrictDex: false,

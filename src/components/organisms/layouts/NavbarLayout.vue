@@ -1,49 +1,55 @@
 <template>
   <header class="navbar">
     <div class="navbar__bar">
-      <button
-        v-if="isDetailRoute"
-        type="button"
-        class="icon-btn"
-        aria-label="Back to games"
-        @click="navigateToGames"
-      >
-        <AppIcon
-          name="back"
-          :size="24"
-        />
-      </button>
-      <h1
-        class="navbar__title"
-        :class="{ 'navbar__title--inset': !isDetailRoute }"
-        @click="navigateToHome"
-      >
-        {{ navbarTitle }}
-      </h1>
-      <template v-if="isDexRoute">
+      <div class="navbar__left">
         <button
+          v-if="isDetailRoute"
           type="button"
-          class="icon-btn"
-          :aria-label="layoutStore.gridLayoutType === 'default' ? 'Switch to 6-column grid' : 'Switch to 3-column grid'"
-          @click="handleChangeLayoutType"
+          class="pill-icon-btn"
+          aria-label="Back to games"
+          @click="navigateToGames"
         >
           <AppIcon
-            :name="layoutStore.gridLayoutType === 'default' ? 'list' : 'grid'"
-            :size="24"
+            name="back"
+            :size="22"
           />
         </button>
         <button
           type="button"
-          class="icon-btn"
+          class="navbar__title-pill"
+          @click="navigateToHome"
+        >
+          <BallMark :size="16" />
+          <h1 class="navbar__title">{{ navbarTitle }}</h1>
+        </button>
+      </div>
+      <div
+        v-if="isDexRoute"
+        class="navbar__actions"
+      >
+        <button
+          type="button"
+          class="pill-icon-btn"
+          :aria-label="layoutStore.gridLayoutType === 'default' ? 'Switch to 30-Pokémon PC Box' : 'Switch to 4×4 Box'"
+          @click="handleChangeLayoutType"
+        >
+          <AppIcon
+            :name="layoutStore.gridLayoutType === 'default' ? 'list' : 'grid'"
+            :size="20"
+          />
+        </button>
+        <button
+          type="button"
+          class="pill-icon-btn"
           aria-label="Filters"
           @click="handleClickAdvancedFilters"
         >
           <AppIcon
             name="filter"
-            :size="24"
+            :size="20"
           />
         </button>
-      </template>
+      </div>
     </div>
     <div
       class="navbar__search"
@@ -74,6 +80,7 @@ import { useLayoutStore } from '@/stores/userPreferences/layout'
 import { getPokedexGroupConfig } from '@/constants/referenceData'
 import { debounce } from '@/utils/helpers'
 import AppIcon from '@/components/atoms/AppIcon.vue'
+import BallMark from '@/components/atoms/BallMark.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -148,53 +155,78 @@ onBeforeUnmount(() => {
 <style lang="scss" scoped>
 .navbar {
   width: 100%;
-  background-color: $Surface0;
+  background-color: transparent;
+  padding: calc(#{$Space2} + env(safe-area-inset-top)) $Space3 $Space1;
+  display: flex;
+  flex-direction: column;
+  gap: $Space2;
 
   &__bar {
     display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: $Space2;
-    min-height: calc(#{$SizeAppbar} + env(safe-area-inset-top));
-    padding: env(safe-area-inset-top) $Space2 0;
-    background-color: $Accent;
-    color: $OnAccent;
-    border-bottom: $SizeSeam solid $Seam;
-    transition: background-color $DurBase $EaseOut;
+    min-height: 44px;
+  }
+
+  &__left {
+    display: flex;
+    align-items: center;
+    gap: $Space2;
+    min-width: 0;
+    flex: 1;
+  }
+
+  &__title-pill {
+    @include meadow-card;
+    border-radius: $RadiusPill;
+    min-height: 40px;
+    padding: 0 $Space3;
+    display: inline-flex;
+    align-items: center;
+    gap: $Space2;
+    min-width: 0;
+    max-width: 100%;
+    color: $Ink;
+    @include pressable;
+    @include focus-ring;
   }
 
   &__title {
-    flex: 1;
-    min-width: 0;
-    @include text-title;
+    @include text-heading;
+    font-size: 16px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    cursor: pointer;
+  }
 
-    &--inset {
-      padding-left: $Space2;
-    }
+  &__actions {
+    display: flex;
+    align-items: center;
+    gap: $Space2;
+    flex-shrink: 0;
   }
 
   &__search {
-    padding: $Space3 $Space4 $Space1;
-
     :deep(.el-input__wrapper) {
-      min-height: $SizeTap;
+      min-height: 40px;
       padding: 0 $Space3;
-      border-radius: $RadiusMd;
-      background-color: $Surface2;
-      box-shadow: inset 0 0 0 1px $BorderStrong;
+      border-radius: $RadiusPill;
+      background-color: $MeadowPanel;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid $MeadowBorder;
+      box-shadow: 0 2px 10px $MeadowShadow;
     }
 
     :deep(.el-input__wrapper.is-focus) {
-      box-shadow: inset 0 0 0 1px $BorderStrong;
       outline: 2px solid $Focus;
       outline-offset: 2px;
     }
 
     :deep(.el-input__inner) {
       @include text-body;
+      font-size: 14px;
       color: $Ink;
 
       &::placeholder {
@@ -210,22 +242,21 @@ onBeforeUnmount(() => {
   }
 }
 
-.icon-btn {
+.pill-icon-btn {
+  @include meadow-card;
   display: grid;
   place-items: center;
-  width: $SizeTap;
-  height: $SizeTap;
+  width: 40px;
+  height: 40px;
   flex-shrink: 0;
   border-radius: $RadiusPill;
-  color: inherit;
-
-  &:focus-visible {
-    outline: 2px solid currentColor;
-    outline-offset: -4px;
-  }
+  color: $Ink;
+  @include pressable;
+  @include focus-ring;
 
   &:active {
-    background-color: $AccentPressed;
+    background-color: $AccentSoft;
+    color: $AccentInk;
   }
 }
 </style>

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark" data-ball="pokeball">
+<html lang="en" data-theme="light" data-ball="pokeball">
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -27,7 +27,7 @@
         try {
           var root = document.documentElement
           var ball = localStorage.getItem('theme')
-          var mode = localStorage.getItem('theme-mode') || 'dark'
+          var mode = localStorage.getItem('theme-mode') || 'light'
           if (['pokeball', 'greatball', 'masterball', 'safariball'].indexOf(ball) > -1) root.setAttribute('data-ball', ball)
           if (mode === 'system') mode = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
           if (mode === 'light' || mode === 'dark') root.setAttribute('data-theme', mode)

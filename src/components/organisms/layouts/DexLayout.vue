@@ -1,54 +1,82 @@
 <template>
-  <div class="dex-layout">
+  <div
+    class="dex-layout"
+    tabindex="0"
+    aria-label="Pokémon PC Box"
+    @keydown.left.prevent="goToPreviousBox"
+    @keydown.right.prevent="goToNextBox"
+  >
+    <PixelDioramaHeader
+      variant="compact"
+      :title="signboardTitle"
+      :subtitle="signboardSubtitle"
+      :badge-text="`${boxCaughtCount} / ${currentBoxPokemon.length}`"
+      @select="openBoxJumpDrawer"
+    />
+
     <div
-      v-show="pokemonList.length"
-      class="pokemon-cards-container"
-      :class="{
-        'three-row-layout': layoutType === 'default',
-        'six-row-layout': layoutType === 'mini'
-      }"
-      ref="containerRef"
+      class="meadow-box-stage"
+      @pointerdown="handleSwipeStart"
+      @pointerup="handleSwipeEnd"
+      @pointercancel="resetSwipe"
     >
       <div
-        class="pokemon-cards-container__inner"
-        v-for="pokemon in displayedPokemonList"
-        :key="pokemon.id"
+        class="pokemon-cards-container"
+        :class="{
+          'box-layout-default': layoutType === 'default',
+          'box-layout-mini': layoutType === 'mini'
+        }"
       >
-        <PokemonCard
-          :single-pokemon-data="pokemon"
-          :layout-type="layoutType"
-          :pokedex-name="pokedexName"
-          :dex-group="dexGroup"
-        />
+        <div
+          v-for="pokemon in currentBoxPokemon"
+          :key="pokemon.id"
+          class="pokemon-cards-container__inner"
+        >
+          <PokemonCard
+            :single-pokemon-data="pokemon"
+            :layout-type="layoutType"
+            :pokedex-name="pokedexName"
+            :dex-group="dexGroup"
+            @inspect="handleInspectPokemon"
+          />
+        </div>
       </div>
-      <div
-        v-show="hasMore"
-        class="sentinel"
-        ref="sentinelRef"
-      />
     </div>
+
+    <PixelFenceNav
+      :current-box="boxIndex"
+      :total-boxes="totalBoxes"
+      @prev="goToPreviousBox"
+      @next="goToNextBox"
+      @select-box="goToBox"
+      @open-jump="openBoxJumpDrawer"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { computed, watch } from 'vue'
 import { useLayoutStore } from '@/stores/userPreferences/layout'
+import { useCaughtPokemonStore } from '@/stores/caughtPokemon'
+import { useFilterQueriesStore } from '@/stores/filterQueries'
+import { useBottomDrawerStore } from '@/stores/bottomDrawer'
+import { useDexBoxStore } from '@/stores/dexBox'
 import { getDexGroupByPokedexName } from '@/constants/referenceData'
-import type { PokemonEntry } from '@/types'
+import { getEntryDexNumber } from '@/composables/useFilteredPokedex'
+import type { BoxSummaryItem, PokemonEntry } from '@/types'
 import PokemonCard from '@/components/molecules/cards/PokemonCard.vue'
+import PixelDioramaHeader from '@/components/molecules/meadow/PixelDioramaHeader.vue'
+import PixelFenceNav from '@/components/molecules/meadow/PixelFenceNav.vue'
+
+const DEFAULT_BOX_SIZE = 16 // 4x4 grid
+const MINI_BOX_SIZE = 30 // 5x6 / 6x5 PC box
+const SWIPE_THRESHOLD_PX = 44
 
 const layoutStore = useLayoutStore()
-
-// ******************************
-// INTERSECTION OBSERVER SETUP
-// ******************************
-const INITIAL_BATCH_SIZE = 36 // first load 36 cards
-const ITEMS_PER_BATCH = 24 // load 24 cards each batch when sentinel hit
-const displayCount = ref<number>(INITIAL_BATCH_SIZE) // how many cards are shown
-const sentinelRef = ref<HTMLElement | null>(null)
-const containerRef = ref<HTMLElement | null>(null)
-let observer: IntersectionObserver | null = null
-let fillTimeoutId: ReturnType<typeof setTimeout> | null = null
+const caughtPokemonStore = useCaughtPokemonStore()
+const filterQueriesStore = useFilterQueriesStore()
+const bottomDrawerStore = useBottomDrawerStore()
+const dexBoxStore = useDexBoxStore()
 
 // ******************************
 // PROPS
@@ -64,157 +92,230 @@ const props = withDefaults(
 )
 
 // ******************************
-// STATE
-// ******************************
-const layoutType = computed(() => layoutStore.gridLayoutType)
-const dexGroup = computed(() => getDexGroupByPokedexName(props.pokedexName))
-
-// ******************************
 // COMPUTED
 // ******************************
-const displayedPokemonList = computed(() => {
-  return props.pokemonList.slice(0, displayCount.value)
+const layoutType = computed(() => layoutStore.gridLayoutType)
+const boxSize = computed(() => (layoutType.value === 'mini' ? MINI_BOX_SIZE : DEFAULT_BOX_SIZE))
+const dexGroup = computed(() => getDexGroupByPokedexName(props.pokedexName))
+
+const totalBoxes = computed(() => {
+  return Math.max(1, Math.ceil(props.pokemonList.length / boxSize.value))
 })
 
-// determines if pokemon list has more items to load (displayCount will increment by ITEMS_PER_BATCH)
-const hasMore = computed(() => {
-  return displayCount.value < props.pokemonList.length
+const boxIndex = computed(() => {
+  const stored = dexBoxStore.getBoxIndex(props.pokedexName)
+  return Math.min(Math.max(0, stored), totalBoxes.value - 1)
 })
 
-// ******************************
-// INFINITE SCROLL
-// ******************************
-const setUpObserver = () => {
-  if (!sentinelRef.value) return
-  observer = new IntersectionObserver(
-    (entries) => {
-      const entry = entries[0]
-      if (entry?.isIntersecting && hasMore.value) {
-        loadMore()
-      }
-    },
-    {
-      root: containerRef.value,
-      rootMargin: '200px',
-      threshold: 0
-    }
+const currentBoxPokemon = computed<readonly PokemonEntry[]>(() => {
+  const start = boxIndex.value * boxSize.value
+  return props.pokemonList.slice(start, start + boxSize.value)
+})
+
+const boxCaughtCount = computed(() => {
+  return currentBoxPokemon.value.filter((entry) => caughtPokemonStore.isCaught(dexGroup.value, entry.id)).length
+})
+
+const isFiltered = computed(() => {
+  return (
+    Boolean(filterQueriesStore.searchQuery.trim()) ||
+    filterQueriesStore.selectedRegions.length > 0 ||
+    filterQueriesStore.selectedTypes.length > 0
   )
-  observer.observe(sentinelRef.value)
-}
-
-const clearFillTimer = () => {
-  if (fillTimeoutId !== null) {
-    clearTimeout(fillTimeoutId)
-    fillTimeoutId = null
-  }
-}
-
-// if initial viewport is not filled, load more cards until filled or list exhausted
-const ensureViewportFilled = () => {
-  clearFillTimer()
-
-  const checkSentinel = () => {
-    if (!hasMore.value || !containerRef.value || !sentinelRef.value) return
-
-    const containerRect = containerRef.value.getBoundingClientRect()
-    const sentinelRect = sentinelRef.value.getBoundingClientRect()
-
-    // Guard against hidden/zero-size container (e.g. inactive keep-alive tab)
-    if (containerRect.height === 0) return
-
-    if (sentinelRect.top < containerRect.bottom) {
-      displayCount.value += ITEMS_PER_BATCH
-      nextTick(() => {
-        checkSentinel()
-      })
-    }
-  }
-
-  fillTimeoutId = setTimeout(() => {
-    fillTimeoutId = null
-    checkSentinel()
-  }, 100)
-}
-
-// load more batch of cards when sentinel is visible
-const loadMore = () => {
-  if (!hasMore.value) return
-  displayCount.value += ITEMS_PER_BATCH
-}
-
-// ******************************
-// WATCH
-// ******************************
-watch(layoutType, () => {
-  if (observer && sentinelRef.value) {
-    observer.disconnect()
-    observer.observe(sentinelRef.value)
-  }
-  ensureViewportFilled()
 })
 
-watch(
-  () => [props.pokemonList, props.pokedexName] as const,
-  () => {
-    displayCount.value = INITIAL_BATCH_SIZE
-    if (containerRef.value) {
-      containerRef.value.scrollTo({ top: 0, behavior: 'instant' })
+const formatDexNum = (entry: PokemonEntry) => {
+  return `#${String(getEntryDexNumber(entry, props.pokedexName)).padStart(4, '0')}`
+}
+
+const getRangeLabel = (items: readonly PokemonEntry[]): string => {
+  const first = items[0]
+  const last = items[items.length - 1]
+  if (!first || !last) return ''
+  if (filterQueriesStore.selectedSortOption.startsWith('name')) {
+    const startLetter = first.displayName.slice(0, 3)
+    const endLetter = last.displayName.slice(0, 3)
+    return `${startLetter}–${endLetter}`
+  }
+  return `${formatDexNum(first)}–${formatDexNum(last)}`
+}
+
+const signboardTitle = computed(() => {
+  if (isFiltered.value) {
+    return `Search · ${props.pokemonList.length} found`
+  }
+  const range = getRangeLabel(currentBoxPokemon.value)
+  return range ? `Box ${boxIndex.value + 1} · ${range}` : `Box ${boxIndex.value + 1}`
+})
+
+const signboardSubtitle = computed(() => {
+  if (isFiltered.value && totalBoxes.value > 1) {
+    return `Box ${boxIndex.value + 1} of ${totalBoxes.value} · Hold Pokémon for 3D`
+  }
+  return 'Tap to jump box · Hold Pokémon for 3D'
+})
+
+// ******************************
+// NAVIGATION & ACTIONS
+// ******************************
+const goToBox = (index: number) => {
+  dexBoxStore.setBoxIndex(props.pokedexName, index, totalBoxes.value)
+}
+
+const goToPreviousBox = () => {
+  if (boxIndex.value > 0) {
+    goToBox(boxIndex.value - 1)
+  }
+}
+
+const goToNextBox = () => {
+  if (boxIndex.value < totalBoxes.value - 1) {
+    goToBox(boxIndex.value + 1)
+  }
+}
+
+const openBoxJumpDrawer = () => {
+  const summaries: BoxSummaryItem[] = []
+  const size = boxSize.value
+  for (let i = 0; i < totalBoxes.value; i++) {
+    const slice = props.pokemonList.slice(i * size, (i + 1) * size)
+    const caught = slice.filter((entry) => caughtPokemonStore.isCaught(dexGroup.value, entry.id)).length
+    summaries.push({
+      index: i,
+      label: `Box ${i + 1}`,
+      rangeText: getRangeLabel(slice),
+      caught,
+      total: slice.length,
+      isComplete: slice.length > 0 && caught >= slice.length
+    })
+  }
+  dexBoxStore.setJumpContext(props.pokedexName, summaries)
+  bottomDrawerStore.openDrawer('box-jump', '72%')
+}
+
+const handleInspectPokemon = (pokemon: PokemonEntry) => {
+  dexBoxStore.openInspect({
+    pokemon,
+    pokedexName: props.pokedexName,
+    dexGroup: dexGroup.value
+  })
+}
+
+// ******************************
+// SWIPE GESTURE
+// ******************************
+let swipeStartX = 0
+let swipeStartY = 0
+let isTrackingSwipe = false
+
+const handleSwipeStart = (event: PointerEvent) => {
+  if (event.button && event.button !== 0) return
+  swipeStartX = event.clientX
+  swipeStartY = event.clientY
+  isTrackingSwipe = true
+}
+
+const handleSwipeEnd = (event: PointerEvent) => {
+  if (!isTrackingSwipe) return
+  isTrackingSwipe = false
+  const dx = event.clientX - swipeStartX
+  const dy = event.clientY - swipeStartY
+  if (Math.abs(dx) >= SWIPE_THRESHOLD_PX && Math.abs(dx) > Math.abs(dy) * 1.2) {
+    if (dx < 0) {
+      goToNextBox()
+    } else {
+      goToPreviousBox()
     }
-    ensureViewportFilled()
+  }
+}
+
+const resetSwipe = () => {
+  isTrackingSwipe = false
+}
+
+// ******************************
+// WATCHERS
+// ******************************
+// Reset to Box 1 when active filters/search/sort change
+watch(
+  () =>
+    [
+      filterQueriesStore.searchQuery,
+      filterQueriesStore.selectedSortOption,
+      filterQueriesStore.selectedRegions.join(','),
+      filterQueriesStore.selectedTypes.join(',')
+    ] as const,
+  () => {
+    dexBoxStore.setBoxIndex(props.pokedexName, 0, totalBoxes.value)
   }
 )
 
-// ******************************
-// LIFECYCLE HOOKS
-// ******************************
-onMounted(() => {
-  setUpObserver()
-  ensureViewportFilled()
-})
-
-onBeforeUnmount(() => {
-  clearFillTimer()
-  if (observer) {
-    observer.disconnect()
-    observer = null
+// Clamp active box index if list or box size shrinks
+watch(
+  () => [totalBoxes.value, props.pokedexName] as const,
+  ([boxes, dex]) => {
+    const current = dexBoxStore.getBoxIndex(dex)
+    if (current >= boxes) {
+      dexBoxStore.setBoxIndex(dex, Math.max(0, boxes - 1), boxes)
+    }
   }
-})
+)
 </script>
 
 <style lang="scss" scoped>
 .dex-layout {
   width: 100%;
   height: 100%;
-  padding: $Space2 $Space4 0;
+  padding: $Space1 $Space3 $Space1;
+  display: flex;
+  flex-direction: column;
+  gap: $Space2;
   overflow: hidden;
+  outline: none;
+}
+
+.meadow-box-stage {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow-y: auto;
+  overflow-x: hidden;
+  touch-action: pan-y;
 }
 
 .pokemon-cards-container {
   width: 100%;
-  max-height: 100%;
+  margin: auto 0;
   display: grid;
-  padding-bottom: $Space6;
-  overflow-y: auto;
+  align-content: center;
   justify-items: stretch;
 
-  &.three-row-layout {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: $Space2;
+  &.box-layout-default {
+    max-width: 540px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: $Space2 $Space1;
   }
 
-  &.six-row-layout {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: $Space1;
+  &.box-layout-mini {
+    max-width: 640px;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: $Space2 $Space1;
+
+    @media (min-width: 640px) {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
   }
 
   &__inner {
     width: 100%;
-    aspect-ratio: 1/1;
+    aspect-ratio: 1 / 1.1;
   }
-}
 
-.sentinel {
-  height: 1px;
-  grid-column: 1 / -1;
+  .box-layout-mini &__inner {
+    aspect-ratio: 1 / 1;
+  }
 }
 </style>

@@ -28,7 +28,12 @@
       />
     </div>
     <div class="progress-card__stat">
-      {{ progress.caught }}<small>/ {{ progress.total }}</small>
+      <span>{{ progress.caught }}</span>
+      <small>/ {{ progress.total }}</small>
+      <PixelSparkle
+        v-if="isComplete"
+        :size="16"
+      />
     </div>
     <div
       class="progress-card__bar"
@@ -51,6 +56,7 @@ import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import AppIcon from '@/components/atoms/AppIcon.vue'
 import BallMark from '@/components/atoms/BallMark.vue'
+import PixelSparkle from '@/components/atoms/PixelSparkle.vue'
 import { GAME_ICONS } from '@/constants/referenceData'
 import { useCaughtPokemonStore } from '@/stores/caughtPokemon'
 import type { AllPokedexGroupsItem } from '@/types/index.ts'
@@ -97,9 +103,8 @@ const navigateToDex = (dexName: string) => {
   display: grid;
   gap: $Space3;
   padding: $Space4;
-  border-radius: $RadiusMd;
-  background-color: $Surface1;
-  border: 1px solid $Border;
+  border-radius: $RadiusLg;
+  @include meadow-card;
   color: $Ink;
   text-align: left;
   @include pressable;

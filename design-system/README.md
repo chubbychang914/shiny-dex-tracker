@@ -1,11 +1,11 @@
-Shiny Dex is a mobile-first tracker for shiny Pokémon collections. The interface is a dark, quiet frame around colourful sprites, and the user's chosen Poké Ball supplies the only strong colour. Every theme is a ball: change the ball and the app bar, buttons, selection and caught cards change with it, while layout, type and spacing stay the same.
+Shiny Dex is a mobile-first tracker for shiny Pokémon collections. The interface is a cozy pixel-art meadow (pastel blue daytime pasture or starry twilight meadow) framing colourful sprites, frosted meadow-glass cards, and the user's chosen Poké Ball accent. Every theme is a ball: change the ball and the dock highlight, buttons, selection, active box dot, and caught badges change with it, while layout, type and spacing stay the same.
 
 ## Principles
 
-- **The sprites are the colour.** Surfaces stay neutral, tinted only slightly toward the ball. Never add decorative colour to grids or lists.
+- **The sprites are the colour.** Pokémon sit framelessly on the tufted meadow; frosted cards stay neutral and translucent. Never add noisy decorative colour to grids or lists.
 - **One accent, used for state.** `accent` marks what is active, selected or caught. If everything is accented, nothing is.
-- **Caught = the ball closes.** The signature moment is a PokemonCard turning into a ball: `accent` top, `ball-band` bottom, `seam` between. Don't reuse that pattern for anything else.
-- **Shiny is earned.** `shiny` gold is only for shiny marks and completed dexes, never for general highlights.
+- **Caught = shiny pops on the meadow.** Uncaught Pokémon rest softly dimmed on the grass; caught shinies pop in full colour with golden pixel sparkles, a warm ground halo, and a mini pixel Poké Ball badge.
+- **Shiny is earned.** `shiny` gold is only for shiny marks and completed dexes/boxes, never for general highlights.
 - **Thumb-first.** Controls are at least `size-tap`, primary actions sit low on the screen, and overlays are bottom sheets.
 
 ## Themes: mode × ball
@@ -38,7 +38,7 @@ To add a ball, add six tokens to `tokens.json`: `<ball>-accent`, `<ball>-accent-
 ## Spacing, shape, depth
 
 - Use the 4px scale: `space-2` between grid cards and chips, `space-3` inside cards, `space-4` for screen gutters and sheet padding, `space-5` between sections.
-- Grids are 3 columns on phones and 6 from 768px.
+- Grids are 4 columns (`4×4`, 16/box) or 5/6 columns (`Box`, 30/box) inside swipeable PC Box pages.
 - Use `radius-md` for cards, buttons and inputs; `radius-lg` for settings groups and dialogs; `radius-sheet` for the top of sheets; `radius-pill` for segmented controls, toggles, progress bars and balls. Chips use `radius-sm`, so they read as filters, not buttons.
 - Depth comes from surface steps. `shadow-raised` is only for toggle thumbs and the selected segment; `shadow-overlay` is only for sheets and dialogs.
 - Layout fills `100dvh`: AppBar, scrolling content, TabBar. Respect `env(safe-area-inset-top/bottom)`.

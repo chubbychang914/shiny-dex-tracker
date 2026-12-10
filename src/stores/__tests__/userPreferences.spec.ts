@@ -56,8 +56,8 @@ describe('useUserPreferencesStore', () => {
     )
 
     const store = useUserPreferencesStore()
-    expect(store.spriteStyle).toBe('showdown')
-    expect(store.uncaughtCardStyle).toBe('default')
+    expect(store.spriteStyle).toBe('default')
+    expect(store.uncaughtCardStyle).toBe('dimmed')
     expect(store.trainerAvatar).toBe('pikachu')
     expect(store.trainerName).toBe('Trainer')
     expect(store.hiddenGameGroups).toEqual(['sv'])

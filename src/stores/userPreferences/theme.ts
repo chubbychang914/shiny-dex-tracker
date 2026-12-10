@@ -7,7 +7,7 @@ import type { BallTheme, ResolvedThemeMode, ThemeMode } from '@/types'
 export const BALL_THEME_STORAGE_KEY = 'theme'
 export const THEME_MODE_STORAGE_KEY = 'theme-mode'
 export const DEFAULT_BALL_THEME: BallTheme = 'pokeball'
-export const DEFAULT_THEME_MODE: ThemeMode = 'dark'
+export const DEFAULT_THEME_MODE: ThemeMode = 'light'
 
 const LIGHT_QUERY = '(prefers-color-scheme: light)'
 

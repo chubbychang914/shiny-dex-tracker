@@ -40,15 +40,17 @@ defineProps<{
 
   &__title {
     @include text-overline;
+    text-shadow: var(--meadow-text-halo);
   }
 
   &__subtitle {
     @include text-caption;
     color: $InkMuted;
+    text-shadow: var(--meadow-text-halo);
   }
 
   &__card {
-    background-color: $Surface1;
+    @include meadow-card;
     border-radius: $RadiusLg;
     overflow: hidden;
 

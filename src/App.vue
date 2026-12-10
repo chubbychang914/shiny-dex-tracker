@@ -25,6 +25,11 @@
     </el-drawer>
     <!-- GLOBAL CONFIRM DIALOG -->
     <ConfirmDialog />
+    <!-- 3D POKÉMON CENTER INSPECT OVERLAY -->
+    <PokemonCenterInspect
+      v-if="dexBoxStore.inspectTarget"
+      :target="dexBoxStore.inspectTarget"
+    />
   </div>
 </template>
 
@@ -32,15 +37,22 @@
 import { defineAsyncComponent } from 'vue'
 import { RouterView } from 'vue-router'
 import { useBottomDrawerStore } from './stores/bottomDrawer.ts'
+import { useDexBoxStore } from './stores/dexBox.ts'
 import NavbarLayout from '@/components/organisms/layouts/NavbarLayout.vue'
 import FooterLayout from '@/components/organisms/layouts/FooterLayout.vue'
 import ConfirmDialog from '@/components/organisms/modals/ConfirmDialog.vue'
 
 const bottomDrawerStore = useBottomDrawerStore()
+const dexBoxStore = useDexBoxStore()
+
+const PokemonCenterInspect = defineAsyncComponent(
+  () => import('@/components/organisms/meadow/PokemonCenterInspect.vue')
+)
 
 // 當有新的 drawer 樣式，需要在此處新增
 const drawerComponents = {
-  'advanced-filters': defineAsyncComponent(() => import('@/components/organisms/drawers/AdvancedFilters.vue'))
+  'advanced-filters': defineAsyncComponent(() => import('@/components/organisms/drawers/AdvancedFilters.vue')),
+  'box-jump': defineAsyncComponent(() => import('@/components/organisms/drawers/BoxJumpDrawer.vue'))
 }
 </script>
 
@@ -50,14 +62,14 @@ const drawerComponents = {
   grid-template-rows: auto 1fr auto;
   height: 100vh;
   height: 100dvh;
-  background-color: $Surface0;
+  @include meadow-ground;
   overflow: hidden;
 }
 
 .main-content {
   width: 100%;
   min-height: 0;
-  background-color: $Surface0;
+  background-color: transparent;
   overflow-y: auto;
   overflow-x: hidden;
 }
@@ -77,6 +89,7 @@ const drawerComponents = {
 :deep(.el-drawer) {
   background-color: $Surface2;
   border-radius: $RadiusSheet $RadiusSheet 0 0;
+  border-top: 1px solid $MeadowBorder;
   box-shadow: $ShadowOverlay;
   overflow: hidden;
 }

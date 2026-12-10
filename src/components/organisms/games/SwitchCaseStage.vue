@@ -496,14 +496,14 @@ onBeforeUnmount(() => {
   border-radius: 0;
   border: none;
   overflow: hidden;
-  background-color: #0d0e12;
+  @include meadow-ground;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   outline: none;
 
   &:focus-visible {
-    outline: 2px solid rgba(255, 255, 255, 0.6);
+    outline: 2px solid $Focus;
     outline-offset: -2px;
   }
 
@@ -554,7 +554,7 @@ onBeforeUnmount(() => {
   &__vignette {
     position: absolute;
     inset: 0;
-    background: radial-gradient(circle at 50% 44%, transparent 34%, rgba(7, 8, 12, 0.72) 100%);
+    background: radial-gradient(circle at 50% 44%, transparent 36%, $MeadowShadow 100%);
   }
 
   &__watermark {
@@ -566,8 +566,8 @@ onBeforeUnmount(() => {
     font-size: clamp(56px, 16vw, 96px);
     font-weight: 900;
     letter-spacing: 0.18em;
-    color: #ffffff;
-    opacity: 0.055;
+    color: $Ink;
+    opacity: 0.08;
     user-select: none;
     transition: opacity 0.3s ease;
   }
@@ -578,7 +578,7 @@ onBeforeUnmount(() => {
     left: 50%;
     width: clamp(280px, 78vw, 420px);
     height: clamp(280px, 78vw, 420px);
-    opacity: 0.11;
+    opacity: 0.18;
     animation: ring-spin 48s linear infinite;
     transition:
       color 0.45s ease,
@@ -696,37 +696,31 @@ onBeforeUnmount(() => {
     flex-direction: column;
     align-items: center;
     gap: 2px;
-    padding: 6px 14px;
-    border-radius: $RadiusMd;
+    padding: 6px 16px;
+    border-radius: $RadiusLg;
+    @include meadow-card;
     text-align: center;
-    color: #ffffff;
+    color: $Ink;
     cursor: pointer;
     transition:
       background-color 0.15s ease,
       transform 0.12s ease;
 
-    &:hover {
-      background-color: rgba(255, 255, 255, 0.08);
-    }
-
     &:active {
       transform: scale(0.97);
     }
 
-    &:focus-visible {
-      outline: 2px solid rgba(255, 255, 255, 0.75);
-      outline-offset: 2px;
-    }
+    @include focus-ring;
   }
 
   &__caption-title {
     @include text-heading;
-    color: #ffffff;
+    color: $Ink;
   }
 
   &__caption-sub {
     @include text-caption;
-    color: rgba(255, 255, 255, 0.72);
+    color: $InkMuted;
     font-variant-numeric: tabular-nums;
   }
 
@@ -748,11 +742,8 @@ onBeforeUnmount(() => {
   padding: 5px 11px;
   border-radius: 9999px;
   font-size: 0.75rem;
-  color: #ffffff;
-  background-color: rgba(18, 20, 26, 0.72);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: $Ink;
+  @include meadow-card;
   transition:
     transform 0.12s ease,
     border-color 0.2s ease;
@@ -878,9 +869,8 @@ onBeforeUnmount(() => {
     border-radius: 9999px;
     font-size: 0.75rem;
     font-weight: 700;
-    color: #e6e8ee;
-    background-color: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: $Ink;
+    @include meadow-card;
     cursor: pointer;
     transition:
       background-color 0.2s ease,
@@ -893,9 +883,9 @@ onBeforeUnmount(() => {
     }
 
     &--active {
-      background-color: #ffffff;
-      border-color: #ffffff;
-      color: #0d0e12;
+      background-color: $Accent;
+      border-color: $Accent;
+      color: $OnAccent;
     }
   }
 }

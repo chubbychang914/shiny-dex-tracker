@@ -256,7 +256,7 @@ onBeforeUnmount(() => {
   width: 100%;
   height: 100%;
   overflow-y: auto;
-  background-color: $Surface0;
+  @include meadow-ground;
   color: $Ink;
 
   &__inner {
@@ -284,10 +284,10 @@ onBeforeUnmount(() => {
   }
 
   &__back-btn {
-    min-height: $SizeTap;
+    min-height: 38px;
     padding: 0 $Space3 0 $Space2;
-    margin-left: calc(-1 * #{$Space2});
-    border-radius: $RadiusMd;
+    border-radius: $RadiusPill;
+    @include meadow-card;
     display: inline-flex;
     align-items: center;
     gap: $Space1;
@@ -302,8 +302,7 @@ onBeforeUnmount(() => {
   &__eyebrow {
     padding: $Space1 $Space3;
     border-radius: $RadiusPill;
-    background-color: $Surface1;
-    border: 1px solid $Border;
+    @include meadow-card;
     @include text-overline;
     font-size: 11px;
   }
@@ -311,8 +310,7 @@ onBeforeUnmount(() => {
   &__hero {
     padding: $Space4;
     border-radius: $RadiusLg;
-    background-color: $Surface1;
-    border: 1px solid $Border;
+    @include meadow-card;
     display: flex;
     flex-direction: column;
     gap: $Space4;
@@ -489,9 +487,8 @@ onBeforeUnmount(() => {
 .dex-row {
   width: 100%;
   padding: $Space4;
-  border-radius: $RadiusMd;
-  background-color: $Surface1;
-  border: 1px solid $Border;
+  border-radius: $RadiusLg;
+  @include meadow-card;
   display: flex;
   flex-direction: column;
   gap: $Space3;

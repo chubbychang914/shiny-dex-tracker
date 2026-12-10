@@ -446,8 +446,7 @@ watch(
     min-height: $SizeTap;
     padding: 0 $Space4;
     border-radius: $RadiusMd;
-    background-color: $Surface1;
-    box-shadow: inset 0 0 0 1px $BorderStrong;
+    @include meadow-card;
     color: $Ink;
     @include text-label;
     @include pressable;

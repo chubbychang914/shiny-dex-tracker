@@ -142,7 +142,7 @@ watch(
 
 <style lang="scss" scoped>
 .trainer-card {
-  background-color: $Surface1;
+  @include meadow-card;
   border-radius: $RadiusLg;
   padding: $Space4;
   display: flex;

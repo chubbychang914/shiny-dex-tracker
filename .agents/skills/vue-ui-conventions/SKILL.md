@@ -11,11 +11,13 @@ description: >-
 Reference `docs/architecture.md` for route, layout, and store diagrams.
 
 ## Component Placement (Atomic Design)
-- `src/components/atoms/` — Reusable low-level UI primitives (e.g., `BaseButton.vue`).
-- `src/components/molecules/cards/` — Composite cards (`PokemonCard.vue`, `TrackProgressCard.vue`).
+- `src/components/atoms/` — Reusable low-level UI primitives (`AppIcon.vue`, `BallMark.vue`, `BaseButton.vue`, `PixelBallBadge.vue`, `PixelSparkle.vue`).
+- `src/components/molecules/cards/` — Composite cards/tiles (`PokemonCard.vue`, `TrackProgressCard.vue`).
+- `src/components/molecules/meadow/` — Pixel-art meadow scenery (`PixelDioramaHeader.vue`, `PixelFenceNav.vue`).
 - `src/components/molecules/settings/` — Settings building blocks (`SettingsSection`, `SettingsRow`, `SettingsToggle`, `SettingsSegmentedControl`, `TrainerProfileCard`, `AppearancePreviewCard`).
 - `src/components/organisms/layouts/` — Page/section layouts (`NavbarLayout.vue`, `FooterLayout.vue`, `DexLayout.vue`, `NoDataLayout.vue`).
-- `src/components/organisms/drawers/` — Content rendered inside the global bottom drawer (`AdvancedFilters.vue`).
+- `src/components/organisms/drawers/` — Content rendered inside the global bottom drawer (`AdvancedFilters.vue`, `BoxJumpDrawer.vue`).
+- `src/components/organisms/meadow/` — Lazy 3D Pokémon Center diorama overlay (`PokemonCenterInspect.vue`, driven by `usePokemonCenterDiorama.ts` & `useDexBoxStore`).
 - `src/components/organisms/modals/` — Global modals (`ConfirmDialog.vue`, driven by `useConfirmDialogStore`).
 - `src/components/organisms/settings/` — One component per Settings section; `_SettingsView.vue` only composes them and owns the status banner. Put new settings in the matching section, not the view.
 - `src/views/` — Route-level views:
@@ -58,14 +60,14 @@ If you use a new Element Plus component in any template, you **must** import its
 - Use the type mixins (`@include text-title`, `text-heading`, `text-body`, `text-label`, `text-caption`, `text-dex-number`, `text-overline`) plus `focus-ring` and `pressable`. No raw hex, and never reference a ball-specific token (`--greatball-accent`) from a component.
 - `BallMark` (atom) draws the ball from tokens; pass `ball` to preview a specific one. Copy is sentence case; dex numbers are zero-padded to 4 digits.
 
-## Mobile-First Layout & `DexLayout.vue` Infinite Scroll
-- Root shell (`App.vue`) uses `display: grid; grid-template-rows: auto 1fr auto; height: 100dvh; overflow: hidden;`. Scrolling happens inside child containers (`main-content`, `.pokemon-cards-container`), not the document body.
+## Mobile-First Layout & `DexLayout.vue` PC Box Pagination
+- Root shell (`App.vue`) uses `display: grid; grid-template-rows: auto 1fr auto; height: 100dvh; overflow: hidden;` with `@include meadow-ground` behind transparent scrolling views and the floating frosted pill `FooterLayout.vue` dock.
 - `FooterLayout.vue` and drawer footers respect `env(safe-area-inset-bottom)` for notched mobile devices.
-- `DexLayout.vue` uses `IntersectionObserver` (`INITIAL_BATCH_SIZE = 36`, `ITEMS_PER_BATCH = 24`) with a `sentinelRef` at the bottom of the grid:
-  - Supports `'default'` (3 columns) and `'mini'` (6 columns) via `useLayoutStore`.
-  - Preserves the `containerRect.height === 0` guard inside `ensureViewportFilled()` so inactive `keep-alive` tabs do not loop-load all cards.
-  - Resets `displayCount` and scrolls to top whenever `[props.pokemonList, props.pokedexName]` changes.
-- Type icons in `AdvancedFilters.vue` are loaded eagerly with `import.meta.glob('/src/assets/images/typeIcons/*.png', { eager: true, import: 'default' })`.
+- `DexLayout.vue` renders swipeable PC Box pages managed by `useDexBoxStore`:
+  - Supports `'default'` (`4×4`, 16 Pokémon/box) and `'mini'` (`5×6` mobile / `6×5` desktop, 30 Pokémon/box) via `useLayoutStore`.
+  - Pairs `<PixelDioramaHeader variant="compact" />` (opening `BoxJumpDrawer.vue`) with `<PixelFenceNav />` (prev/next, windowed pagination dots, and jump pill).
+  - Holding a Pokémon tile (~450ms) emits `inspect` to open the lazy `PokemonCenterInspect.vue` 3D diorama.
+- Type icons in `AdvancedFilters.vue` and `PokemonCenterInspect.vue` are loaded eagerly with `import.meta.glob('/src/assets/images/typeIcons/*.png', { eager: true, import: 'default' })`.
 
 ## Verification
 Run `npm run type-check`, `npm run test:unit -- --run`, `npm run lint`, and perform a real browser check at mobile viewport (`390x844`) verifying layout, scrolling, drawers, themes, and zero console errors (see `testing-and-verification` skill).
