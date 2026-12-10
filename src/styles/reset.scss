@@ -24,10 +24,15 @@ html {
 
 body {
   min-height: 100%;
-  line-height: 1.5;
-  background-color: $BgPrimary;
-  color: $TextPrimary;
+  @include text-body;
+  background-color: $Surface0;
+  color: $Ink;
   -webkit-tap-highlight-color: transparent;
+}
+
+:focus-visible {
+  outline: 2px solid $Focus;
+  outline-offset: 2px;
 }
 
 img,
@@ -69,6 +74,7 @@ a {
 button {
   background: none;
   border: none;
+  color: inherit;
   cursor: pointer;
 }
 

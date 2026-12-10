@@ -1,4 +1,4 @@
-import type { AllPokedexGroupsItem, DexGroup, GameCaseVisualMeta, GameGroupMeta } from '@/types'
+import type { AllPokedexGroupsItem, BallTheme, DexGroup, GameCaseVisualMeta, GameGroupMeta, ThemeMode } from '@/types'
 import lgPikachu from '@/assets/images/gameIcons/lgPikachu.png'
 import lgEevee from '@/assets/images/gameIcons/lgEevee.png'
 import bDiamond from '@/assets/images/gameIcons/bDiamond.png'
@@ -49,6 +49,26 @@ export const getGameCoverUrls = (game: GameGroupMeta, covers: Readonly<Record<st
 // ******************************************************************************************
 // Fetch Regions => 'https://pokeapi.co/api/v2/region'
 // ******************************************************************************************
+// ******************************
+// APPEARANCE (design system: mode × ball)
+// ******************************
+export const BALL_THEMES: readonly { id: BallTheme; name: string }[] = [
+  { id: 'pokeball', name: 'Poké Ball' },
+  { id: 'greatball', name: 'Great Ball' },
+  { id: 'masterball', name: 'Master Ball' },
+  { id: 'safariball', name: 'Safari Ball' }
+]
+
+export const THEME_MODES: readonly { id: ThemeMode; name: string }[] = [
+  { id: 'system', name: 'System' },
+  { id: 'light', name: 'Light' },
+  { id: 'dark', name: 'Dark' }
+]
+
+export const isBallTheme = (value: unknown): value is BallTheme => BALL_THEMES.some((ball) => ball.id === value)
+
+export const isThemeMode = (value: unknown): value is ThemeMode => THEME_MODES.some((mode) => mode.id === value)
+
 export const REGIONS = ['kanto', 'johto', 'hoenn', 'sinnoh', 'unova', 'kalos', 'alola', 'galar', 'hisui', 'paldea']
 
 // ******************************************************************************************

@@ -1,13 +1,11 @@
 <template>
   <div class="home-container">
     <div class="progress-tracker">
-      <div
+      <TrackProgressCard
         v-for="dex in visiblePokedexGroups"
-        class="title-container"
         :key="dex.pokedexName"
-      >
-        <TrackProgressCard :dex-data="dex" />
-      </div>
+        :dex-data="dex"
+      />
     </div>
   </div>
 </template>
@@ -31,12 +29,14 @@ const visiblePokedexGroups = computed(() => {
 <style lang="scss" scoped>
 .home-container {
   width: 100%;
+  padding: $Space4 $Space4 $Space6;
 }
 
-.title-container {
+.progress-tracker {
   width: 100%;
-  display: flex;
-  justify-content: center;
-  align-items: center;
+  max-width: 640px;
+  margin: 0 auto;
+  display: grid;
+  gap: $Space2;
 }
 </style>

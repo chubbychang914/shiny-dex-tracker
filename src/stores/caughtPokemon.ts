@@ -1,7 +1,13 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import type { AppBackupPayload, CaughtByGroup, CaughtEntry, DexGroup } from '@/types'
-import { DEX_GROUPS, getDexGroupByPokedexName, isExcludedByHomeStrict } from '@/constants/referenceData'
+import {
+  DEX_GROUPS,
+  getDexGroupByPokedexName,
+  isBallTheme,
+  isExcludedByHomeStrict,
+  isThemeMode
+} from '@/constants/referenceData'
 import { usePokeApiDataStore } from '@/stores/pokeApiData'
 import { useUserPreferencesStore } from '@/stores/userPreferences/settings'
 import { useThemeStore } from '@/stores/userPreferences/theme'
@@ -202,6 +208,7 @@ export const useCaughtPokemonStore = defineStore('caughtPokemon', () => {
         ...userPreferencesStore.preferences,
         hiddenGameGroups: [...userPreferencesStore.preferences.hiddenGameGroups],
         theme: themeStore.currentTheme,
+        themeMode: themeStore.themeMode,
         gridLayoutType: layoutStore.gridLayoutType
       }
     }
@@ -259,10 +266,13 @@ export const useCaughtPokemonStore = defineStore('caughtPokemon', () => {
       const themeStore = useThemeStore()
       const layoutStore = useLayoutStore()
 
-      const { theme, gridLayoutType, ...prefFields } = candidate.preferences
+      const { theme, themeMode, gridLayoutType, ...prefFields } = candidate.preferences
       userPreferencesStore.updatePreferences(prefFields)
-      if (theme === 'pokeball' || theme === 'greatball' || theme === 'masterball') {
+      if (isBallTheme(theme)) {
         themeStore.setTheme(theme)
+      }
+      if (isThemeMode(themeMode)) {
+        themeStore.setThemeMode(themeMode)
       }
       if (gridLayoutType === 'default' || gridLayoutType === 'mini') {
         layoutStore.setGridLayoutType(gridLayoutType)

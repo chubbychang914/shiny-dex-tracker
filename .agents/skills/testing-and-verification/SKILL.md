@@ -63,9 +63,9 @@ Run the checks relevant to your change (and at least a smoke pass across core ro
    - **Reload the page** -> confirm caught state persists in `localStorage` (`pokedex/caught-data-v2`) and shared DLC dexes (e.g., `paldea` & `kitakami` in group `sv`) reflect the same caught Pokémon.
 4. **Search, Filters & Bottom Drawer**:
    - Type a query in the navbar search bar (e.g., name or dex number) and confirm filtered results update; switch routes and confirm search clears cleanly.
-   - Open `AdvancedFilters` from the navbar filter icon -> select sort option, region, and/or type -> click `Apply Filter` -> verify cards reorder/filter and persist after navigating away and back (or reloading).
-   - Click `Reset Filter` and verify defaults restore.
+   - Open `AdvancedFilters` from the navbar filter icon -> select sort option, region, and/or type -> click `Apply filters` -> verify cards reorder/filter and persist after navigating away and back (or reloading).
+   - Click `Reset` and verify defaults restore.
 5. **Grid Layout & Themes**:
    - Toggle default (3-col) vs. mini (6-col) grid layout via the navbar layout icon and scroll to confirm infinite-scroll batch loading works smoothly.
-   - Visit `/settings` and switch between `Pokeball`, `Greatball`, and `Masterball` themes -> confirm `data-theme` updates and navbar/card colors change.
+   - Visit `/settings` -> switch Mode (System/Light/Dark) and Poké Ball (Poké/Great/Master/Safari) -> confirm `<html data-theme>` and `data-ball` update, app bar/cards/caught halves recolor, and both survive a reload.
 6. **Cleanup**: Stop the dev server process once verification completes.

@@ -42,17 +42,16 @@ withDefaults(
 
 <style lang="scss" scoped>
 .settings-row {
-  min-height: 56px;
-  padding: 14px 16px;
+  min-height: 52px;
+  padding: $Space3 $Space4;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: $Space3;
 
   &--stacked {
     flex-direction: column;
     align-items: stretch;
-    gap: 12px;
   }
 
   &__meta {
@@ -67,27 +66,24 @@ withDefaults(
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
+    gap: $Space2;
   }
 
   &__title {
-    font-size: 0.925rem;
-    font-weight: 600;
-    color: $TextPrimary;
-    line-height: 1.35;
+    @include text-body;
+    color: $Ink;
   }
 
   &__badge {
-    font-size: 0.75rem;
-    color: $TextMuted;
+    @include text-caption;
+    color: $InkMuted;
     font-variant-numeric: tabular-nums;
     flex-shrink: 0;
   }
 
   &__description {
-    font-size: 0.78rem;
-    color: $TextMuted;
-    line-height: 1.4;
+    @include text-caption;
+    color: $InkMuted;
   }
 
   &__control {

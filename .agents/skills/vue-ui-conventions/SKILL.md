@@ -30,10 +30,10 @@ Reference `docs/architecture.md` for route, layout, and store diagrams.
 
 ## Selective Element Plus Registration (`src/main.ts`)
 Element Plus is **manually tree-shaken** in `src/main.ts`:
-- Registered components: `ElDrawer`, `ElIcon`, `ElInput` (each with its explicit `element-plus/es/components/<name>/style/css` import).
-- Registered icons: `Check`, `CircleCloseFilled`, `Filter`, `Grid`, `Menu`.
+- Registered components: `ElDrawer`, `ElInput` (each with its explicit `element-plus/es/components/<name>/style/css` import).
+- No Element Plus icons: use `<AppIcon name="…" />` (`src/components/atoms/AppIcon.vue`, icon markup in `src/constants/icons.ts`: 24px grid, 1.75 stroke, `currentColor`). Add new icons there in the same style.
 
-If you use a new Element Plus component or icon in any template, you **must** import its component/CSS and register it in `src/main.ts`, or it will silently fail to render.
+If you use a new Element Plus component in any template, you **must** import its component/CSS and register it in `src/main.ts`, or it will silently fail to render. Restyle it with tokens via `:deep()`.
 
 ## Routing & `keep-alive` Views
 - `App.vue` wraps `<RouterView>` in `<keep-alive :include="['NationalDexView', 'GameDexDetailView']">`.
@@ -52,8 +52,11 @@ If you use a new Element Plus component or icon in any template, you **must** im
 
 ## Theming & Global SCSS
 - `vite.config.ts` auto-injects `@use "@/styles/variable.scss" as *;` into every SCSS block—do **not** manually re-import `variable.scss`.
-- Supported themes: `'pokeball'` (default), `'greatball'`, `'masterball'`. `useThemeStore` sets `document.documentElement.setAttribute('data-theme', theme)` and persists to `localStorage.getItem('theme')`.
-- Use semantic SCSS tokens (`$BgPrimary`, `$NavbarBg`, `$FooterBg`, `$TextPrimary`, `$PokemonCardBg`, `$PokemonCardBorder`, `$PokemonCardText`) instead of raw hex values.
+- The Shiny Dex design system (https://claude.ai/artifact/HM6UkPiLHMSfHNp4hDwjEh) is the source of truth: read its README before building UI. `src/styles/tokens.scss` mirrors its tokens; keep them in sync when either changes.
+- Appearance = **mode × ball**. `useThemeStore` sets `<html data-theme="dark|light">` (from `themeMode`: system/light/dark) and `<html data-ball="pokeball|greatball|masterball|safariball">` (from `currentTheme`), persisted to `theme-mode` and `theme`.
+- Use the semantic SCSS aliases: surfaces `$Surface0` (page) → `$Surface1` (cards, rows) → `$Surface2` (sheets, dialogs, inputs); text `$Ink`/`$InkMuted`; accent fills `$Accent` + `$OnAccent`, accent text `$AccentInk`, tints `$AccentSoft`; `$Border` (dividers) vs `$BorderStrong` (control outlines); `$Shiny` only for shiny/completion; `$Danger*` always with a word. Spacing `$Space1–7`, radii `$RadiusSm/Md/Lg/Sheet/Pill`, `$SizeTap` minimum targets.
+- Use the type mixins (`@include text-title`, `text-heading`, `text-body`, `text-label`, `text-caption`, `text-dex-number`, `text-overline`) plus `focus-ring` and `pressable`. No raw hex, and never reference a ball-specific token (`--greatball-accent`) from a component.
+- `BallMark` (atom) draws the ball from tokens; pass `ball` to preview a specific one. Copy is sentence case; dex numbers are zero-padded to 4 digits.
 
 ## Mobile-First Layout & `DexLayout.vue` Infinite Scroll
 - Root shell (`App.vue`) uses `display: grid; grid-template-rows: auto 1fr auto; height: 100dvh; overflow: hidden;`. Scrolling happens inside child containers (`main-content`, `.pokemon-cards-container`), not the document body.

@@ -11,7 +11,6 @@
 
       <GameDexDock
         :game="activeChapter.game"
-        :visual="activeChapter.visual"
         :dex-list="activeChapter.dexList"
         :group-progress="activeChapter.groupProgress"
         :dex-progress-map="activeChapter.dexProgressMap"
@@ -23,20 +22,22 @@
       v-else
       class="empty-games"
     >
-      <p class="empty-games__title">All Game Pokédexes are hidden</p>
-      <p class="empty-games__desc">Re-enable Switch titles anytime in Settings → Visible Games.</p>
+      <BallMark :size="56" />
+      <p class="empty-games__title">All game Pokédexes are hidden</p>
+      <p class="empty-games__desc">Turn games back on in Settings under Visible games.</p>
       <button
         type="button"
         class="empty-games__btn"
         @click="router.replace('/settings')"
       >
-        Open Settings
+        Open settings
       </button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import BallMark from '@/components/atoms/BallMark.vue'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
@@ -174,7 +175,7 @@ const navigateToGameDex = (pokedexName: string) => {
   width: 100%;
   height: 100%;
   overflow-y: auto;
-  padding: 12px 14px 20px;
+  padding: $Space3 $Space4 $Space5;
 }
 
 .game-dex-shell {
@@ -183,7 +184,7 @@ const navigateToGameDex = (pokedexName: string) => {
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: $Space3;
 }
 
 .empty-games {
@@ -194,30 +195,30 @@ const navigateToGameDex = (pokedexName: string) => {
   justify-content: center;
   align-items: center;
   text-align: center;
-  gap: 10px;
-  padding: 24px;
+  gap: $Space3;
+  padding: $Space6 $Space4;
 
   &__title {
-    font-size: 1.1rem;
-    font-weight: 700;
-    color: $TextPrimary;
+    @include text-title;
+    color: $Ink;
   }
 
   &__desc {
-    font-size: 0.9rem;
-    color: $TextMuted;
+    @include text-body;
+    color: $InkMuted;
     max-width: 280px;
   }
 
   &__btn {
-    margin-top: 6px;
-    padding: 10px 18px;
-    border-radius: 10px;
-    background-color: $NavbarBg;
-    color: #ffffff;
-    font-size: 0.9rem;
-    font-weight: 600;
-    cursor: pointer;
+    min-height: $SizeTap;
+    padding: 0 $Space4;
+    border-radius: $RadiusMd;
+    background-color: $Surface1;
+    box-shadow: inset 0 0 0 1px $BorderStrong;
+    color: $Ink;
+    @include text-label;
+    @include pressable;
+    @include focus-ring;
   }
 }
 </style>

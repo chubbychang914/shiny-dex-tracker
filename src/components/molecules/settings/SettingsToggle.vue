@@ -28,21 +28,20 @@ defineEmits<{
   position: relative;
   width: 46px;
   height: 28px;
-  border-radius: 9999px;
-  background-color: $SystemMediumGray;
-  transition: background-color 0.2s ease;
+  border-radius: $RadiusPill;
+  background-color: $Surface2;
+  box-shadow: inset 0 0 0 1px $BorderStrong;
+  transition: background-color $DurFast $EaseOut;
   flex-shrink: 0;
-
-  &:focus-visible {
-    outline: 2px solid $TextPrimary;
-    outline-offset: 2px;
-  }
+  @include focus-ring;
 
   &--checked {
-    background-color: $NavbarBg;
+    background-color: $Accent;
+    box-shadow: none;
 
     .settings-toggle__thumb {
       transform: translateX(18px);
+      background-color: $OnAccent;
     }
   }
 
@@ -52,10 +51,12 @@ defineEmits<{
     left: 3px;
     width: 22px;
     height: 22px;
-    border-radius: 9999px;
-    background-color: #f5f5f5;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
-    transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    border-radius: $RadiusPill;
+    background-color: $InkMuted;
+    box-shadow: $ShadowRaised;
+    transition:
+      transform $DurFast $EaseOut,
+      background-color $DurFast $EaseOut;
   }
 }
 </style>

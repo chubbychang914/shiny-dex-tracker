@@ -1,7 +1,12 @@
 // ******************************
 // THEME & PREFERENCE TYPES
 // ******************************
-export type Theme = 'pokeball' | 'greatball' | 'masterball'
+// Ball = which Poké Ball colours the accent (data-ball). Mode = light/dark surfaces (data-theme).
+export type BallTheme = 'pokeball' | 'greatball' | 'masterball' | 'safariball'
+
+export type ThemeMode = 'system' | 'light' | 'dark'
+
+export type ResolvedThemeMode = Exclude<ThemeMode, 'system'>
 
 export type GridLayoutType = 'default' | 'mini'
 
@@ -125,7 +130,8 @@ export type AppBackupPayload = {
     groups: CaughtByGroup
   }
   preferences?: Partial<UserPreferences> & {
-    theme?: Theme
+    theme?: BallTheme
+    themeMode?: ThemeMode
     gridLayoutType?: GridLayoutType
   }
 }

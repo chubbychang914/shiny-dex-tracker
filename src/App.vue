@@ -50,13 +50,14 @@ const drawerComponents = {
   grid-template-rows: auto 1fr auto;
   height: 100vh;
   height: 100dvh;
-  background-color: $BgPrimary;
+  background-color: $Surface0;
   overflow: hidden;
 }
 
 .main-content {
   width: 100%;
-  background-color: $BgPrimary;
+  min-height: 0;
+  background-color: $Surface0;
   overflow-y: auto;
   overflow-x: hidden;
 }
@@ -69,9 +70,20 @@ const drawerComponents = {
   z-index: 10000 !important;
 }
 
+:deep(.el-overlay) {
+  background-color: $Scrim;
+}
+
+:deep(.el-drawer) {
+  background-color: $Surface2;
+  border-radius: $RadiusSheet $RadiusSheet 0 0;
+  box-shadow: $ShadowOverlay;
+  overflow: hidden;
+}
+
 :deep(.el-drawer__body) {
   padding: 0px;
-  background-color: $BgPrimary;
-  color: $TextPrimary;
+  background-color: $Surface2;
+  color: $Ink;
 }
 </style>

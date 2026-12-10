@@ -1,6 +1,7 @@
 <template>
   <section
     class="game-dock"
+    :class="{ 'game-dock--complete': isComplete }"
     aria-label="Selected game Pokédexes"
   >
     <!-- Tier 1 & 2: Eyebrow, Title, Telemetry & SVG Radial Completion Ring -->
@@ -27,8 +28,8 @@
         </div>
 
         <div class="game-dock__telemetry">
-          <span class="game-dock__caught">★ {{ groupProgress.caught }}</span>
-          <span class="game-dock__total"> / {{ groupProgress.total }} Shinies</span>
+          <span class="game-dock__caught">{{ groupProgress.caught }}</span>
+          <span class="game-dock__total"> / {{ groupProgress.total }} shinies</span>
         </div>
       </div>
 
@@ -53,7 +54,6 @@
             cx="22"
             cy="22"
             :r="RING_RADIUS"
-            :stroke="activeColor"
             :stroke-dasharray="RING_CIRCUMFERENCE"
             :stroke-dashoffset="ringDashOffset"
           />
@@ -78,29 +78,24 @@
       >
         <div class="dex-row__top">
           <div class="dex-row__name-wrap">
-            <span
-              class="dex-row__tag"
-              :style="{ color: activeColor }"
-            >
+            <span class="dex-row__tag">
               {{ dex.tag }}
             </span>
             <span class="dex-row__name">{{ dex.displayName }} Pokédex</span>
           </div>
-          <span
-            class="dex-row__count"
-            :style="{ color: activeColor }"
-          >
-            {{ dex.caught }} / {{ dex.total }} ›
+          <span class="dex-row__count">
+            {{ dex.caught }} / {{ dex.total }}
+            <AppIcon
+              name="chevron"
+              :size="16"
+            />
           </span>
         </div>
 
         <div class="dex-row__bar">
           <div
             class="dex-row__bar-fill"
-            :style="{
-              width: `${dex.percent}%`,
-              backgroundColor: activeColor
-            }"
+            :style="{ width: `${dex.percent}%` }"
           />
         </div>
       </button>
@@ -110,16 +105,16 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { AllPokedexGroupsItem, GameCaseVisualMeta, GameGroupMeta } from '@/types'
+import type { AllPokedexGroupsItem, GameGroupMeta } from '@/types'
 import type { CaseProgressSnapshot } from '@/utils/switchCaseTexture'
 import { GAME_ICONS } from '@/constants/referenceData'
+import AppIcon from '@/components/atoms/AppIcon.vue'
 
 const RING_RADIUS = 17
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS
 
 const props = defineProps<{
   game: GameGroupMeta
-  visual: GameCaseVisualMeta
   dexList: readonly AllPokedexGroupsItem[]
   groupProgress: CaseProgressSnapshot
   dexProgressMap: Readonly<Record<string, { caught: number; total: number }>>
@@ -133,10 +128,6 @@ const emit = defineEmits<{
 // COMPUTED
 // ******************************
 const isComplete = computed(() => props.groupProgress.percent >= 100)
-
-const activeColor = computed(() => {
-  return isComplete.value ? '#f5c451' : props.visual.accentColor
-})
 
 const ringDashOffset = computed(() => {
   const clamped = Math.max(0, Math.min(100, props.groupProgress.percent))
@@ -161,64 +152,58 @@ const dexRows = computed(() => {
 <style lang="scss" scoped>
 .game-dock {
   width: 100%;
-  padding: 14px;
-  border-radius: 18px;
-  background-color: rgba(22, 24, 30, 0.82);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  padding: $Space4;
+  border-radius: $RadiusLg;
+  background-color: $Surface1;
+  border: 1px solid $Border;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: $Space3;
 
   &__header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: $Space3;
   }
 
   &__meta {
     min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 3px;
+    gap: 2px;
   }
 
   &__eyebrow {
     display: flex;
     align-items: center;
-    gap: 6px;
-    font-size: 0.72rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: $TextMuted;
+    gap: $Space1;
+    @include text-overline;
   }
 
   &__status-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 9999px;
+    width: 8px;
+    height: 8px;
+    border-radius: $RadiusPill;
     flex-shrink: 0;
-    background-color: $SuccessColor;
+    background-color: $Accent;
 
     &--complete {
-      background-color: $ShinyGold;
+      background-color: $Shiny;
     }
   }
 
   &__title-row {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: $Space2;
     min-width: 0;
   }
 
   &__icons {
     display: flex;
     align-items: center;
-    gap: 3px;
+    gap: 2px;
     flex-shrink: 0;
 
     img {
@@ -229,32 +214,35 @@ const dexRows = computed(() => {
   }
 
   &__title {
-    font-size: 1.05rem;
-    font-weight: 800;
-    color: #ffffff;
+    @include text-title;
+    color: $Ink;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
   &__telemetry {
-    font-size: 0.8rem;
+    @include text-body;
     font-variant-numeric: tabular-nums;
   }
 
   &__caught {
-    color: $ShinyGold;
+    color: $Ink;
     font-weight: 700;
   }
 
   &__total {
-    color: $TextMuted;
+    color: $InkMuted;
   }
 
   &__dex-list {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: $Space2;
+  }
+
+  &--complete .game-dock__caught {
+    color: $ShinyInk;
   }
 }
 
@@ -275,101 +263,103 @@ const dexRows = computed(() => {
 
   &__track {
     fill: none;
-    stroke: rgba(255, 255, 255, 0.12);
+    stroke: $Surface2;
     stroke-width: 3.5;
   }
 
   &__fill {
     fill: none;
+    stroke: $Accent;
     stroke-width: 3.5;
     stroke-linecap: round;
-    transition:
-      stroke-dashoffset 0.35s ease,
-      stroke 0.3s ease;
+    transition: stroke-dashoffset $DurBase $EaseOut;
+
+    .game-dock--complete & {
+      stroke: $Shiny;
+    }
   }
 
   &__label {
     position: absolute;
-    font-size: 0.72rem;
-    font-weight: 800;
+    @include text-label;
+    font-size: 11px;
     font-variant-numeric: tabular-nums;
-    color: #ffffff;
+    color: $Ink;
   }
 }
 
 .dex-row {
   width: 100%;
-  padding: 10px 12px;
-  border-radius: 12px;
-  background-color: rgba(8, 9, 12, 0.58);
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  padding: $Space3;
+  border-radius: $RadiusMd;
+  background-color: $Surface0;
+  border: 1px solid $Border;
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: $Space2;
   text-align: left;
-  cursor: pointer;
-  transition:
-    transform 0.1s ease,
-    border-color 0.2s ease,
-    background-color 0.2s ease;
-
-  &:active {
-    transform: scale(0.98);
-  }
+  color: $Ink;
+  @include pressable;
+  @include focus-ring;
 
   &__top {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
+    gap: $Space2;
   }
 
   &__name-wrap {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: $Space2;
     min-width: 0;
   }
 
   &__tag {
     flex-shrink: 0;
-    padding: 2px 7px;
-    border-radius: 6px;
-    background-color: rgba(255, 255, 255, 0.09);
-    font-size: 0.7rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
+    padding: 2px $Space2;
+    border-radius: $RadiusSm;
+    background-color: $AccentSoft;
+    color: $AccentInk;
+    @include text-caption;
+    font-weight: 600;
   }
 
   &__name {
-    font-size: 0.88rem;
-    font-weight: 700;
-    color: #ffffff;
+    @include text-label;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
   &__count {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
     flex-shrink: 0;
-    font-size: 0.8rem;
-    font-weight: 700;
+    @include text-label;
     font-variant-numeric: tabular-nums;
+    color: $InkMuted;
   }
 
   &__bar {
     width: 100%;
     height: 6px;
-    border-radius: 9999px;
-    background-color: rgba(255, 255, 255, 0.1);
+    border-radius: $RadiusPill;
+    background-color: $Surface2;
     overflow: hidden;
   }
 
   &__bar-fill {
     height: 100%;
-    border-radius: 9999px;
-    transition: width 0.3s ease;
+    border-radius: inherit;
+    background-color: $Accent;
+    transition: width $DurBase $EaseOut;
+
+    .game-dock--complete & {
+      background-color: $Shiny;
+    }
   }
 }
 </style>

@@ -90,82 +90,70 @@ watch(
   padding: 0;
   border: none;
   background: transparent;
-  width: min(calc(100% - 32px), 360px);
+  width: min(calc(100% - 32px), 340px);
   max-width: 100%;
-  color: $TextPrimary;
+  color: $Ink;
   overflow: visible;
 
   &::backdrop {
-    background-color: rgba(0, 0, 0, 0.72);
-    backdrop-filter: blur(4px);
+    background-color: $Scrim;
   }
 
   &__panel {
-    background-color: $PokemonCardBg;
-    border: 1px solid $PokemonCardBorder;
-    border-radius: 16px;
-    padding: 20px;
+    background-color: $Surface2;
+    border-radius: $RadiusLg;
+    padding: $Space5 $Space5 $Space4;
     display: flex;
     flex-direction: column;
-    gap: 18px;
-    box-shadow: 0 20px 44px rgba(0, 0, 0, 0.55);
+    gap: $Space5;
+    box-shadow: $ShadowOverlay;
+    text-align: center;
   }
 
   &__content {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: $Space2;
   }
 
   &__title {
-    font-size: 1.05rem;
-    font-weight: 700;
-    color: $TextPrimary;
-    line-height: 1.3;
+    @include text-title;
+    color: $Ink;
   }
 
   &__message {
-    font-size: 0.875rem;
-    color: $TextMuted;
-    line-height: 1.5;
+    @include text-body;
+    color: $InkMuted;
   }
 
   &__actions {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
+    gap: $Space2;
   }
 
   &__btn {
-    padding: 11px 14px;
-    border-radius: 12px;
-    font-size: 0.875rem;
-    font-weight: 600;
-    transition:
-      opacity 0.15s ease,
-      transform 0.1s ease;
-
-    &:active {
-      transform: scale(0.97);
-    }
+    min-height: $SizeTap;
+    padding: 0 $Space4;
+    border-radius: $RadiusMd;
+    @include text-label;
+    @include pressable;
+    @include focus-ring;
 
     &--cancel {
-      background-color: rgba(255, 255, 255, 0.1);
-      color: $TextPrimary;
-
-      &:hover {
-        background-color: rgba(255, 255, 255, 0.16);
-      }
+      background-color: $Surface1;
+      color: $Ink;
+      box-shadow: inset 0 0 0 1px $BorderStrong;
     }
 
     &--primary {
-      background-color: $NavbarBg;
-      color: #ffffff;
+      background-color: $Accent;
+      color: $OnAccent;
     }
 
     &--danger {
-      background-color: $DangerColor;
-      color: #ffffff;
+      background-color: $DangerFill;
+      color: $OnDanger;
     }
   }
 }

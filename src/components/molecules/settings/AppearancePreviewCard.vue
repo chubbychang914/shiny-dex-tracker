@@ -17,8 +17,12 @@
         v-show="userPreferencesStore.showCardLabels"
         class="preview-card__header"
       >
-        <span>#25</span>
-        <span class="preview-card__star">★</span>
+        <span>#0025</span>
+        <AppIcon
+          class="preview-card__star"
+          name="sparkle"
+          :size="14"
+        />
       </div>
       <div class="preview-card__body">
         <img
@@ -36,7 +40,7 @@
     </button>
 
     <div class="appearance-preview__info">
-      <div class="appearance-preview__title">Live Card Preview</div>
+      <div class="appearance-preview__title">Live card preview</div>
       <p class="appearance-preview__desc">
         Tap the card to test the caught animation, uncaught dimming, and sprite style.
       </p>
@@ -51,6 +55,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { getPokemonSpriteUrl } from '@/utils/helpers'
+import AppIcon from '@/components/atoms/AppIcon.vue'
 import { useUserPreferencesStore } from '@/stores/userPreferences/settings'
 import { useConfirmDialogStore } from '@/stores/confirmDialog'
 import type { SpriteType } from '@/types'
@@ -90,7 +95,7 @@ const handleTogglePreview = async () => {
   if (isPreviewCaught.value && userPreferencesStore.confirmBeforeUncatch) {
     const confirmed = await confirmDialogStore.confirm({
       title: 'Remove Shiny Pikachu?',
-      message: 'Confirm Before Uncatching is enabled. Unmark Pikachu (#25) in this preview?',
+      message: 'Unmark Pikachu (#0025) in this preview?',
       confirmText: 'Remove',
       cancelText: 'Keep',
       variant: 'danger'
@@ -116,45 +121,44 @@ watch(
 
 <style lang="scss" scoped>
 .appearance-preview {
-  padding: 16px;
+  padding: $Space4;
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: $Space4;
 
   &__info {
     flex: 1;
     min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: $Space1;
   }
 
   &__title {
-    font-size: 0.95rem;
-    font-weight: 600;
-    color: $TextPrimary;
+    @include text-heading;
+    color: $Ink;
   }
 
   &__desc {
-    font-size: 0.78rem;
-    color: $TextMuted;
-    line-height: 1.45;
+    @include text-caption;
+    color: $InkMuted;
   }
 
   &__chips {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
-    padding-top: 2px;
+    gap: $Space1;
+    padding-top: $Space1;
   }
 }
 
 .preview-chip {
-  font-size: 0.75rem;
-  padding: 2px 9px;
-  border-radius: 9999px;
-  background-color: rgba(255, 255, 255, 0.1);
-  color: $TextPrimary;
+  @include text-caption;
+  font-weight: 600;
+  padding: 2px $Space2;
+  border-radius: $RadiusSm;
+  background-color: $Surface2;
+  color: $Ink;
 }
 
 .preview-card {
@@ -162,18 +166,15 @@ watch(
   width: 112px;
   height: 112px;
   flex-shrink: 0;
-  border-radius: 10px;
-  border: 1px solid $PokemonCardBorder;
-  background-color: $BgPrimary;
+  border-radius: $RadiusMd;
+  border: 1px solid $Border;
+  background-color: $Surface0;
   overflow: hidden;
   display: grid;
   grid-template-rows: 22px 1fr 22px;
-  color: $PokemonCardText;
-  transition: transform 0.12s ease;
-
-  &:active {
-    transform: scale(0.96);
-  }
+  color: $Ink;
+  @include pressable;
+  @include focus-ring;
 
   &.no-labels {
     grid-template-rows: 1fr;
@@ -191,17 +192,18 @@ watch(
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0 6px;
-    font-size: 0.75rem;
-    font-weight: 600;
+    padding: 0 $Space2;
+    @include text-dex-number;
+    color: $InkMuted;
+    transition: color $DurBase $EaseOut;
   }
 
   &__star {
-    color: $ShinyGold;
+    color: $Shiny;
   }
 
   &__body {
-    padding: 6px;
+    padding: $Space1;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -212,8 +214,8 @@ watch(
       height: 100%;
       object-fit: contain;
       transition:
-        filter 0.3s ease,
-        opacity 0.3s ease;
+        filter $DurBase $EaseOut,
+        opacity $DurBase $EaseOut;
     }
   }
 
@@ -221,9 +223,8 @@ watch(
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 0.78rem;
-    font-weight: 600;
-    transition: color 0.25s ease;
+    @include text-label;
+    transition: color $DurBase $EaseOut;
   }
 
   .slide-in {
@@ -232,45 +233,48 @@ watch(
     z-index: 1;
     width: 100%;
     height: 50%;
-    opacity: 0.85;
-    transition:
-      transform 0.22s ease-out,
-      background-color 0.3s ease;
+    transition: transform $DurBase $EaseOut;
 
     &.top {
       top: 0;
-      background-color: $NavbarBg;
+      background-color: $Accent;
       transform: translateY(-102%);
-      border-bottom: 3px solid $SystemBlack;
+      border-bottom: $SizeSeam solid $Seam;
     }
 
     &.bottom {
       bottom: 0;
-      background-color: $SystemWhite;
+      background-color: $BallBand;
       transform: translateY(102%);
-      border-top: 3px solid $SystemBlack;
+      border-top: $SizeSeam solid $Seam;
     }
   }
 
   &.is-dimmed-uncaught {
     .preview-card__body img {
-      filter: grayscale(0.85) brightness(0.65);
+      filter: grayscale(0.85) brightness(0.7);
       opacity: 0.55;
     }
   }
 
   &.is-caught {
+    border-color: $Seam;
+
     .slide-in.top,
     .slide-in.bottom {
       transform: translateY(0);
     }
 
+    .preview-card__header {
+      color: $OnAccent;
+    }
+
     .preview-card__footer {
-      color: $SystemBlack;
+      color: $OnBand;
     }
 
     .preview-card__body img {
-      filter: drop-shadow(0 0 5px rgba(0, 0, 0, 0.8));
+      filter: drop-shadow(0 0 4px rgba(0, 0, 0, 0.55));
       opacity: 1;
     }
   }

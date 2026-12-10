@@ -1,56 +1,54 @@
 <template>
-  <div class="footer-container">
-    <div class="footer-content">
-      <div
-        v-for="item in menuItems"
-        :key="item.name"
-        class="footer-item"
-        :class="{ 'footer-item__selected': selectedTab === item.name }"
-      >
-        <div
-          class="item-card"
-          @click="handleClick(item.name)"
-        >
-          <div class="icon-container">
-            <img
-              :src="item.icon"
-              :alt="item.name"
-            />
-          </div>
-          <div>{{ item.name }}</div>
-        </div>
-      </div>
-    </div>
-  </div>
+  <nav
+    class="tabbar"
+    aria-label="Main"
+  >
+    <button
+      v-for="item in menuItems"
+      :key="item.name"
+      type="button"
+      class="tabbar__item"
+      :class="{ 'tabbar__item--active': selectedTab === item.name }"
+      :aria-current="selectedTab === item.name ? 'page' : undefined"
+      @click="handleClick(item.name)"
+    >
+      <span class="tabbar__pill">
+        <AppIcon
+          :name="item.icon"
+          :size="22"
+        />
+      </span>
+      <span>{{ item.name }}</span>
+    </button>
+  </nav>
 </template>
 
 <script setup lang="ts">
 import { ref, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import pikachuIcon from '@/assets/images/squareIcons/pikachu-icon.jpg'
-import bulbasaurIcon from '@/assets/images/squareIcons/bulbasaur-icon.jpg'
-import charmanderIcon from '@/assets/images/squareIcons/charmander-icon.jpg'
-import squirtleIcon from '@/assets/images/squareIcons/squirtle-icon.jpg'
 
-const MENU_ITEMS: { name: string; icon: string; path: string }[] = [
+import AppIcon from '@/components/atoms/AppIcon.vue'
+import type { AppIconName } from '@/constants/icons'
+
+const MENU_ITEMS: { name: string; icon: AppIconName; path: string }[] = [
   {
     name: 'Home',
-    icon: pikachuIcon,
+    icon: 'home',
     path: '/'
   },
   {
     name: 'National',
-    icon: bulbasaurIcon,
+    icon: 'dex',
     path: '/national-dex'
   },
   {
     name: 'Games',
-    icon: charmanderIcon,
+    icon: 'games',
     path: '/game-dex'
   },
   {
     name: 'Settings',
-    icon: squirtleIcon,
+    icon: 'settings',
     path: '/settings'
   }
 ]
@@ -109,63 +107,39 @@ onMounted(() => {
 </script>
 
 <style lang="scss" scoped>
-$footerHeight: 72px;
-$iconSize: 28px;
-
-.footer-container {
-  width: 100%;
-  min-height: $footerHeight;
-  height: calc($footerHeight + env(safe-area-inset-bottom));
-  border-top-left-radius: 10px;
-  border-top-right-radius: 10px;
-  overflow: hidden;
-  background-color: $FooterBg;
-}
-
-.footer-content {
+.tabbar {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  color: black;
-}
-.footer-item {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  padding-top: 8px;
-  padding-bottom: calc(8px + env(safe-area-inset-bottom));
-  transition:
-    background-color 0.25s ease,
-    color 0.25s ease;
+  min-height: calc(#{$SizeTabbar} + env(safe-area-inset-bottom));
+  padding: $Space1 $Space2 env(safe-area-inset-bottom);
+  background-color: $Surface1;
+  border-top: 1px solid $Border;
 
-  &__selected {
-    background-color: $NavbarBg;
-    color: $TextPrimary;
-  }
-}
-.item-card {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  gap: 5px;
+  &__item {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 2px;
+    color: $InkMuted;
+    font: 600 11px/14px $FontSans;
+    -webkit-tap-highlight-color: transparent;
 
-  .icon-container {
-    width: $iconSize;
-    height: $iconSize;
-    display: flex;
-    justify-content: center;
-    align-items: center;
+    &--active {
+      color: $AccentInk;
 
-    img {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-      border-radius: 10px;
+      .tabbar__pill {
+        background-color: $AccentSoft;
+      }
     }
+  }
+
+  &__pill {
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 30px;
+    border-radius: $RadiusPill;
+    transition: background-color $DurFast $EaseOut;
   }
 }
 </style>

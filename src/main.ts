@@ -1,12 +1,11 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 
+import './styles/tokens.scss'
 import './styles/reset.scss'
-import { ElDrawer, ElIcon, ElInput } from 'element-plus'
+import { ElDrawer, ElInput } from 'element-plus'
 import 'element-plus/es/components/drawer/style/css'
-import 'element-plus/es/components/icon/style/css'
 import 'element-plus/es/components/input/style/css'
-import { Check, CircleCloseFilled, Filter, Grid, Menu } from '@element-plus/icons-vue'
 
 import App from './App.vue'
 import router from './router'
@@ -15,15 +14,9 @@ import { useThemeStore } from './stores/userPreferences/theme'
 
 const app = createApp(App)
 
-// Register only the Element Plus components and icons actually used
+// Register only the Element Plus components actually used (icons come from atoms/AppIcon.vue)
 app.use(ElDrawer)
-app.use(ElIcon)
 app.use(ElInput)
-
-const usedIcons = { Check, CircleCloseFilled, Filter, Grid, Menu }
-for (const [key, component] of Object.entries(usedIcons)) {
-  app.component(key, component)
-}
 
 app.use(createPinia())
 

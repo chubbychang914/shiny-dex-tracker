@@ -6,16 +6,20 @@
         v-if="statusBanner"
         class="status-banner"
         :class="`status-banner--${statusBanner.type}`"
-        role="status"
+        :role="statusBanner.type === 'success' ? 'status' : 'alert'"
       >
-        <span>{{ statusBanner.message }}</span>
+        <AppIcon :name="statusBanner.type === 'success' ? 'check' : 'close'" />
+        <span class="status-banner__text">{{ statusBanner.message }}</span>
         <button
           type="button"
           class="status-banner__close"
           aria-label="Dismiss notification"
           @click="statusBanner = null"
         >
-          ✕
+          <AppIcon
+            name="close"
+            :size="16"
+          />
         </button>
       </div>
 
@@ -30,6 +34,7 @@
 
 <script setup lang="ts">
 import { onBeforeUnmount, ref } from 'vue'
+import AppIcon from '@/components/atoms/AppIcon.vue'
 import type { SettingsStatusType } from '@/composables/useSettingsActions'
 import TrainerProfileCard from '@/components/molecules/settings/TrainerProfileCard.vue'
 import AppearanceSettings from '@/components/organisms/settings/AppearanceSettings.vue'
@@ -67,7 +72,7 @@ onBeforeUnmount(() => {
 <style lang="scss" scoped>
 .settings-view {
   width: 100%;
-  padding: 16px 14px 36px;
+  padding: $Space4 $Space4 $Space6;
 }
 
 .settings-container {
@@ -76,36 +81,39 @@ onBeforeUnmount(() => {
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: $Space5;
 }
 
 .status-banner {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 10px 14px;
-  border-radius: 12px;
-  font-size: 0.82rem;
-  font-weight: 600;
+  gap: $Space2;
+  padding: $Space3 $Space4;
+  border-radius: $RadiusMd;
+  @include text-body;
+
+  &__text {
+    flex: 1;
+    min-width: 0;
+  }
 
   &--success {
     background-color: $SuccessSoft;
-    border: 1px solid rgba(48, 164, 108, 0.55);
-    color: #8ce9b5;
+    color: $Success;
   }
 
   &--error {
     background-color: $DangerSoft;
-    border: 1px solid $DangerBorder;
-    color: #ff9b9f;
+    color: $Danger;
   }
 
   &__close {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: $RadiusPill;
     color: inherit;
-    opacity: 0.8;
-    font-size: 0.85rem;
-    padding: 2px 4px;
   }
 }
 </style>

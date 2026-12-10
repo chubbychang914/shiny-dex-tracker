@@ -27,19 +27,20 @@ Mobile-first Progressive Web App (PWA) for tracking Shiny Pokémon collections a
 
 ## Repository Map
 
-- `src/main.ts` — App bootstrap, selective Element Plus component/icon registration, eager `useThemeStore()`, non-blocking `pokeApiDataStore.initData()`.
+- `src/main.ts` — App bootstrap, imports `styles/tokens.scss` once, selective Element Plus component registration, eager `useThemeStore()`, non-blocking `pokeApiDataStore.initData()`.
 - `src/App.vue` — Root `100dvh` grid (`NavbarLayout` / `RouterView` with `keep-alive` / `FooterLayout`) + global `<el-drawer>` registry.
 - `src/router/index.ts` — Routes: `/` (`Home`), `/national-dex` (`NationalDex`), `/game-dex` (`GameDexList`), `/game-dex/:pokedexName` (`GameDexDetail`), `/settings` (`Settings`).
 - `src/views/` — Top-level tab views use a leading `_` (`_HomeView.vue`, `_NationalDexView.vue`, `_GameDexView.vue`, `_SettingsView.vue`); detail view is `GameDexDetailView.vue`.
-- `src/components/` — Atomic Design: `atoms/`, `molecules/{cards,settings}/`, `organisms/{layouts,drawers,modals,settings,games}/`. `organisms/games/SwitchCaseStage.vue` is the three.js game-case carousel on `/game-dex`; `molecules/cards/GameDexDock.vue` lists the selected game's Base/DLC dexes.
+- `src/components/` — Atomic Design: `atoms/` (`AppIcon`, `BallMark`, `BaseButton`), `molecules/{cards,settings}/`, `organisms/{layouts,drawers,modals,settings,games}/`. `organisms/games/SwitchCaseStage.vue` is the three.js game-case carousel on `/game-dex`; `molecules/cards/GameDexDock.vue` lists the selected game's Base/DLC dexes.
 - `src/stores/` — Pinia setup stores: `pokeApiData.ts`, `caughtPokemon.ts`, `filterQueries.ts`, `bottomDrawer.ts`, `confirmDialog.ts`, `userPreferences/{theme,layout,settings}.ts`.
 - `src/composables/` — `useFilteredPokedex.ts` (filter/search/sort pipeline, per-dex filter hydration), `useSettingsActions.ts` (Settings backup/import, cache clear, resets behind the confirm dialog), `useSwitchCaseCarousel.ts` (three.js scene, gestures, WebGL lifecycle/disposal for `SwitchCaseStage`).
-- `src/constants/referenceData.ts` — `REGIONS`, `TYPES`, `GAME_ICONS`, `ALL_POKEDEX_GROUPS`, `DEX_GROUPS`, `GAME_GROUP_LIST`, `GAME_CASE_VISUALS`, `SWITCH_LOGO`/`SWITCH_LOGO_MARK`, optional `GAME_COVERS` (globbed from `src/assets/images/gameCovers/`, see its README) + `getGameCoverUrls`, and lookup helpers.
+- `src/constants/referenceData.ts` — `BALL_THEMES`, `THEME_MODES` (+ `isBallTheme`/`isThemeMode`), `REGIONS`, `TYPES`, `GAME_ICONS`, `ALL_POKEDEX_GROUPS`, `DEX_GROUPS`, `GAME_GROUP_LIST`, `GAME_CASE_VISUALS`, `SWITCH_LOGO`/`SWITCH_LOGO_MARK`, optional `GAME_COVERS` (globbed from `src/assets/images/gameCovers/`, see its README) + `getGameCoverUrls`, and lookup helpers.
 - `src/utils/helpers.ts` — `normalizePokemonEntry`, `formatLegacyPokemonName`, `getPokemonSpriteUrl`, custom `debounce`.
 - `src/utils/localStorageDB/dexFilters.ts` — Per-dex filter persistence (`pokedex/dex-filters`).
 - `src/utils/switchCaseTexture.ts` — Canvas painters for the game-case front/spine/back textures (promise-cached image loads; official covers when present, drawn case otherwise).
-- `src/styles/` — `reset.scss` and `variable.scss` (auto-injected into all SCSS).
-- `src/types/index.ts` — Shared domain types (`Theme`, `DexGroup`, `PokemonEntry`, `CaughtByGroup`, `UserPreferences`, `AppBackupPayload`, `DrawerComponentName`, …).
+- `src/styles/` — `tokens.scss` (CSS custom properties from the design system, imported once in `main.ts`), `variable.scss` (SCSS aliases + type/focus mixins only, auto-injected into all SCSS), `reset.scss`.
+- `src/constants/icons.ts` — `APP_ICONS`, the outline icon set rendered by `atoms/AppIcon.vue`.
+- `src/types/index.ts` — Shared domain types (`BallTheme`, `ThemeMode`, `DexGroup`, `PokemonEntry`, `CaughtByGroup`, `UserPreferences`, `AppBackupPayload`, `DrawerComponentName`, …).
 - `scripts/` — `generate-pokemon-data.js` and `sync-skills.js`.
 - `docs/` — Deeper references: [docs/architecture.md](docs/architecture.md) and [docs/data-and-storage.md](docs/data-and-storage.md).
 
@@ -49,8 +50,8 @@ Mobile-first Progressive Web App (PWA) for tracking Shiny Pokémon collections a
 2. **Frozen catalog in `shallowRef`**: `usePokeApiDataStore` freezes `PokemonEntry` objects and stores arrays in `shallowRef` (`pokeApiData`, `pokemonByDex`) to avoid Vue deep Proxy overhead across 1,000+ entries. Never mutate store entries/arrays in place (copy before sorting/reversing) and do not replace `shallowRef` with deep `ref`.
 3. **Dual-schema catalog normalization**: `normalizePokemonEntry` supports both legacy REST records (`StructuredPokemonData`) and pre-normalized entries (`PokemonEntry`). Keep backwards compatibility when evolving the schema.
 4. **Preserve `localStorage` migrations**: Do not break automatic migrations from `caught-pokemon-data` -> `pokedex/caught-data-v2` or `national-dex` -> `national` inside `pokedex/dex-filters`.
-5. **Selective Element Plus imports**: Only `ElDrawer`, `ElIcon`, `ElInput` and icons `{ Check, CircleCloseFilled, Filter, Grid, Menu }` are registered in `src/main.ts`. Any new Element Plus component or icon must be explicitly imported, styled, and registered there.
-6. **Global SCSS variables & theming**: `vite.config.ts` auto-injects `@use "@/styles/variable.scss" as *;`. Use theme variables (`$BgPrimary`, `$NavbarBg`, `$FooterBg`, `$TextPrimary`, `$PokemonCardBg`, etc.) driven by `[data-theme]` rather than hardcoded colors.
+5. **Selective Element Plus imports**: Only `ElDrawer` and `ElInput` are registered in `src/main.ts`; icons come from `AppIcon.vue`, not `@element-plus/icons-vue`. Any new Element Plus component must be explicitly imported, styled with tokens, and registered there.
+6. **Design system & theming**: The source of truth is the Shiny Dex design system (https://claude.ai/artifact/HM6UkPiLHMSfHNp4hDwjEh); `src/styles/tokens.scss` mirrors its `tokens.json`. Appearance is two independent settings on `<html>`: **mode** `data-theme="dark|light"` (user picks System/Light/Dark) and **ball** `data-ball="pokeball|greatball|masterball|safariball"`, which remaps only the accent tokens. Style with the semantic SCSS aliases (`$Surface0/1/2`, `$Ink`, `$InkMuted`, `$Accent`, `$OnAccent`, `$AccentInk`, `$AccentSoft`, `$Border`, `$BorderStrong`, `$Shiny`, `$Danger`…, `$Space*`, `$Radius*`) and mixins (`text-*`, `focus-ring`, `pressable`) — never raw hex, and never a ball-specific token in a component. Copy is sentence case; dex numbers are 4 digits.
 7. **`keep-alive` views**: `App.vue` caches `['NationalDexView', 'GameDexDetailView']`. Keep matching `defineOptions({ name })` declarations and preserve the zero-height container guard in `DexLayout.vue`.
 8. **Formatting**: Follow `.prettierrc` — no semicolons, single quotes, no trailing commas, `printWidth: 120`, `singleAttributePerLine: true` in Vue templates.
 

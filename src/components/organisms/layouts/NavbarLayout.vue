@@ -1,40 +1,68 @@
 <template>
-  <div class="navbar">
-    <div class="navbar__top">
-      <div class="title-container">
-        <h1 @click="navigateToHome">{{ navbarTitle }}</h1>
-      </div>
-      <div class="icon-container">
-        <el-icon
-          class="icon layout-icon"
-          v-show="isDexRoute"
+  <header class="navbar">
+    <div class="navbar__bar">
+      <button
+        v-if="isDetailRoute"
+        type="button"
+        class="icon-btn"
+        aria-label="Back to games"
+        @click="navigateToGames"
+      >
+        <AppIcon
+          name="back"
+          :size="24"
+        />
+      </button>
+      <h1
+        class="navbar__title"
+        :class="{ 'navbar__title--inset': !isDetailRoute }"
+        @click="navigateToHome"
+      >
+        {{ navbarTitle }}
+      </h1>
+      <template v-if="isDexRoute">
+        <button
+          type="button"
+          class="icon-btn"
+          :aria-label="layoutStore.gridLayoutType === 'default' ? 'Switch to 6-column grid' : 'Switch to 3-column grid'"
           @click="handleChangeLayoutType"
         >
-          <Menu v-show="layoutStore.gridLayoutType === 'default'" />
-          <Grid v-show="layoutStore.gridLayoutType === 'mini'" />
-        </el-icon>
-        <el-icon
-          class="icon filter-icon"
-          v-show="isDexRoute"
+          <AppIcon
+            :name="layoutStore.gridLayoutType === 'default' ? 'list' : 'grid'"
+            :size="24"
+          />
+        </button>
+        <button
+          type="button"
+          class="icon-btn"
+          aria-label="Filters"
           @click="handleClickAdvancedFilters"
-          ><Filter
-        /></el-icon>
-      </div>
+        >
+          <AppIcon
+            name="filter"
+            :size="24"
+          />
+        </button>
+      </template>
     </div>
     <div
-      class="navbar__middle"
+      class="navbar__search"
       v-if="isDexRoute"
     >
       <el-input
         v-model="searchQuery"
-        style="width: 100%"
         size="large"
-        placeholder="Search by name or number"
+        placeholder="Search name or #"
+        aria-label="Search Pokémon"
         clearable
         @input="handleChangeSearchQuery"
-      />
+      >
+        <template #prefix>
+          <AppIcon name="search" />
+        </template>
+      </el-input>
     </div>
-  </div>
+  </header>
 </template>
 
 <script setup lang="ts">
@@ -45,6 +73,7 @@ import { useFilterQueriesStore } from '@/stores/filterQueries'
 import { useLayoutStore } from '@/stores/userPreferences/layout'
 import { getPokedexGroupConfig } from '@/constants/referenceData'
 import { debounce } from '@/utils/helpers'
+import AppIcon from '@/components/atoms/AppIcon.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -65,6 +94,8 @@ const navbarTitle = computed(() => {
   return route.meta.title as string
 })
 
+const isDetailRoute = computed(() => route.name === 'GameDexDetail')
+
 const isDexRoute = computed(() => {
   return route.name === 'NationalDex' || route.name === 'GameDexDetail'
 })
@@ -73,7 +104,7 @@ const isDexRoute = computed(() => {
 // METHODS
 // ******************************
 const handleClickAdvancedFilters = () => {
-  bottomDrawerStore.openDrawer('advanced-filters', '100%')
+  bottomDrawerStore.openDrawer('advanced-filters', '85%')
 }
 const handleChangeSearchQuery = debounce(() => {
   filterQueriesStore.setSearchQuery(searchQuery.value)
@@ -85,6 +116,10 @@ const handleChangeLayoutType = () => {
 
 const navigateToHome = () => {
   router.replace('/')
+}
+
+const navigateToGames = () => {
+  router.replace('/game-dex')
 }
 
 // Clear search query when switching between dex views
@@ -107,47 +142,84 @@ onBeforeUnmount(() => {
 <style lang="scss" scoped>
 .navbar {
   width: 100%;
-  background-color: $NavbarBg;
-  color: $TextPrimary;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 10px 10px 15px;
-  border-bottom-left-radius: 10px;
-  border-bottom-right-radius: 10px;
-  &__top {
+  background-color: $Surface0;
+
+  &__bar {
     display: flex;
-    justify-content: space-between;
     align-items: center;
+    gap: $Space2;
+    min-height: calc(#{$SizeAppbar} + env(safe-area-inset-top));
+    padding: env(safe-area-inset-top) $Space2 0;
+    background-color: $Accent;
+    color: $OnAccent;
+    border-bottom: $SizeSeam solid $Seam;
+    transition: background-color $DurBase $EaseOut;
   }
-  &__bottom {
-    @extend %center;
-    gap: 10px;
+
+  &__title {
+    flex: 1;
+    min-width: 0;
+    @include text-title;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+
+    &--inset {
+      padding-left: $Space2;
+    }
   }
-  transition: background-color 0.5s ease;
-}
-.title-container {
-  @extend %center;
-  gap: 15px;
-}
-.icon-container {
-  display: flex;
-  align-items: center;
-}
-.icon {
-  font-size: 30px;
-  color: black;
-  cursor: pointer;
-  background-color: $SystemWhite;
-  border-radius: 10px;
-  padding: 5px;
-  margin-left: 10px;
+
+  &__search {
+    padding: $Space3 $Space4 $Space1;
+
+    :deep(.el-input__wrapper) {
+      min-height: $SizeTap;
+      padding: 0 $Space3;
+      border-radius: $RadiusMd;
+      background-color: $Surface2;
+      box-shadow: inset 0 0 0 1px $BorderStrong;
+    }
+
+    :deep(.el-input__wrapper.is-focus) {
+      box-shadow: inset 0 0 0 1px $BorderStrong;
+      outline: 2px solid $Focus;
+      outline-offset: 2px;
+    }
+
+    :deep(.el-input__inner) {
+      @include text-body;
+      color: $Ink;
+
+      &::placeholder {
+        color: $InkMuted;
+      }
+    }
+
+    :deep(.el-input__prefix),
+    :deep(.el-input__suffix),
+    :deep(.el-input__clear) {
+      color: $InkMuted;
+    }
+  }
 }
 
-%center {
-  display: flex;
-  justify-content: center;
-  align-items: center;
+.icon-btn {
+  display: grid;
+  place-items: center;
+  width: $SizeTap;
+  height: $SizeTap;
+  flex-shrink: 0;
+  border-radius: $RadiusPill;
+  color: inherit;
+
+  &:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -4px;
+  }
+
+  &:active {
+    background-color: $AccentPressed;
+  }
 }
 </style>

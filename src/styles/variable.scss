@@ -1,91 +1,152 @@
 // ******************************
-// DEFINE COLORs
+// SCSS ALIASES FOR DESIGN TOKENS
+// Auto-injected into every SCSS block (vite.config.ts). Emits no CSS itself:
+// the custom properties live in tokens.scss, imported once from main.ts.
 // ******************************
-:root {
-  // DEFINE COLOR VARIABLES
-  --system-white: #e0e0e0;
-  --system-black: #1a1a1a; // Darkest
-  --system-dark-charcoal: #2a2a2a; // Medium
-  --system-medium-gray: #4a4a4a; // Lightest
-  --system-dark-blue: #1e2130;
-  --system-dark-purple: #1a1520;
 
-  --system-pokeball-red: #ff0000;
-  --system-greatball-blue: #0063c5;
-  --system-masterball-purple: #7e308e;
+// Surfaces & ink (follow data-theme: dark | light)
+$Surface0: var(--surface-0);
+$Surface1: var(--surface-1);
+$Surface2: var(--surface-2);
+$Border: var(--border);
+$BorderStrong: var(--border-strong);
+$Ink: var(--ink);
+$InkMuted: var(--ink-muted);
 
-  // Semantic UI tokens
-  --text-muted: #9e9e9e;
-  --settings-divider: rgba(255, 255, 255, 0.08);
-  --danger-color: #e5484d;
-  --danger-soft: rgba(229, 72, 77, 0.14);
-  --danger-border: rgba(229, 72, 77, 0.5);
-  --success-color: #30a46c;
-  --success-soft: rgba(48, 164, 108, 0.18);
-  --shiny-gold: #f5c451;
-
-  // Default Theme (Pokeball)
-  --navbar-bg: var(--system-pokeball-red);
-  --accent-soft: rgba(255, 0, 0, 0.16);
-  --footer-bg: var(--system-white);
-  --text-primary: var(--system-white);
-  --bg-primary: var(--system-black);
-  --pokemon-card-bg: var(--system-dark-charcoal);
-  --pokemon-card-border: var(--system-medium-gray);
-  --pokemon-card-text: var(--system-white);
-}
-
-// ******************************
-// THEMES
-// ******************************
-[data-theme='greatball'] {
-  --navbar-bg: var(--system-greatball-blue);
-  --accent-soft: rgba(0, 99, 197, 0.22);
-  --footer-bg: var(--system-white);
-  --text-primary: var(--system-white);
-  --bg-primary: var(--system-black);
-  --pokemon-card-bg: var(--system-dark-blue);
-  --pokemon-card-border: var(--system-medium-gray);
-  --pokemon-card-text: var(--system-white);
-}
-
-[data-theme='masterball'] {
-  --navbar-bg: var(--system-masterball-purple);
-  --accent-soft: rgba(126, 48, 142, 0.24);
-  --footer-bg: var(--system-white);
-  --text-primary: var(--system-white);
-  --bg-primary: var(--system-black);
-  --pokemon-card-bg: var(--system-dark-purple);
-  --pokemon-card-border: var(--system-medium-gray);
-  --pokemon-card-text: var(--system-white);
-}
-
-// ******************************
-// SCSS Variables
-// ******************************
-$BgPrimary: var(--bg-primary);
-$NavbarBg: var(--navbar-bg);
+// Ball accent (follow data-ball)
+$Accent: var(--accent);
+$AccentPressed: var(--accent-pressed);
+$OnAccent: var(--on-accent);
+$AccentInk: var(--accent-ink);
 $AccentSoft: var(--accent-soft);
-$FooterBg: var(--footer-bg);
-$TextPrimary: var(--text-primary);
-$TextMuted: var(--text-muted);
-$SettingsDivider: var(--settings-divider);
-$DangerColor: var(--danger-color);
-$DangerSoft: var(--danger-soft);
-$DangerBorder: var(--danger-border);
-$SuccessColor: var(--success-color);
-$SuccessSoft: var(--success-soft);
-$ShinyGold: var(--shiny-gold);
-$PokemonCardBg: var(--pokemon-card-bg);
-$PokemonCardBorder: var(--pokemon-card-border);
-$PokemonCardText: var(--pokemon-card-text);
+$BallTrim: var(--ball-trim);
+$BallBand: var(--ball-band);
+$OnBand: var(--on-band);
+$Seam: var(--seam);
 
-$SystemWhite: var(--system-white);
-$SystemBlack: var(--system-black);
-$SystemDarkCharcoal: var(--system-dark-charcoal);
-$SystemMediumGray: var(--system-medium-gray);
-$SystemDarkBlue: var(--system-dark-blue);
-$SystemDarkPurple: var(--system-dark-purple);
-$SystemPokeballRed: var(--system-pokeball-red);
-$SystemGreatballBlue: var(--system-greatball-blue);
-$SystemMasterballPurple: var(--system-masterball-purple);
+// Semantic
+$Shiny: var(--shiny);
+$OnShiny: var(--on-shiny);
+$ShinyInk: var(--shiny-ink);
+$Success: var(--success);
+$SuccessSoft: var(--success-soft);
+$Danger: var(--danger);
+$DangerFill: var(--danger-fill);
+$OnDanger: var(--on-danger);
+$DangerSoft: var(--danger-soft);
+$Scrim: var(--scrim);
+$Focus: var(--focus);
+
+// Elevation
+$ShadowRaised: var(--shadow-raised);
+$ShadowOverlay: var(--shadow-overlay);
+
+// Spacing
+$Space1: var(--space-1);
+$Space2: var(--space-2);
+$Space3: var(--space-3);
+$Space4: var(--space-4);
+$Space5: var(--space-5);
+$Space6: var(--space-6);
+$Space7: var(--space-7);
+
+// Radius
+$RadiusSm: var(--radius-sm);
+$RadiusMd: var(--radius-md);
+$RadiusLg: var(--radius-lg);
+$RadiusSheet: var(--radius-sheet);
+$RadiusPill: var(--radius-pill);
+
+// Sizes
+$SizeTap: var(--size-tap);
+$SizeAppbar: var(--size-appbar);
+$SizeTabbar: var(--size-tabbar);
+$SizeSeam: var(--size-seam);
+
+// Type families
+$FontDisplay: var(--font-display);
+$FontSans: var(--font-sans);
+$FontMono: var(--font-mono);
+
+// Motion
+$EaseOut: var(--ease-out);
+$DurFast: var(--dur-fast);
+$DurBase: var(--dur-base);
+$DurSheet: var(--dur-sheet);
+
+// ******************************
+// TYPE STYLES (tokens.json type.groups)
+// ******************************
+@mixin text-display {
+  font-family: $FontDisplay;
+  font-size: 32px;
+  line-height: 36px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+}
+@mixin text-title {
+  font-family: $FontDisplay;
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 600;
+}
+@mixin text-stat {
+  font-family: $FontDisplay;
+  font-size: 28px;
+  line-height: 32px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+@mixin text-heading {
+  font-family: $FontSans;
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 600;
+}
+@mixin text-body {
+  font-family: $FontSans;
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 400;
+}
+@mixin text-label {
+  font-family: $FontSans;
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 600;
+}
+@mixin text-caption {
+  font-family: $FontSans;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+}
+@mixin text-dex-number {
+  font-family: $FontMono;
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+@mixin text-overline {
+  @include text-label;
+  color: $InkMuted;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+}
+
+// Focus ring: 2px solid, 2px offset (README: Focus and accessibility)
+@mixin focus-ring {
+  &:focus-visible {
+    outline: 2px solid $Focus;
+    outline-offset: 2px;
+  }
+}
+
+@mixin pressable {
+  -webkit-tap-highlight-color: transparent;
+  transition: transform $DurFast $EaseOut;
+  &:active {
+    transform: scale(0.97);
+  }
+}

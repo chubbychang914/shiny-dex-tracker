@@ -20,7 +20,7 @@
           for="trainer-name-input"
           class="trainer-card__label"
         >
-          Trainer Name
+          Trainer name
         </label>
         <input
           id="trainer-name-input"
@@ -39,7 +39,7 @@
       v-if="isAvatarPickerOpen"
       class="trainer-card__picker"
     >
-      <span class="trainer-card__picker-label">Choose Starter Avatar</span>
+      <span class="trainer-card__picker-label">Choose starter avatar</span>
       <div class="trainer-card__avatar-grid">
         <button
           v-for="avatar in avatarOptions"
@@ -66,9 +66,9 @@
         </span>
       </div>
       <div class="trainer-card__stat">
-        <span class="trainer-card__stat-label">Unique ★</span>
+        <span class="trainer-card__stat-label">Unique shinies</span>
         <span class="trainer-card__stat-value trainer-card__stat-value--shiny">
-          {{ caughtPokemonStore.totalUniqueCaught }} Caught
+          {{ caughtPokemonStore.totalUniqueCaught }}
         </span>
       </div>
     </div>
@@ -142,33 +142,29 @@ watch(
 
 <style lang="scss" scoped>
 .trainer-card {
-  background-color: $PokemonCardBg;
-  border: 1px solid $PokemonCardBorder;
-  border-radius: 16px;
-  padding: 16px;
+  background-color: $Surface1;
+  border-radius: $RadiusLg;
+  padding: $Space4;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  transition:
-    background-color 0.3s ease,
-    border-color 0.3s ease;
+  gap: $Space4;
 
   &__top {
     display: flex;
     align-items: center;
-    gap: 14px;
+    gap: $Space3;
   }
 
   &__avatar-btn {
     position: relative;
     width: 60px;
     height: 60px;
-    border-radius: 14px;
+    border-radius: $RadiusPill;
     overflow: hidden;
     flex-shrink: 0;
-    border: 2px solid $NavbarBg;
-    background-color: $BgPrimary;
-    transition: border-color 0.3s ease;
+    box-shadow: 0 0 0 $SizeSeam $Accent;
+    background-color: $Surface0;
+    @include focus-ring;
 
     img {
       width: 100%;
@@ -179,14 +175,14 @@ watch(
 
   &__avatar-edit {
     position: absolute;
+    left: 0;
     right: 0;
     bottom: 0;
-    padding: 1px 5px;
-    font-size: 0.65rem;
-    font-weight: 600;
-    background-color: rgba(0, 0, 0, 0.78);
-    color: #ffffff;
-    border-top-left-radius: 6px;
+    padding: 1px 0 3px;
+    font: 600 10px/12px $FontSans;
+    text-align: center;
+    background-color: $Accent;
+    color: $OnAccent;
   }
 
   &__identity {
@@ -194,69 +190,57 @@ watch(
     min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: $Space1;
   }
 
   &__label {
-    font-size: 0.7rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: $TextMuted;
+    @include text-overline;
   }
 
   &__input {
     width: 100%;
-    padding: 6px 10px;
-    border-radius: 10px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    background-color: rgba(0, 0, 0, 0.28);
-    color: $TextPrimary;
-    font-size: 0.95rem;
-    font-weight: 600;
-
-    &:focus {
-      outline: none;
-      border-color: $NavbarBg;
-    }
+    min-height: $SizeTap;
+    padding: 0 $Space3;
+    border-radius: $RadiusMd;
+    border: 0;
+    box-shadow: inset 0 0 0 1px $BorderStrong;
+    background-color: $Surface2;
+    color: $Ink;
+    @include text-heading;
+    @include focus-ring;
   }
 
   &__picker {
-    padding-top: 12px;
-    border-top: 1px solid $SettingsDivider;
+    padding-top: $Space3;
+    border-top: 1px solid $Border;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: $Space2;
   }
 
   &__picker-label {
-    font-size: 0.75rem;
-    color: $TextMuted;
+    @include text-caption;
+    color: $InkMuted;
   }
 
   &__avatar-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 10px;
+    gap: $Space2;
   }
 
   &__avatar-option {
     aspect-ratio: 1 / 1;
-    border-radius: 12px;
+    border-radius: $RadiusMd;
     overflow: hidden;
-    border: 2px solid rgba(255, 255, 255, 0.12);
-    opacity: 0.65;
-    transition:
-      opacity 0.15s ease,
-      border-color 0.2s ease,
-      transform 0.1s ease;
-
-    &:active {
-      transform: scale(0.95);
-    }
+    box-shadow: inset 0 0 0 1px $Border;
+    opacity: 0.6;
+    transition: opacity $DurFast $EaseOut;
+    @include pressable;
+    @include focus-ring;
 
     &--active {
-      border-color: $NavbarBg;
+      box-shadow: 0 0 0 2px $AccentInk;
       opacity: 1;
     }
 
@@ -270,32 +254,30 @@ watch(
   &__stats {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
+    gap: $Space2;
   }
 
   &__stat {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 9px 12px;
-    border-radius: 12px;
-    background-color: rgba(0, 0, 0, 0.28);
-    border: 1px solid rgba(255, 255, 255, 0.06);
+    flex-direction: column;
+    gap: 2px;
+    padding: $Space3;
+    border-radius: $RadiusMd;
+    background-color: $Surface2;
   }
 
   &__stat-label {
-    font-size: 0.78rem;
-    color: $TextMuted;
+    @include text-caption;
+    color: $InkMuted;
   }
 
   &__stat-value {
-    font-size: 0.82rem;
-    font-weight: 700;
+    @include text-heading;
     font-variant-numeric: tabular-nums;
-    color: $TextPrimary;
+    color: $Ink;
 
     &--shiny {
-      color: $ShinyGold;
+      color: $ShinyInk;
     }
   }
 }

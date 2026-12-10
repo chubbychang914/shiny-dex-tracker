@@ -185,7 +185,7 @@ onBeforeUnmount(() => {
 .dex-layout {
   width: 100%;
   height: 100%;
-  padding: 10px;
+  padding: $Space2 $Space4 0;
   overflow: hidden;
 }
 
@@ -193,18 +193,18 @@ onBeforeUnmount(() => {
   width: 100%;
   max-height: 100%;
   display: grid;
-  padding-bottom: 40px;
+  padding-bottom: $Space6;
   overflow-y: auto;
   justify-items: stretch;
 
   &.three-row-layout {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 10px;
+    gap: $Space2;
   }
 
   &.six-row-layout {
     grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 5px;
+    gap: $Space1;
   }
 
   &__inner {

@@ -3,94 +3,48 @@
     <AppearancePreviewCard />
 
     <SettingsRow
-      title="Poké Ball Theme"
-      badge="3 themes"
+      title="Mode"
+      description="System follows your device setting"
       stacked
     >
-      <div class="theme-grid">
+      <SettingsSegmentedControl
+        :model-value="themeStore.themeMode"
+        :options="modeOptions"
+        @update:model-value="themeStore.setThemeMode"
+      />
+    </SettingsRow>
+
+    <SettingsRow
+      title="Poké Ball"
+      :badge="`${BALL_THEMES.length} balls`"
+      stacked
+    >
+      <div
+        class="theme-grid"
+        role="radiogroup"
+        aria-label="Poké Ball"
+      >
         <button
-          v-for="theme in themeOptions"
-          :key="theme.value"
+          v-for="ball in BALL_THEMES"
+          :key="ball.id"
           type="button"
+          role="radio"
           class="theme-swatch"
-          :class="{ 'theme-swatch--active': themeStore.currentTheme === theme.value }"
-          :aria-pressed="themeStore.currentTheme === theme.value"
-          @click="themeStore.setTheme(theme.value)"
+          :class="{ 'theme-swatch--active': themeStore.currentTheme === ball.id }"
+          :aria-checked="themeStore.currentTheme === ball.id"
+          @click="themeStore.setTheme(ball.id)"
         >
-          <svg
-            viewBox="0 0 40 40"
-            class="theme-swatch__ball"
-            aria-hidden="true"
-          >
-            <circle
-              cx="20"
-              cy="20"
-              r="18"
-              fill="#E6E6E6"
-              stroke="#111111"
-              stroke-width="2"
-            />
-            <path
-              d="M2 20 A18 18 0 0 1 38 20 Z"
-              :fill="theme.color"
-              stroke="#111111"
-              stroke-width="2"
-            />
-            <template v-if="theme.value === 'greatball'">
-              <path
-                d="M9 11 L15 16"
-                stroke="#E53935"
-                stroke-width="3"
-                stroke-linecap="round"
-              />
-              <path
-                d="M31 11 L25 16"
-                stroke="#E53935"
-                stroke-width="3"
-                stroke-linecap="round"
-              />
-            </template>
-            <template v-if="theme.value === 'masterball'">
-              <circle
-                cx="12"
-                cy="14"
-                r="3.5"
-                fill="#E969A9"
-              />
-              <circle
-                cx="28"
-                cy="14"
-                r="3.5"
-                fill="#E969A9"
-              />
-            </template>
-            <rect
-              x="2"
-              y="18"
-              width="36"
-              height="4"
-              fill="#1A1A1A"
-            />
-            <circle
-              cx="20"
-              cy="20"
-              r="6"
-              fill="#1A1A1A"
-            />
-            <circle
-              cx="20"
-              cy="20"
-              r="3.5"
-              fill="#F5F5F5"
-            />
-          </svg>
-          <span class="theme-swatch__name">{{ theme.name }}</span>
+          <BallMark
+            :ball="ball.id"
+            :size="40"
+          />
+          <span class="theme-swatch__name">{{ ball.name }}</span>
         </button>
       </div>
     </SettingsRow>
 
     <SettingsRow
-      title="Sprite Style"
+      title="Sprite style"
       description="Choose how shiny sprites render on Dex cards"
       stacked
     >
@@ -111,7 +65,7 @@
     </SettingsRow>
 
     <SettingsRow
-      title="Default Grid"
+      title="Default grid"
       description="Saved across reloads"
     >
       <SettingsSegmentedControl
@@ -122,8 +76,8 @@
     </SettingsRow>
 
     <SettingsRow
-      title="Dim Uncaught Pokémon"
-      description="Muted HOME-style look for unregistered entries"
+      title="Dim uncaught Pokémon"
+      description="Grey out Pokémon you haven't caught so your shinies stand out"
     >
       <SettingsToggle
         :model-value="userPreferencesStore.uncaughtCardStyle === 'dimmed'"
@@ -133,7 +87,7 @@
     </SettingsRow>
 
     <SettingsRow
-      title="Show Card Labels"
+      title="Show card labels"
       description="Display Dex # and name on 3-column cards"
     >
       <SettingsToggle
@@ -154,7 +108,9 @@ import SettingsRow from '@/components/molecules/settings/SettingsRow.vue'
 import SettingsToggle from '@/components/molecules/settings/SettingsToggle.vue'
 import SettingsSegmentedControl from '@/components/molecules/settings/SettingsSegmentedControl.vue'
 import AppearancePreviewCard from '@/components/molecules/settings/AppearancePreviewCard.vue'
-import type { GridLayoutType, SpriteType, Theme } from '@/types'
+import BallMark from '@/components/atoms/BallMark.vue'
+import { BALL_THEMES, THEME_MODES } from '@/constants/referenceData'
+import type { GridLayoutType, SpriteType, ThemeMode } from '@/types'
 
 const themeStore = useThemeStore()
 const layoutStore = useLayoutStore()
@@ -163,11 +119,10 @@ const userPreferencesStore = useUserPreferencesStore()
 // ******************************
 // STATIC OPTIONS
 // ******************************
-const themeOptions: { name: string; value: Theme; color: string }[] = [
-  { name: 'Pokéball', value: 'pokeball', color: '#FF0000' },
-  { name: 'Greatball', value: 'greatball', color: '#0063C5' },
-  { name: 'Masterball', value: 'masterball', color: '#7E308E' }
-]
+const modeOptions: { value: ThemeMode; label: string }[] = THEME_MODES.map((mode) => ({
+  value: mode.id,
+  label: mode.name
+}))
 
 const spriteStyleOptions: { value: SpriteType; label: string; description: string }[] = [
   { value: 'home', label: 'HOME 3D', description: 'Clean 3D render' },
@@ -192,51 +147,39 @@ const handleToggleDimUncaught = (dimmed: boolean) => {
 <style lang="scss" scoped>
 .theme-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  gap: $Space2;
 }
 
 .theme-swatch {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 12px 8px;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background-color: rgba(0, 0, 0, 0.25);
-  color: $TextMuted;
-  transition:
-    background-color 0.2s ease,
-    border-color 0.2s ease,
-    color 0.2s ease,
-    transform 0.1s ease;
-
-  &:active {
-    transform: scale(0.96);
-  }
+  display: grid;
+  justify-items: center;
+  gap: $Space2;
+  padding: $Space3 $Space1;
+  border-radius: $RadiusMd;
+  border: 1px solid $Border;
+  background-color: $Surface0;
+  color: $Ink;
+  @include pressable;
+  @include focus-ring;
 
   &--active {
+    border-color: $AccentInk;
+    box-shadow: inset 0 0 0 1px $AccentInk;
     background-color: $AccentSoft;
-    border-color: $NavbarBg;
-    color: #ffffff;
-  }
-
-  &__ball {
-    width: 34px;
-    height: 34px;
   }
 
   &__name {
-    font-size: 0.8rem;
+    @include text-caption;
     font-weight: 600;
+    text-align: center;
   }
 }
 
 .sprite-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: $Space2;
 }
 
 .option-card {
@@ -244,39 +187,28 @@ const handleToggleDimUncaught = (dimmed: boolean) => {
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background-color: rgba(0, 0, 0, 0.25);
-  color: $TextPrimary;
+  padding: $Space3;
+  border-radius: $RadiusMd;
+  border: 1px solid $Border;
+  background-color: $Surface0;
+  color: $Ink;
   text-align: left;
-  transition:
-    background-color 0.2s ease,
-    border-color 0.2s ease,
-    transform 0.1s ease;
-
-  &:active {
-    transform: scale(0.97);
-  }
+  @include pressable;
+  @include focus-ring;
 
   &--active {
+    border-color: $AccentInk;
+    box-shadow: inset 0 0 0 1px $AccentInk;
     background-color: $AccentSoft;
-    border-color: $NavbarBg;
-    color: #ffffff;
   }
 
   &__title {
-    font-size: 0.82rem;
-    font-weight: 700;
+    @include text-label;
   }
 
   &__desc {
-    font-size: 0.72rem;
-    color: $TextMuted;
-
-    .option-card--active & {
-      color: rgba(255, 255, 255, 0.82);
-    }
+    @include text-caption;
+    color: $InkMuted;
   }
 }
 </style>

@@ -29,39 +29,31 @@ defineProps<{
 .settings-section {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: $Space2;
 
   &__header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0 4px;
+    padding: 0 $Space4;
   }
 
   &__title {
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: $TextMuted;
+    @include text-overline;
   }
 
   &__subtitle {
-    font-size: 0.75rem;
-    color: $TextMuted;
+    @include text-caption;
+    color: $InkMuted;
   }
 
   &__card {
-    background-color: $PokemonCardBg;
-    border: 1px solid $PokemonCardBorder;
-    border-radius: 16px;
+    background-color: $Surface1;
+    border-radius: $RadiusLg;
     overflow: hidden;
-    transition:
-      background-color 0.3s ease,
-      border-color 0.3s ease;
 
     :deep(> *:not(:first-child)) {
-      border-top: 1px solid $SettingsDivider;
+      border-top: 1px solid $Border;
     }
   }
 }

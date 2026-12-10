@@ -1,7 +1,7 @@
 <template>
-  <SettingsSection title="Pokémon HOME Rules">
+  <SettingsSection title="Pokémon HOME rules">
     <SettingsRow
-      title="Auto-Sync to National Dex"
+      title="Auto-sync to National Dex"
       description="Catching in any game also registers National Dex"
     >
       <SettingsToggle
@@ -12,7 +12,7 @@
     </SettingsRow>
 
     <SettingsRow
-      title="HOME Strict Dex Count"
+      title="HOME strict dex count"
       :description="homeStrictDescription"
     >
       <SettingsToggle
@@ -23,7 +23,7 @@
     </SettingsRow>
 
     <SettingsRow
-      title="Confirm Before Uncatching"
+      title="Confirm before un-catching"
       description="Prevents accidental taps while scrolling"
     >
       <SettingsToggle
@@ -34,7 +34,7 @@
     </SettingsRow>
 
     <SettingsRow
-      title="Visible Games"
+      title="Visible games"
       description="Hide Switch titles you don't track"
       :badge="`${visibleGamesCount} / ${GAME_GROUP_LIST.length} shown`"
       stacked
@@ -58,12 +58,12 @@
             />
           </span>
           <span class="game-chip__name">{{ game.displayName }}</span>
-          <span
+          <AppIcon
+            v-if="!userPreferencesStore.isGameGroupHidden(game.group)"
             class="game-chip__check"
-            aria-hidden="true"
-          >
-            {{ userPreferencesStore.isGameGroupHidden(game.group) ? '' : '✓' }}
-          </span>
+            name="check"
+            :size="16"
+          />
         </button>
       </div>
     </SettingsRow>
@@ -71,6 +71,7 @@
 </template>
 
 <script setup lang="ts">
+import AppIcon from '@/components/atoms/AppIcon.vue'
 import { computed } from 'vue'
 import { GAME_GROUP_LIST, GAME_ICONS } from '@/constants/referenceData'
 import { useUserPreferencesStore } from '@/stores/userPreferences/settings'
@@ -98,34 +99,32 @@ const homeStrictDescription = computed(() => {
 .games-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: $Space2;
 }
 
 .game-chip {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 9px 10px;
-  border-radius: 12px;
-  border: 1px solid $NavbarBg;
+  gap: $Space2;
+  min-height: $SizeTap;
+  padding: 0 $Space3;
+  border-radius: $RadiusSm;
+  border: 1px solid $AccentInk;
   background-color: $AccentSoft;
-  color: #ffffff;
+  color: $AccentInk;
   text-align: left;
-  transition:
-    opacity 0.2s ease,
-    background-color 0.2s ease,
-    border-color 0.2s ease,
-    transform 0.1s ease;
-
-  &:active {
-    transform: scale(0.97);
-  }
+  @include pressable;
+  @include focus-ring;
 
   &--hidden {
-    background-color: rgba(0, 0, 0, 0.22);
-    border-color: rgba(255, 255, 255, 0.1);
-    color: $TextMuted;
-    opacity: 0.55;
+    background-color: transparent;
+    border-color: $BorderStrong;
+    color: $InkMuted;
+
+    .game-chip__icons {
+      opacity: 0.5;
+      filter: grayscale(1);
+    }
   }
 
   &__icons {
@@ -144,19 +143,10 @@ const homeStrictDescription = computed(() => {
   &__name {
     flex: 1;
     min-width: 0;
-    font-size: 0.78rem;
-    font-weight: 600;
+    @include text-label;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-  }
-
-  &__check {
-    font-size: 0.78rem;
-    font-weight: 700;
-    width: 14px;
-    text-align: center;
-    flex-shrink: 0;
   }
 }
 </style>

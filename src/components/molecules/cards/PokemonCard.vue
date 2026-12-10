@@ -2,6 +2,10 @@
   <div class="pokemon-card-container">
     <div
       class="pokemon-card"
+      role="button"
+      tabindex="0"
+      :aria-pressed="isCaught"
+      :aria-label="`${singlePokemonData.displayName}, #${displayDexNumber}`"
       :class="{
         'is-caught': isCaught,
         'is-dimmed-uncaught': isDimmedUncaught,
@@ -9,6 +13,8 @@
         'card-layout-mini': layoutType === 'mini' || !showLabels
       }"
       @click="handleToggleCaughtStatus"
+      @keydown.enter.prevent="handleToggleCaughtStatus"
+      @keydown.space.prevent="handleToggleCaughtStatus"
     >
       <div class="slide-in top"></div>
       <div class="slide-in bottom"></div>
@@ -90,7 +96,8 @@ const isDimmedUncaught = computed(() => {
 })
 
 const displayDexNumber = computed(() => {
-  return getEntryDexNumber(props.singlePokemonData, props.pokedexName)
+  // Dex numbers are always 4 digits (design system: dex-number)
+  return String(getEntryDexNumber(props.singlePokemonData, props.pokedexName)).padStart(4, '0')
 })
 
 const pokemonCardImage = computed(() => {
@@ -101,14 +108,13 @@ const pokemonCardImage = computed(() => {
 
 const nameFontSize = computed(() => {
   const length = props.singlePokemonData.displayName.length
-  if (length > 20) {
-    return '0.7rem'
-  } else if (length > 15) {
-    return '0.8rem'
+  // label (13px) shrinking to caption sizes for long names, then ellipsis
+  if (length > 15) {
+    return '11px'
   } else if (length > 10) {
-    return '0.9rem'
+    return '12px'
   }
-  return '1rem'
+  return '13px'
 })
 
 // ******************************
@@ -137,12 +143,9 @@ const handleImageError = () => {
 </script>
 
 <style lang="scss" scoped>
-$borderRadius: 10px;
 .pokemon-card-container {
   width: 100%;
   height: 100%;
-  overflow: hidden;
-  border-radius: $borderRadius;
 }
 
 .pokemon-card {
@@ -151,12 +154,19 @@ $borderRadius: 10px;
   height: 100%;
   display: grid;
   overflow: hidden;
-  border-radius: $borderRadius;
-  border: 1px solid $PokemonCardBorder;
-  background-color: $PokemonCardBg;
+  border-radius: $RadiusMd;
+  border: 1px solid $Border;
+  background-color: $Surface1;
+  color: $Ink;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  @include focus-ring;
 
   .dexNum {
-    color: $PokemonCardText;
+    @include text-dex-number;
+    color: $InkMuted;
+    transition: color $DurBase $EaseOut;
   }
 
   &.card-layout-default {
@@ -171,25 +181,33 @@ $borderRadius: 10px;
   &__body,
   &__footer {
     width: 100%;
+    min-height: 0;
     position: relative;
     z-index: 2;
   }
 
   &__header {
     display: flex;
-    justify-content: space-between;
     align-items: center;
-    padding: 0 5px;
+    padding: 0 $Space2;
   }
 
   &__body {
-    padding: 10px;
+    padding: $Space1 $Space2;
     @extend %center;
   }
 
   &__footer {
-    transition: color 0.3s ease;
+    @include text-label;
+    padding: 0 $Space1;
+    transition: color $DurBase $EaseOut;
     @extend %center;
+
+    span {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
   }
 
   .slide-in {
@@ -198,21 +216,20 @@ $borderRadius: 10px;
     z-index: 1;
     width: 100%;
     height: 50%;
-    transition: transform 0.2s ease-out;
-    opacity: 0.8;
+    transition: transform $DurBase $EaseOut;
+
     &.top {
       top: 0;
-      background-color: $NavbarBg;
+      background-color: $Accent;
       transform: translateY(-101%);
-      transform-origin: bottom center;
-      border-bottom: 4px solid $SystemBlack;
+      border-bottom: $SizeSeam solid $Seam;
     }
+
     &.bottom {
       bottom: 0;
-      background-color: $SystemWhite;
+      background-color: $BallBand;
       transform: translateY(101%);
-      transform-origin: top center;
-      border-top: 4px solid $SystemBlack;
+      border-top: $SizeSeam solid $Seam;
     }
   }
 }
@@ -221,27 +238,33 @@ $borderRadius: 10px;
   width: 100%;
   height: 100%;
   @extend %center;
+
   img {
     width: 100%;
     height: 100%;
     object-fit: contain;
     transition:
-      filter 0.3s ease,
-      opacity 0.3s ease;
-    filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.2));
+      filter $DurBase $EaseOut,
+      opacity $DurBase $EaseOut;
   }
 }
 
 .is-dimmed-uncaught {
   .image-container img {
-    filter: grayscale(0.85) brightness(0.65);
+    filter: grayscale(0.85) brightness(0.7);
     opacity: 0.55;
   }
 }
 
 .is-caught {
+  border-color: $Seam;
+
+  .dexNum {
+    color: $OnAccent;
+  }
+
   .pokemon-card__footer {
-    color: $SystemBlack;
+    color: $OnBand;
   }
 
   .slide-in {
@@ -251,9 +274,9 @@ $borderRadius: 10px;
     }
   }
 
+  // Lifts the sprite off the closed ball's halves
   .image-container img {
-    filter: drop-shadow(0 0 5px rgba(0, 0, 0, 0.8));
-    opacity: 1;
+    filter: drop-shadow(0 0 4px rgba(0, 0, 0, 0.55));
   }
 }
 

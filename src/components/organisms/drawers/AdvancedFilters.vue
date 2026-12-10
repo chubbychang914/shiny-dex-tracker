@@ -1,110 +1,132 @@
 <template>
-  <div class="advanced-filters">
-    <div class="main-header-container">
-      <div class="main-header-container__title"></div>
-      <div class="main-header-container__actions">
-        <div
-          class="clear"
-          @click="handleResetAllFilter"
-        >
-          Reset Filter
-        </div>
-        <div
-          class="close"
-          @click="handleCloseFilter"
-        >
-          <el-icon :size="30"><CircleCloseFilled /></el-icon>
-        </div>
-      </div>
+  <section
+    class="advanced-filters"
+    aria-label="Filters"
+  >
+    <div class="sheet-grabber" />
+    <div class="sheet-head">
+      <h2 class="sheet-head__title">Filters</h2>
+      <button
+        type="button"
+        class="icon-btn"
+        aria-label="Close filters"
+        @click="handleCloseFilter"
+      >
+        <AppIcon
+          name="close"
+          :size="24"
+        />
+      </button>
     </div>
-    <div class="main-content-container">
-      <div class="sort-by-container">
-        <div class="sort-by-container__title">Sort By</div>
-        <div class="sort-by-container__content">
-          <div class="custom-radio-group-container">
-            <div
-              v-for="option in sortOptions"
-              :key="option.value"
-              class="custom-radio-button"
-              :class="{ 'custom-radio-button__selected': selectedSortOption === option.value }"
-              @click="handleChangeSortOption(option.value)"
-            >
-              {{ option.label }}
-            </div>
-          </div>
+
+    <div class="sheet-body">
+      <div class="filter-section">
+        <div class="filter-section__title">Sort by</div>
+        <div
+          class="segmented"
+          role="radiogroup"
+          aria-label="Sort by"
+        >
+          <button
+            v-for="option in sortOptions"
+            :key="option.value"
+            type="button"
+            role="radio"
+            class="segmented__option"
+            :class="{ 'segmented__option--active': selectedSortOption === option.value }"
+            :aria-checked="selectedSortOption === option.value"
+            @click="handleChangeSortOption(option.value)"
+          >
+            {{ option.label }}
+          </button>
         </div>
       </div>
-      <div class="region-container">
-        <div class="region-container__title">
-          <span>Origin Regions</span>
-          <span
+
+      <div class="filter-section">
+        <div class="filter-section__title">
+          <span>Origin region</span>
+          <button
             v-show="selectedRegions.length"
-            class="clear-all-btn"
+            type="button"
+            class="text-btn"
             @click="handlePartialClear('regions')"
-            >Clear all</span
           >
+            Clear
+          </button>
         </div>
-        <div class="region-container__content">
-          <div
+        <div class="chips">
+          <button
             v-for="region in allRegions"
             :key="region.value"
-            class="region-container__item"
-            :class="{ 'region-selected': selectedRegions.includes(region.value) }"
+            type="button"
+            class="chip"
+            :class="{ 'chip--selected': selectedRegions.includes(region.value) }"
+            :aria-pressed="selectedRegions.includes(region.value)"
             @click="handleSelectRegion(region.value)"
           >
+            <AppIcon
+              v-if="selectedRegions.includes(region.value)"
+              name="check"
+              :size="16"
+            />
             {{ region.label }}
-          </div>
+          </button>
         </div>
       </div>
-      <div class="type-container">
-        <div class="type-container__title">
-          <span>Types</span>
-          <span
+
+      <div class="filter-section">
+        <div class="filter-section__title">
+          <span>Type</span>
+          <button
             v-show="selectedTypes.length"
-            class="clear-all-btn"
+            type="button"
+            class="text-btn"
             @click="handlePartialClear('types')"
-            >Clear all</span
           >
+            Clear
+          </button>
         </div>
-        <div class="type-container__content">
-          <div
+        <div class="type-grid">
+          <button
             v-for="type in allTypes"
             :key="type"
-            class="image-container"
-            :class="{ 'image-container__selected': selectedTypes.includes(type) }"
+            type="button"
+            class="type-option"
+            :class="{ 'type-option--selected': selectedTypes.includes(type) }"
+            :aria-pressed="selectedTypes.includes(type)"
+            :aria-label="capitalizeFirstLetter(type)"
+            @click="handleSelectType(type)"
           >
             <img
               :src="getTypeIcon(type)"
-              :alt="`${type}-type-icon`"
-              @click="handleSelectType(type)"
+              alt=""
             />
-          </div>
+            <AppIcon
+              v-if="selectedTypes.includes(type)"
+              class="type-option__check"
+              name="check"
+              :size="14"
+            />
+          </button>
         </div>
       </div>
     </div>
-    <div class="main-footer-container">
-      <div class="apply-button-container">
-        <BaseButton
-          btnSize="large"
-          btnColor="blue"
-          btnText="Apply Filter"
-          @onClick="handleApplyFilter"
-        >
-          <template #icon>
-            <el-icon
-              class="apply-icon"
-              :size="30"
-              ><Check
-            /></el-icon>
-          </template>
-        </BaseButton>
-      </div>
+
+    <div class="sheet-foot">
+      <BaseButton @click="handleResetAllFilter">Reset</BaseButton>
+      <BaseButton
+        variant="primary"
+        @click="handleApplyFilter"
+      >
+        Apply filters
+      </BaseButton>
     </div>
-  </div>
+  </section>
 </template>
 
 <script setup lang="ts">
 import BaseButton from '@/components/atoms/BaseButton.vue'
+import AppIcon from '@/components/atoms/AppIcon.vue'
 import { computed, ref, nextTick, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useBottomDrawerStore } from '@/stores/bottomDrawer'
@@ -134,8 +156,8 @@ const selectedTypes = ref<string[]>([])
 const dexName = computed(() => (route.params.pokedexName as string) || 'national')
 
 const sortOptions: { value: SortOption; label: string }[] = [
-  { value: 'number-asc', label: 'Num ⤴' },
-  { value: 'number-desc', label: 'Num ⤵' },
+  { value: 'number-asc', label: '# 1–9' },
+  { value: 'number-desc', label: '# 9–1' },
   { value: 'name-asc', label: 'A-Z' },
   { value: 'name-desc', label: 'Z-A' }
 ]
@@ -242,205 +264,171 @@ watch(
 </script>
 
 <style lang="scss" scoped>
-$headerHeight: 60px;
-$footerHeight: 60px;
-$titleFontSize: 1.2rem;
-
 .advanced-filters {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  display: flex;
-  flex-direction: column;
-}
-
-.main-header-container {
-  width: 100%;
-  height: $headerHeight;
-  overflow: hidden;
-  padding: 0 10px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  background-color: $NavbarBg;
-
-  &__title {
-    font-size: $titleFontSize;
-  }
-
-  &__actions {
-    display: flex;
-    gap: 10px;
-  }
-}
-
-.main-content-container {
-  width: 100%;
-  padding: 10px 10px 15px;
-  flex: 1;
-  min-height: 0;
-  overflow-y: scroll;
-}
-
-.main-footer-container {
-  width: 100%;
-  overflow: hidden;
-  @extend %center;
-  padding-bottom: calc(12px + constant(safe-area-inset-bottom));
-  padding-bottom: calc(12px + env(safe-area-inset-bottom));
-}
-
-.sort-by-container {
-  width: 100%;
-  padding-bottom: 20px;
-  &__title {
-    width: 100%;
-    font-size: $titleFontSize;
-  }
-  &__content {
-    width: 100%;
-  }
-}
-
-.custom-radio-group-container {
-  width: 100%;
-  border: 1px solid $NavbarBg;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  border-radius: 10px;
-  overflow: hidden;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  background-color: $Surface2;
+  color: $Ink;
+}
 
-  .custom-radio-button {
-    border-right: 1px solid $NavbarBg;
-    @extend %center;
-    padding: 10px;
+.sheet-grabber {
+  width: 36px;
+  height: 5px;
+  margin: $Space2 auto 0;
+  border-radius: $RadiusPill;
+  background-color: $BorderStrong;
+}
+
+.sheet-head {
+  display: flex;
+  align-items: center;
+  padding: $Space2 $Space2 $Space2 $Space4;
+
+  &__title {
+    flex: 1;
+    @include text-title;
+  }
+}
+
+.icon-btn {
+  display: grid;
+  place-items: center;
+  width: $SizeTap;
+  height: $SizeTap;
+  border-radius: $RadiusPill;
+  color: $Ink;
+  @include focus-ring;
+}
+
+.sheet-body {
+  overflow-y: auto;
+  padding: 0 $Space4 $Space4;
+  display: grid;
+  gap: $Space5;
+  align-content: start;
+}
+
+.filter-section {
+  display: grid;
+  gap: $Space2;
+
+  &__title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 28px;
+    @include text-overline;
+  }
+}
+
+.text-btn {
+  @include text-label;
+  color: $AccentInk;
+  text-transform: none;
+  letter-spacing: 0;
+  padding: $Space1 $Space2;
+  border-radius: $RadiusSm;
+  @include focus-ring;
+}
+
+.segmented {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
+  padding: 3px;
+  border-radius: $RadiusPill;
+  background-color: $Surface1;
+
+  &__option {
+    min-height: 34px;
+    border-radius: $RadiusPill;
+    @include text-label;
+    color: $InkMuted;
     transition:
-      background-color 0.3s cubic-bezier(0.4, 0, 0.2, 1),
-      color 0.3s ease,
-      transform 0.1s ease;
+      background-color $DurFast $EaseOut,
+      color $DurFast $EaseOut;
+    @include focus-ring;
 
-    &:last-of-type {
-      border-right: none;
-    }
-
-    &__selected {
-      background-color: $SystemWhite;
-      color: $SystemBlack;
+    &--active {
+      background-color: $Accent;
+      color: $OnAccent;
+      box-shadow: $ShadowRaised;
     }
   }
 }
 
-.region-container {
-  width: 100%;
-  padding-bottom: 20px;
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $Space2;
+}
 
-  &__title {
-    width: 100%;
-    font-size: $titleFontSize;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: $Space1;
+  min-height: 36px;
+  padding: 0 $Space3;
+  border-radius: $RadiusSm;
+  border: 1px solid $BorderStrong;
+  color: $Ink;
+  @include text-label;
+  @include focus-ring;
 
-  &__content {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 10px;
-  }
-
-  &__item {
-    width: 100%;
-    padding: 10px;
-    border: 1px solid $NavbarBg;
-    border-radius: 10px;
-    @extend %center;
-  }
-  .region-selected {
-    background-color: $SystemWhite;
-    color: $SystemBlack;
+  &--selected {
+    background-color: $AccentSoft;
+    border-color: $AccentInk;
+    color: $AccentInk;
   }
 }
 
-.type-container {
-  width: 100%;
-  &__title {
-    width: 100%;
-    font-size: $titleFontSize;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }
-
-  &__content {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-  }
+.type-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: $Space2;
 }
 
-.apply-button-container {
-  width: 90%;
-  .apply-icon {
-    margin-right: 10px;
-  }
-}
-
-.image-container {
-  width: 100%;
-  height: auto;
-  padding: 10px;
-  @extend %center;
-  transition:
-    transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1),
-    outline 0.1s ease,
-    outline-offset 0.1s ease,
-    border-radius 0.1s ease;
+.type-option {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: $Space2;
+  border-radius: $RadiusMd;
+  border: 1px solid transparent;
+  @include pressable;
+  @include focus-ring;
 
   img {
     width: 100%;
-    height: 100%;
+    height: auto;
     object-fit: contain;
   }
 
-  &__selected {
-    transform: scale(0.88); // 明顯縮小
-    outline: 1px solid $NavbarBg;
-    border-radius: 50px;
-    img {
-      filter: brightness(0.5); // 明顯變暗
-    }
+  &--selected {
+    background-color: $AccentSoft;
+    border-color: $AccentInk;
+  }
+
+  &__check {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    padding: 2px;
+    box-sizing: content-box;
+    border-radius: $RadiusPill;
+    background-color: $Accent;
+    color: $OnAccent;
   }
 }
 
-.clear {
-  padding: 8px 16px;
-  border-radius: 6px;
-  cursor: pointer;
-  user-select: none;
-  font-size: 0.9rem;
-  font-weight: 500;
-  transition: transform 0.1s ease;
-  color: inherit;
-
-  &:active {
-    transform: scale(0.95);
-  }
-}
-
-.close {
-  cursor: pointer;
-  user-select: none;
-}
-
-.clear-all-btn {
-  cursor: pointer;
-  user-select: none;
-  font-size: 0.9rem;
-  font-weight: 500;
-}
-
-%center {
-  display: flex;
-  justify-content: center;
-  align-items: center;
+.sheet-foot {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: $Space2;
+  padding: $Space3 $Space4 calc(#{$Space3} + env(safe-area-inset-bottom));
+  border-top: 1px solid $Border;
 }
 </style>
