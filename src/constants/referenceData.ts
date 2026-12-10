@@ -1,4 +1,4 @@
-import type { AllPokedexGroupsItem, DexGroup } from '@/types'
+import type { AllPokedexGroupsItem, DexGroup, GameGroupMeta } from '@/types'
 import lgPikachu from '@/assets/images/gameIcons/lgPikachu.png'
 import lgEevee from '@/assets/images/gameIcons/lgEevee.png'
 import bDiamond from '@/assets/images/gameIcons/bDiamond.png'
@@ -72,6 +72,7 @@ export const ALL_POKEDEX_GROUPS: AllPokedexGroupsItem[] = [
     group: 'lgpe',
     gameIconList: ['lgPikachu', 'lgEevee'],
     pokemonEntries: 153, // HOME 150
+    homeExcludedIds: [151, 808, 809], // Mew, Meltan, Melmetal
     url: 'https://pokeapi.co/api/v2/pokedex/26/'
   },
   {
@@ -81,6 +82,7 @@ export const ALL_POKEDEX_GROUPS: AllPokedexGroupsItem[] = [
     group: 'bdsp',
     gameIconList: ['bDiamond', 'sPearl'],
     pokemonEntries: 151, // HOME 150
+    homeExcludedIds: [490], // Manaphy
     url: 'https://pokeapi.co/api/v2/pokedex/5/'
   },
   {
@@ -99,6 +101,7 @@ export const ALL_POKEDEX_GROUPS: AllPokedexGroupsItem[] = [
     group: 'swsh',
     gameIconList: ['sword', 'shield'],
     pokemonEntries: 211, // HOME 210
+    homeExcludedIds: [893], // Zarude
     url: 'https://pokeapi.co/api/v2/pokedex/28/'
   },
   {
@@ -144,6 +147,7 @@ export const ALL_POKEDEX_GROUPS: AllPokedexGroupsItem[] = [
     group: 'sv',
     gameIconList: ['scarlet', 'violet'],
     pokemonEntries: 243, // HOME 240
+    homeExcludedIds: [1009, 1010, 1025], // Walking Wake, Iron Leaves, Pecharunt
     url: 'https://pokeapi.co/api/v2/pokedex/33/'
   },
   {
@@ -168,8 +172,60 @@ export const ALL_POKEDEX_GROUPS: AllPokedexGroupsItem[] = [
 
 export const DEX_GROUPS: readonly DexGroup[] = ['national', 'lgpe', 'bdsp', 'swsh', 'pla', 'sv', 'plza']
 
+export const GAME_GROUP_LIST: readonly GameGroupMeta[] = [
+  {
+    group: 'plza',
+    displayName: 'Legends: Z-A',
+    shortName: 'Z-A',
+    gameIconList: ['plZA'],
+    order: 1
+  },
+  {
+    group: 'sv',
+    displayName: 'Scarlet / Violet',
+    shortName: 'SV',
+    gameIconList: ['scarlet', 'violet'],
+    order: 2
+  },
+  {
+    group: 'pla',
+    displayName: 'Legends: Arceus',
+    shortName: 'PLA',
+    gameIconList: ['plArceus'],
+    order: 3
+  },
+  {
+    group: 'swsh',
+    displayName: 'Sword / Shield',
+    shortName: 'SwSh',
+    gameIconList: ['sword', 'shield'],
+    order: 4
+  },
+  {
+    group: 'bdsp',
+    displayName: 'BD / SP',
+    shortName: 'BDSP',
+    gameIconList: ['bDiamond', 'sPearl'],
+    order: 5
+  },
+  {
+    group: 'lgpe',
+    displayName: "Let's Go",
+    shortName: 'LGPE',
+    gameIconList: ['lgPikachu', 'lgEevee'],
+    order: 6
+  }
+]
+
 const POKEDEX_BY_NAME: Readonly<Record<string, AllPokedexGroupsItem>> = Object.fromEntries(
   ALL_POKEDEX_GROUPS.map((item) => [item.pokedexName, item])
+)
+
+const HOME_EXCLUDED_SET_BY_DEX: Readonly<Record<string, ReadonlySet<number>>> = Object.fromEntries(
+  ALL_POKEDEX_GROUPS.filter((item) => item.homeExcludedIds?.length).map((item) => [
+    item.pokedexName,
+    new Set(item.homeExcludedIds)
+  ])
 )
 
 export const getPokedexGroupConfig = (pokedexName: string): AllPokedexGroupsItem | undefined => {
@@ -178,6 +234,10 @@ export const getPokedexGroupConfig = (pokedexName: string): AllPokedexGroupsItem
 
 export const getDexGroupByPokedexName = (pokedexName: string): DexGroup => {
   return getPokedexGroupConfig(pokedexName)?.group ?? 'national'
+}
+
+export const isExcludedByHomeStrict = (pokedexName: string, pokemonId: number): boolean => {
+  return HOME_EXCLUDED_SET_BY_DEX[pokedexName]?.has(pokemonId) ?? false
 }
 
 export const REFERENCE_DATA = {

@@ -75,4 +75,4 @@ Activate the relevant skill before performing these workflows:
 - `pokemon-data-pipeline` — Modifying data generation, normalization, naming rules, variants, or sprite URLs.
 - `vue-ui-conventions` — Building/refactoring views, Atomic Design components, drawers, themes, or `DexLayout`.
 - `testing-and-verification` — Writing Vitest unit tests and running mandatory real-browser verification.
-- `pwa-and-release` — Updating `version.ts`, `VitePWA` config, or verifying production builds (only when asked).
+- `pwa-and-release` — Updating `package.json` version / `version.ts`, `VitePWA` config, or verifying production builds (only when asked).

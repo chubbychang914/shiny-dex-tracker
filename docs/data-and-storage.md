@@ -121,6 +121,30 @@ Managed by `src/utils/localStorageDB/dexFilters.ts`:
 Managed by `src/stores/userPreferences/theme.ts`:
 - Raw string value: `'pokeball' | 'greatball' | 'masterball'` (defaults to `'pokeball'`).
 
+### D. Grid Layout (`pokedex/grid-layout`)
+Managed by `src/stores/userPreferences/layout.ts`:
+- Raw string value: `'default' | 'mini'` (defaults to `'default'`).
+
+### E. User Preferences (`pokedex/user-preferences-v1`)
+Managed by `src/stores/userPreferences/settings.ts`:
+
+```json
+{
+  "spriteStyle": "showdown",
+  "uncaughtCardStyle": "default",
+  "showCardLabels": true,
+  "autoSyncToNational": false,
+  "homeStrictDex": false,
+  "confirmBeforeUncatch": false,
+  "hiddenGameGroups": [],
+  "trainerName": "Trainer",
+  "trainerAvatar": "pikachu"
+}
+```
+
+- When `homeStrictDex` is enabled, game dex lists and `getDexProgress()` exclude entries listed in `homeExcludedIds` in `src/constants/referenceData.ts` (`letsgo-kanto` -> 150, `original-sinnoh` -> 150, `isle-of-armor` -> 210, `blueberry` -> 240; `hisui` remains 242).
+- Backup export/import (`AppBackupPayload`, `backupVersion: 1`) bundles `caughtData` (`version: 2`) and optional `preferences` (including `theme` and `gridLayoutType`) with `merge` or `replace` restore modes.
+
 ---
 
 ## 4. Sprite URLs & Offline Cache

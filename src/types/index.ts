@@ -1,7 +1,25 @@
 // ******************************
-// THEME TYPES
+// THEME & PREFERENCE TYPES
 // ******************************
 export type Theme = 'pokeball' | 'greatball' | 'masterball'
+
+export type GridLayoutType = 'default' | 'mini'
+
+export type UncaughtCardStyle = 'default' | 'dimmed'
+
+export type TrainerAvatarId = 'pikachu' | 'bulbasaur' | 'charmander' | 'squirtle'
+
+export type UserPreferences = {
+  spriteStyle: SpriteType
+  uncaughtCardStyle: UncaughtCardStyle
+  showCardLabels: boolean
+  autoSyncToNational: boolean
+  homeStrictDex: boolean
+  confirmBeforeUncatch: boolean
+  hiddenGameGroups: DexGroup[]
+  trainerName: string
+  trainerAvatar: TrainerAvatarId
+}
 
 // ******************************
 // DEX & FILTER TYPES
@@ -28,7 +46,16 @@ export type AllPokedexGroupsItem = {
   group: DexGroup
   gameIconList: string[]
   pokemonEntries: number
+  homeExcludedIds?: readonly number[]
   url: string
+}
+
+export type GameGroupMeta = {
+  group: Exclude<DexGroup, 'national'>
+  displayName: string
+  shortName: string
+  gameIconList: string[]
+  order: number
 }
 
 // ******************************
@@ -70,6 +97,22 @@ export type PokemonEntry = {
 export type CaughtEntry = {
   isShiny: true
   timestamp: number
+}
+
+export type CaughtByGroup = Record<DexGroup, Record<number, CaughtEntry>>
+
+export type AppBackupPayload = {
+  app: 'shiny-dex-tracker'
+  backupVersion: 1
+  exportedAt: string
+  caughtData: {
+    version: 2
+    groups: CaughtByGroup
+  }
+  preferences?: Partial<UserPreferences> & {
+    theme?: Theme
+    gridLayoutType?: GridLayoutType
+  }
 }
 
 // ==============================

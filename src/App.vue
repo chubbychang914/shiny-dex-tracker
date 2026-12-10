@@ -23,6 +23,8 @@
         :is="drawerComponents[bottomDrawerStore.currentComponent]"
       />
     </el-drawer>
+    <!-- GLOBAL CONFIRM DIALOG -->
+    <ConfirmDialog />
   </div>
 </template>
 
@@ -32,6 +34,7 @@ import { RouterView } from 'vue-router'
 import { useBottomDrawerStore } from './stores/bottomDrawer.ts'
 import NavbarLayout from '@/components/organisms/layouts/NavbarLayout.vue'
 import FooterLayout from '@/components/organisms/layouts/FooterLayout.vue'
+import ConfirmDialog from '@/components/organisms/modals/ConfirmDialog.vue'
 
 const bottomDrawerStore = useBottomDrawerStore()
 

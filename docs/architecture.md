@@ -38,7 +38,7 @@ flowchart TD
 - **Top (`auto`)**: `NavbarLayout.vue` — displays route title (or Pokédex `displayName`), layout toggle (`default` 3-col / `mini` 6-col), filter drawer trigger, and debounced (`100ms`) search input on dex routes. Clears search query whenever `route.fullPath` changes.
 - **Middle (`1fr`)**: `<main class="main-content">` hosting `<RouterView>` inside `<keep-alive :include="['NationalDexView', 'GameDexDetailView']">`.
 - **Bottom (`auto`)**: `FooterLayout.vue` — 4-tab mobile navigation bar with `env(safe-area-inset-bottom)` padding.
-- **Global Overlay**: `<el-drawer direction="btt" :destroy-on-close="true">` driven by `useBottomDrawerStore` and lazily mapped via `drawerComponents` in `App.vue`.
+- **Global Overlays**: `<el-drawer direction="btt" :destroy-on-close="true">` driven by `useBottomDrawerStore` and lazily mapped via `drawerComponents` in `App.vue`, plus `<ConfirmDialog />` (native `<dialog>`) driven by `useConfirmDialogStore`.
 
 ### Route Table (`src/router/index.ts`)
 
@@ -58,15 +58,19 @@ flowchart TD
 | `useCaughtPokemonStore` | `src/stores/caughtPokemon.ts` | Tracks caught shiny Pokémon per `DexGroup` and computes per-dex progress | `localStorage` (`pokedex/caught-data-v2`) |
 | `useFilterQueriesStore` | `src/stores/filterQueries.ts` | Active search query, sort option, selected origin regions, and selected types | Synced per dex via `src/utils/localStorageDB/dexFilters.ts` |
 | `useBottomDrawerStore` | `src/stores/bottomDrawer.ts` | Controls global bottom drawer open state, height (`drawerSize`), and active component key | None |
+| `useConfirmDialogStore` | `src/stores/confirmDialog.ts` | Promise-based global confirmation modal state (`ConfirmDialog.vue`) | None |
 | `useThemeStore` | `src/stores/userPreferences/theme.ts` | Active theme (`pokeball` \| `greatball` \| `masterball`) and `<html data-theme>` sync | `localStorage` (`theme`) |
-| `useLayoutStore` | `src/stores/userPreferences/layout.ts` | Grid density (`default` 3-col vs. `mini` 6-col) | None (in-memory) |
+| `useLayoutStore` | `src/stores/userPreferences/layout.ts` | Grid density (`default` 3-col vs. `mini` 6-col) | `localStorage` (`pokedex/grid-layout`) |
+| `useUserPreferencesStore` | `src/stores/userPreferences/settings.ts` | Appearance options, Pokémon HOME tracking rules, visible games, and trainer profile | `localStorage` (`pokedex/user-preferences-v1`) |
 
 ## Component Hierarchy (Atomic Design)
 
 - `src/components/atoms/` — `BaseButton.vue`
 - `src/components/molecules/cards/` — `PokemonCard.vue`, `TrackProgressCard.vue`
+- `src/components/molecules/settings/` — `SettingsSection.vue`, `SettingsRow.vue`, `SettingsToggle.vue`, `TrainerProfileCard.vue`, `AppearancePreviewCard.vue`
 - `src/components/organisms/layouts/` — `NavbarLayout.vue`, `FooterLayout.vue`, `DexLayout.vue`, `NoDataLayout.vue`
 - `src/components/organisms/drawers/` — `AdvancedFilters.vue`
+- `src/components/organisms/modals/` — `ConfirmDialog.vue`
 
 ### `DexLayout.vue` Infinite Scroll Mechanics
 - Renders `INITIAL_BATCH_SIZE = 36` cards initially and increments by `ITEMS_PER_BATCH = 24` when the bottom `.sentinel` intersects `.pokemon-cards-container` (`rootMargin: '200px'`).

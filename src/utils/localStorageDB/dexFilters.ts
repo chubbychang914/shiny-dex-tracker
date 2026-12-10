@@ -39,6 +39,11 @@ export const clearSingleDexFilter = (dexName: string) => {
   persistDexFilters(allFilters, dexName)
 }
 
+/** Clear all saved dex filters from storage */
+export const clearAllDexFilters = () => {
+  localStorage.removeItem(STORAGE_KEY)
+}
+
 /** Save dex filter to storage */
 export const saveDexFiltersToStorage = (dexName: string, filters: DexFiltersType) => {
   const allFilters = loadDexFiltersFromStorage()

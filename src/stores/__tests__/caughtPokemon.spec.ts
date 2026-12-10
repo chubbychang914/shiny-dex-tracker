@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { useCaughtPokemonStore, CAUGHT_STORAGE_KEY_V2, LEGACY_CAUGHT_STORAGE_KEY } from '@/stores/caughtPokemon'
 import { usePokeApiDataStore } from '@/stores/pokeApiData'
+import { useUserPreferencesStore } from '@/stores/userPreferences/settings'
+import { useThemeStore } from '@/stores/userPreferences/theme'
 import type { PokemonEntry } from '@/types'
 
 const sampleCatalog: PokemonEntry[] = [
@@ -34,6 +36,16 @@ const sampleCatalog: PokemonEntry[] = [
     originRegion: 'alola',
     isRegionalVariant: true,
     dexMap: { national: 37, blueberry: 157 }
+  },
+  {
+    id: 1025,
+    speciesId: 1025,
+    slug: 'pecharunt',
+    displayName: 'Pecharunt',
+    types: ['poison', 'ghost'],
+    originRegion: 'paldea',
+    isRegionalVariant: false,
+    dexMap: { national: 1025, blueberry: 243 }
   }
 ]
 
@@ -67,13 +79,13 @@ describe('useCaughtPokemonStore', () => {
 
     expect(caughtStore.getDexProgress('paldea')).toEqual({ caught: 1, total: 1 })
     expect(caughtStore.getDexProgress('kitakami')).toEqual({ caught: 1, total: 1 })
-    expect(caughtStore.getDexProgress('blueberry')).toEqual({ caught: 0, total: 2 })
+    expect(caughtStore.getDexProgress('blueberry')).toEqual({ caught: 0, total: 3 })
     expect(caughtStore.getDexProgress('galar')).toEqual({ caught: 0, total: 1 })
 
     // Catch Alolan Vulpix in SV (Blueberry)
     caughtStore.toggleCaught('sv', 10103)
-    expect(caughtStore.getDexProgress('blueberry')).toEqual({ caught: 1, total: 2 })
-    expect(caughtStore.getDexProgress('national')).toEqual({ caught: 0, total: 3 })
+    expect(caughtStore.getDexProgress('blueberry')).toEqual({ caught: 1, total: 3 })
+    expect(caughtStore.getDexProgress('national')).toEqual({ caught: 0, total: 4 })
   })
 
   it('persists caught state to v2 storage and restores cleanly', () => {
@@ -110,5 +122,77 @@ describe('useCaughtPokemonStore', () => {
     expect(caughtStore.isCaught('national', 25)).toBe(true)
     expect(caughtStore.isCaught('sv', 25)).toBe(false)
     expect(localStorage.getItem(CAUGHT_STORAGE_KEY_V2)).not.toBeNull()
+  })
+
+  it('auto-syncs game dex catches to National Dex when enabled without uncatching National on removal', () => {
+    const prefsStore = useUserPreferencesStore()
+    const caughtStore = useCaughtPokemonStore()
+
+    prefsStore.setAutoSyncToNational(true)
+    caughtStore.toggleCaught('sv', 25)
+
+    expect(caughtStore.isCaught('sv', 25)).toBe(true)
+    expect(caughtStore.isCaught('national', 25)).toBe(true)
+
+    // Uncatching in SV keeps National Dex registered
+    caughtStore.toggleCaught('sv', 25)
+    expect(caughtStore.isCaught('sv', 25)).toBe(false)
+    expect(caughtStore.isCaught('national', 25)).toBe(true)
+  })
+
+  it('excludes HOME-omitted entries from getDexProgress when homeStrictDex is enabled', () => {
+    const pokeApiStore = usePokeApiDataStore()
+    pokeApiStore.hydrateCatalog(sampleCatalog)
+    const prefsStore = useUserPreferencesStore()
+    const caughtStore = useCaughtPokemonStore()
+
+    caughtStore.toggleCaught('sv', 1025) // Pecharunt (#243 in Blueberry, excluded in HOME strict)
+    expect(caughtStore.getDexProgress('blueberry')).toEqual({ caught: 1, total: 3 })
+
+    prefsStore.setHomeStrictDex(true)
+    expect(caughtStore.getDexProgress('blueberry')).toEqual({ caught: 0, total: 2 })
+    // National Dex is never trimmed by HOME strict game rules
+    expect(caughtStore.getDexProgress('national')).toEqual({ caught: 0, total: 4 })
+  })
+
+  it('exports and imports JSON backups in merge and replace modes, and supports resets', () => {
+    const caughtStore = useCaughtPokemonStore()
+    const prefsStore = useUserPreferencesStore()
+    const themeStore = useThemeStore()
+
+    caughtStore.toggleCaught('sv', 25)
+    caughtStore.toggleCaught('pla', 1)
+    prefsStore.setSpriteStyle('home')
+    themeStore.setTheme('greatball')
+
+    const backup = caughtStore.createBackupPayload()
+    expect(backup.app).toBe('shiny-dex-tracker')
+    expect(backup.caughtData.groups.sv[25]?.isShiny).toBe(true)
+
+    // Reset single group
+    caughtStore.resetGroup('sv')
+    expect(caughtStore.isCaught('sv', 25)).toBe(false)
+    expect(caughtStore.isCaught('pla', 1)).toBe(true)
+
+    // Add a new entry then import backup in merge mode
+    caughtStore.toggleCaught('swsh', 10103)
+    const mergeResult = caughtStore.importBackupPayload(backup, 'merge')
+    expect(mergeResult.importedEntries).toBe(1)
+    expect(caughtStore.isCaught('sv', 25)).toBe(true)
+    expect(caughtStore.isCaught('swsh', 10103)).toBe(true)
+
+    // Import backup in replace mode removes swsh entry not in backup
+    const replaceResult = caughtStore.importBackupPayload(backup, 'replace')
+    expect(replaceResult.importedEntries).toBe(2)
+    expect(caughtStore.isCaught('swsh', 10103)).toBe(false)
+    expect(caughtStore.isCaught('sv', 25)).toBe(true)
+    expect(caughtStore.totalUniqueCaught).toBe(2)
+
+    // Reset all
+    caughtStore.resetAllCaught()
+    expect(caughtStore.totalUniqueCaught).toBe(0)
+
+    // Rejects malformed payload
+    expect(() => caughtStore.importBackupPayload({ invalid: true }, 'merge')).toThrow()
   })
 })

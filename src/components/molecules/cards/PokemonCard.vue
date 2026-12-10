@@ -4,8 +4,9 @@
       class="pokemon-card"
       :class="{
         'is-caught': isCaught,
-        'card-layout-default': layoutType === 'default',
-        'card-layout-mini': layoutType === 'mini'
+        'is-dimmed-uncaught': isDimmedUncaught,
+        'card-layout-default': layoutType === 'default' && showLabels,
+        'card-layout-mini': layoutType === 'mini' || !showLabels
       }"
       @click="handleToggleCaughtStatus"
     >
@@ -13,7 +14,7 @@
       <div class="slide-in bottom"></div>
       <div
         class="pokemon-card__header"
-        v-show="layoutType === 'default'"
+        v-show="layoutType === 'default' && showLabels"
       >
         <span class="dexNum">#{{ displayDexNumber }}</span>
       </div>
@@ -29,7 +30,7 @@
       </div>
       <div
         class="pokemon-card__footer"
-        v-show="layoutType === 'default'"
+        v-show="layoutType === 'default' && showLabels"
       >
         <span :style="{ 'font-size': nameFontSize }">{{ singlePokemonData.displayName }}</span>
       </div>
@@ -42,6 +43,8 @@ import { ref, computed, watch } from 'vue'
 import { getPokemonSpriteUrl } from '@/utils/helpers'
 import { getEntryDexNumber } from '@/composables/useFilteredPokedex'
 import { useCaughtPokemonStore } from '@/stores/caughtPokemon'
+import { useUserPreferencesStore } from '@/stores/userPreferences/settings'
+import { useConfirmDialogStore } from '@/stores/confirmDialog'
 import type { DexGroup, PokemonEntry } from '@/types'
 
 // ******************************
@@ -61,6 +64,8 @@ const props = withDefaults(
 )
 
 const caughtPokemonStore = useCaughtPokemonStore()
+const userPreferencesStore = useUserPreferencesStore()
+const confirmDialogStore = useConfirmDialogStore()
 
 // ******************************
 // STATE
@@ -68,7 +73,7 @@ const caughtPokemonStore = useCaughtPokemonStore()
 const useFallbackArtwork = ref(false)
 
 watch(
-  () => props.singlePokemonData.id,
+  () => [props.singlePokemonData.id, userPreferencesStore.spriteStyle] as const,
   () => {
     useFallbackArtwork.value = false
   }
@@ -78,13 +83,20 @@ const isCaught = computed(() => {
   return caughtPokemonStore.isCaught(props.dexGroup, props.singlePokemonData.id)
 })
 
+const showLabels = computed(() => userPreferencesStore.showCardLabels)
+
+const isDimmedUncaught = computed(() => {
+  return !isCaught.value && userPreferencesStore.uncaughtCardStyle === 'dimmed'
+})
+
 const displayDexNumber = computed(() => {
   return getEntryDexNumber(props.singlePokemonData, props.pokedexName)
 })
 
 const pokemonCardImage = computed(() => {
   const { id, spriteType } = props.singlePokemonData
-  return getPokemonSpriteUrl(id, useFallbackArtwork.value ? 'artwork' : (spriteType ?? 'showdown'))
+  const preferredSprite = userPreferencesStore.spriteStyle ?? spriteType ?? 'showdown'
+  return getPokemonSpriteUrl(id, useFallbackArtwork.value ? 'artwork' : preferredSprite)
 })
 
 const nameFontSize = computed(() => {
@@ -102,7 +114,18 @@ const nameFontSize = computed(() => {
 // ******************************
 // Methods
 // ******************************
-const handleToggleCaughtStatus = () => {
+const handleToggleCaughtStatus = async () => {
+  if (isCaught.value && userPreferencesStore.confirmBeforeUncatch) {
+    const confirmed = await confirmDialogStore.confirm({
+      title: `Remove Shiny ${props.singlePokemonData.displayName}?`,
+      message: `Unmark ${props.singlePokemonData.displayName} (#${displayDexNumber.value}) from this Pokédex group?`,
+      confirmText: 'Remove',
+      cancelText: 'Keep',
+      variant: 'danger'
+    })
+    if (!confirmed) return
+  }
+
   caughtPokemonStore.toggleCaught(props.dexGroup, props.singlePokemonData.id)
 }
 
@@ -202,8 +225,17 @@ $borderRadius: 10px;
     width: 100%;
     height: 100%;
     object-fit: contain;
-    transition: filter 0.3s ease;
+    transition:
+      filter 0.3s ease,
+      opacity 0.3s ease;
     filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.2));
+  }
+}
+
+.is-dimmed-uncaught {
+  .image-container img {
+    filter: grayscale(0.85) brightness(0.65);
+    opacity: 0.55;
   }
 }
 
@@ -221,6 +253,7 @@ $borderRadius: 10px;
 
   .image-container img {
     filter: drop-shadow(0 0 5px rgba(0, 0, 0, 0.8));
+    opacity: 1;
   }
 }
 

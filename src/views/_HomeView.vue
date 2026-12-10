@@ -2,7 +2,7 @@
   <div class="home-container">
     <div class="progress-tracker">
       <div
-        v-for="dex in ALL_POKEDEX_GROUPS"
+        v-for="dex in visiblePokedexGroups"
         class="title-container"
         :key="dex.pokedexName"
       >
@@ -13,16 +13,19 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import TrackProgressCard from '@/components/molecules/cards/TrackProgressCard.vue'
 import { ALL_POKEDEX_GROUPS } from '@/constants/referenceData'
+import { useUserPreferencesStore } from '@/stores/userPreferences/settings'
+
+const userPreferencesStore = useUserPreferencesStore()
 
 // ******************************
 // STATE
 // ******************************
-
-// ******************************
-// Methods
-// ******************************
+const visiblePokedexGroups = computed(() => {
+  return ALL_POKEDEX_GROUPS.filter((dex) => !userPreferencesStore.isGameGroupHidden(dex.group))
+})
 </script>
 
 <style lang="scss" scoped>

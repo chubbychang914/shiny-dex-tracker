@@ -3,19 +3,30 @@
 // ******************************
 :root {
   // DEFINE COLOR VARIABLES
-  --system-white: #E0E0E0;
-  --system-black: #1A1A1A;           // Darkest
-  --system-dark-charcoal: #2A2A2A;   // Medium
-  --system-medium-gray: #4A4A4A;     // Lightest
-  --system-dark-blue: #1E2130;
-  --system-dark-purple: #1A1520;
+  --system-white: #e0e0e0;
+  --system-black: #1a1a1a; // Darkest
+  --system-dark-charcoal: #2a2a2a; // Medium
+  --system-medium-gray: #4a4a4a; // Lightest
+  --system-dark-blue: #1e2130;
+  --system-dark-purple: #1a1520;
 
-  --system-pokeball-red: #FF0000;
-  --system-greatball-blue: #0063C5;
-  --system-masterball-purple: #7E308E;
+  --system-pokeball-red: #ff0000;
+  --system-greatball-blue: #0063c5;
+  --system-masterball-purple: #7e308e;
+
+  // Semantic UI tokens
+  --text-muted: #9e9e9e;
+  --settings-divider: rgba(255, 255, 255, 0.08);
+  --danger-color: #e5484d;
+  --danger-soft: rgba(229, 72, 77, 0.14);
+  --danger-border: rgba(229, 72, 77, 0.5);
+  --success-color: #30a46c;
+  --success-soft: rgba(48, 164, 108, 0.18);
+  --shiny-gold: #f5c451;
 
   // Default Theme (Pokeball)
   --navbar-bg: var(--system-pokeball-red);
+  --accent-soft: rgba(255, 0, 0, 0.16);
   --footer-bg: var(--system-white);
   --text-primary: var(--system-white);
   --bg-primary: var(--system-black);
@@ -27,8 +38,9 @@
 // ******************************
 // THEMES
 // ******************************
-[data-theme="greatball"] {
+[data-theme='greatball'] {
   --navbar-bg: var(--system-greatball-blue);
+  --accent-soft: rgba(0, 99, 197, 0.22);
   --footer-bg: var(--system-white);
   --text-primary: var(--system-white);
   --bg-primary: var(--system-black);
@@ -37,8 +49,9 @@
   --pokemon-card-text: var(--system-white);
 }
 
-[data-theme="masterball"] {
+[data-theme='masterball'] {
   --navbar-bg: var(--system-masterball-purple);
+  --accent-soft: rgba(126, 48, 142, 0.24);
   --footer-bg: var(--system-white);
   --text-primary: var(--system-white);
   --bg-primary: var(--system-black);
@@ -47,14 +60,22 @@
   --pokemon-card-text: var(--system-white);
 }
 
-
 // ******************************
 // SCSS Variables
 // ******************************
 $BgPrimary: var(--bg-primary);
 $NavbarBg: var(--navbar-bg);
+$AccentSoft: var(--accent-soft);
 $FooterBg: var(--footer-bg);
 $TextPrimary: var(--text-primary);
+$TextMuted: var(--text-muted);
+$SettingsDivider: var(--settings-divider);
+$DangerColor: var(--danger-color);
+$DangerSoft: var(--danger-soft);
+$DangerBorder: var(--danger-border);
+$SuccessColor: var(--success-color);
+$SuccessSoft: var(--success-soft);
+$ShinyGold: var(--shiny-gold);
 $PokemonCardBg: var(--pokemon-card-bg);
 $PokemonCardBorder: var(--pokemon-card-border);
 $PokemonCardText: var(--pokemon-card-text);
@@ -68,4 +89,3 @@ $SystemDarkPurple: var(--system-dark-purple);
 $SystemPokeballRed: var(--system-pokeball-red);
 $SystemGreatballBlue: var(--system-greatball-blue);
 $SystemMasterballPurple: var(--system-masterball-purple);
-
