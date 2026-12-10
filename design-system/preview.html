@@ -1,0 +1,134 @@
+<!doctype html>
+<!-- Local preview of every component card. Open through the dev server:
+     npm run dev  ->  http://localhost:5173/design-system/preview.html -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1"
+    />
+    <title>Shiny Dex design system — preview</title>
+    <style>
+      body {
+        margin: 0;
+        font:
+          14px/1.4 system-ui,
+          sans-serif;
+        background: #6b6b6b;
+        color: #fff;
+      }
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        padding: 10px 16px;
+        background: #1a1a1a;
+      }
+      header strong {
+        margin-right: auto;
+      }
+      main {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px;
+        padding: 16px;
+      }
+      h2 {
+        margin: 0 0 6px;
+        font-size: 13px;
+      }
+      iframe {
+        display: block;
+        width: 440px;
+        border: 0;
+        border-radius: 6px;
+      }
+      iframe.cover {
+        width: 960px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <strong>Shiny Dex design system</strong>
+      <label
+        >Mode
+        <select id="mode"></select
+      ></label>
+      <label
+        >Ball
+        <select id="ball"></select
+      ></label>
+    </header>
+    <main id="cards"></main>
+    <script type="module">
+      const COMPONENTS = [
+        'Cover',
+        'Button',
+        'BallMark',
+        'PokemonCard',
+        'ProgressCard',
+        'Chip',
+        'SegmentedControl',
+        'Toggle',
+        'SettingsGroup',
+        'ThemePicker',
+        'SearchField',
+        'AppBar',
+        'TabBar',
+        'BottomSheet',
+        'ConfirmDialog',
+        'EmptyState',
+        'Notice'
+      ]
+      // Under the Vite dev server, `?raw` returns the file untouched (plain fetch would get Vite's CSS/HTML transforms).
+      // Any other static server: fall back to fetch.
+      const text = async (url) => {
+        try {
+          return (await import(/* @vite-ignore */ `./${url}?raw`)).default
+        } catch {
+          return (await fetch(url)).text()
+        }
+      }
+      const tokens = JSON.parse(await (await fetch('tokens.json')).text())
+      const css = (await text('tokens.css')) + '\n' + (await text('components/bundle.css'))
+      const names = new Set(tokens.color.tokens.map((t) => t.name))
+      // a ball is any id with both <id>-accent and <id>-trim (same rule as scripts/build-tokens.mjs)
+      const balls = [...names].map((n) => /^(.+)-accent$/.exec(n)?.[1]).filter((id) => id && names.has(`${id}-trim`))
+
+      const mode = document.getElementById('mode')
+      const ball = document.getElementById('ball')
+      mode.innerHTML = tokens.color.themes.map((t) => `<option value="${t.id}">${t.name}</option>`).join('')
+      ball.innerHTML = balls.map((id) => `<option>${id}</option>`).join('')
+
+      const sources = Object.fromEntries(
+        await Promise.all(COMPONENTS.map(async (c) => [c, await text(`components/${c}/preview.html`)]))
+      )
+
+      const render = () => {
+        const cards = document.getElementById('cards')
+        cards.innerHTML = ''
+        for (const name of COMPONENTS) {
+          const html = sources[name]
+          const frame = document.createElement('iframe')
+          frame.className = name === 'Cover' ? 'cover' : ''
+          frame.style.height = `${/height=(\d+)/.exec(html)?.[1] ?? 120}px`
+          frame.srcdoc = html
+            .replace('<head>', `<head><style>${css}</style>`)
+            .replace('<html>', `<html data-theme="${mode.value}" data-ball="${ball.value}">`)
+          const card = document.createElement('section')
+          card.innerHTML = `<h2>${name}</h2>`
+          card.append(frame)
+          cards.append(card)
+        }
+      }
+      mode.onchange = render
+      ball.onchange = render
+      render()
+    </script>
+  </body>
+</html>

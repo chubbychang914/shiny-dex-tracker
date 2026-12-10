@@ -1,0 +1,43 @@
+<!-- @dsCard height=340 -->
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: var(--surface-0); }
+  .cover { position: relative; width: 960px; height: 340px; overflow: hidden; background: var(--surface-0); }
+  .cover svg { position: absolute; inset: 0; }
+  .accent { fill: var(--accent); }
+  .seam { fill: var(--seam); }
+  .band { fill: var(--ball-band); }
+  .shiny { fill: var(--shiny); }
+  .raised { fill: var(--surface-2); }
+  .dot { fill: var(--accent-ink); }
+  .button { fill: var(--ball-band); stroke: var(--seam); stroke-width: 12px; }
+  .text { position: absolute; left: 48px; bottom: 40px; max-width: 440px; }
+  .name { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 120px; line-height: .95; letter-spacing: -2px; color: var(--ink); }
+  .tag { margin: 16px 0 0; font-family: var(--font-sans); font-size: 14px; line-height: 20px; color: var(--ink-muted); }
+</style></head>
+<body>
+<div class="cover">
+  <svg width="960" height="340" viewBox="0 0 960 340" aria-hidden="true">
+    <!-- blocks: accent 440×156 (top half), seam 440×12 (size-seam ×4), ball-band 280×172 (bottom half), shiny 152×80 (signal), surface-2 152×84
+         arrangement: a ball split into slabs, bleeding top, right and bottom; the right column holds the shiny signal and a raised block
+         pattern: literal motif (the ball) -> the centre button as one disc on the seam, plus a dot grid at space-5 pitch in the raised block; chosen because every theme is a ball and the caught card closes the same way
+         scales: gaps space-2 (8px), pitch space-5 (24px), discs radius-pill -->
+    <rect class="accent" x="520" y="0" width="440" height="156"/>
+    <rect class="seam" x="520" y="156" width="440" height="12"/>
+    <rect class="band" x="520" y="168" width="280" height="172"/>
+    <rect class="shiny" x="808" y="176" width="152" height="80"/>
+    <rect class="raised" x="808" y="264" width="152" height="76"/>
+    <g>
+      <circle class="dot" cx="828" cy="284" r="4"/><circle class="dot" cx="852" cy="284" r="4"/><circle class="dot" cx="876" cy="284" r="4"/><circle class="dot" cx="900" cy="284" r="4"/><circle class="dot" cx="924" cy="284" r="4"/><circle class="dot" cx="948" cy="284" r="4"/>
+      <circle class="dot" cx="828" cy="308" r="4"/><circle class="dot" cx="852" cy="308" r="4"/><circle class="dot" cx="876" cy="308" r="4"/><circle class="dot" cx="900" cy="308" r="4"/><circle class="dot" cx="924" cy="308" r="4"/><circle class="dot" cx="948" cy="308" r="4"/>
+      <circle class="dot" cx="828" cy="332" r="4"/><circle class="dot" cx="852" cy="332" r="4"/><circle class="dot" cx="876" cy="332" r="4"/><circle class="dot" cx="900" cy="332" r="4"/><circle class="dot" cx="924" cy="332" r="4"/><circle class="dot" cx="948" cy="332" r="4"/>
+    </g>
+    <circle class="button" cx="660" cy="162" r="44"/>
+  </svg>
+  <div class="text">
+    <h1 class="name">Shiny<br>Dex</h1>
+    <p class="tag">Your shiny collection, one ball at a time.</p>
+  </div>
+</div>
+</body></html>

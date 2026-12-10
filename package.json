@@ -16,6 +16,8 @@
     "lint": "eslint . --fix --cache",
     "gen:pokemon-data": "node scripts/generate-pokemon-data.js",
     "sync:skills": "node scripts/sync-skills.js",
+    "ds:tokens": "node design-system/scripts/build-tokens.mjs",
+    "ds:check": "node design-system/scripts/build-tokens.mjs --check",
     "postinstall": "node scripts/sync-skills.js",
     "format": "prettier --write \"src/**/*.{js,ts,vue,json,css,scss}\"",
     "format:check": "prettier --check \"src/**/*.{js,ts,vue,json,css,scss}\""

@@ -1,0 +1,27 @@
+<!-- @dsCard group="Collection" height=250 -->
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>body{margin:0;padding:16px;background:var(--surface-0)}</style></head><body>
+<div class="sd-grid" style="max-width:420px">
+<div class="sd-card" role="button" tabindex="0" aria-pressed="false" aria-label="Bulbasaur">
+  <span class="sd-card__half sd-card__half--top"></span><span class="sd-card__half sd-card__half--bottom"></span>
+  <span class="sd-card__num">#0001</span><span class="sd-card__body"><svg viewBox="0 0 64 64" aria-hidden="true"><g fill="var(--ink-muted)" opacity=".55"><ellipse cx="32" cy="40" rx="17" ry="15"/><circle cx="32" cy="22" r="12"/><path d="M22 14l-4-10 9 6zM42 14l4-10-9 6z"/></g></svg></span><span class="sd-card__name">Bulbasaur</span>
+</div><div class="sd-card is-caught" role="button" tabindex="0" aria-pressed="true" aria-label="Ivysaur">
+  <span class="sd-card__half sd-card__half--top"></span><span class="sd-card__half sd-card__half--bottom"></span>
+  <span class="sd-card__num">#0002</span><span class="sd-card__body"><svg viewBox="0 0 64 64" aria-hidden="true"><g fill="var(--ink-muted)" opacity=".55"><ellipse cx="32" cy="40" rx="17" ry="15"/><circle cx="32" cy="22" r="12"/><path d="M22 14l-4-10 9 6zM42 14l4-10-9 6z"/></g></svg></span><span class="sd-card__name">Ivysaur</span>
+</div><div class="sd-card is-caught" role="button" tabindex="0" aria-pressed="true" aria-label="Venusaur">
+  <span class="sd-card__half sd-card__half--top"></span><span class="sd-card__half sd-card__half--bottom"></span>
+  <span class="sd-card__num">#0003</span><span class="sd-card__body"><svg viewBox="0 0 64 64" aria-hidden="true"><g fill="var(--ink-muted)" opacity=".55"><ellipse cx="32" cy="40" rx="17" ry="15"/><circle cx="32" cy="22" r="12"/><path d="M22 14l-4-10 9 6zM42 14l4-10-9 6z"/></g></svg></span><span class="sd-card__name">Venusaur</span>
+</div>
+<div class="sd-card is-dimmed" role="button" tabindex="0" aria-pressed="false" aria-label="Charmander">
+  <span class="sd-card__half sd-card__half--top"></span><span class="sd-card__half sd-card__half--bottom"></span>
+  <span class="sd-card__num">#0004</span><span class="sd-card__body"><svg viewBox="0 0 64 64" aria-hidden="true"><g fill="var(--ink-muted)" opacity=".55"><ellipse cx="32" cy="40" rx="17" ry="15"/><circle cx="32" cy="22" r="12"/><path d="M22 14l-4-10 9 6zM42 14l4-10-9 6z"/></g></svg></span><span class="sd-card__name">Charmander</span>
+</div><div class="sd-card sd-card--mini is-caught" role="button" tabindex="0" aria-pressed="true" aria-label="Charmeleon">
+  <span class="sd-card__half sd-card__half--top"></span><span class="sd-card__half sd-card__half--bottom"></span>
+  <span class="sd-card__num">#0005</span><span class="sd-card__body"><svg viewBox="0 0 64 64" aria-hidden="true"><g fill="var(--ink-muted)" opacity=".55"><ellipse cx="32" cy="40" rx="17" ry="15"/><circle cx="32" cy="22" r="12"/><path d="M22 14l-4-10 9 6zM42 14l4-10-9 6z"/></g></svg></span><span class="sd-card__name">Charmeleon</span>
+</div><div class="sd-card sd-card--mini" role="button" tabindex="0" aria-pressed="false" aria-label="Charizard">
+  <span class="sd-card__half sd-card__half--top"></span><span class="sd-card__half sd-card__half--bottom"></span>
+  <span class="sd-card__num">#0006</span><span class="sd-card__body"><svg viewBox="0 0 64 64" aria-hidden="true"><g fill="var(--ink-muted)" opacity=".55"><ellipse cx="32" cy="40" rx="17" ry="15"/><circle cx="32" cy="22" r="12"/><path d="M22 14l-4-10 9 6zM42 14l4-10-9 6z"/></g></svg></span><span class="sd-card__name">Charizard</span>
+</div>
+</div>
+<script>document.querySelectorAll('.sd-card').forEach(c=>c.addEventListener('click',()=>{c.classList.toggle('is-caught');c.setAttribute('aria-pressed',c.classList.contains('is-caught'))}))</script>
+</body></html>

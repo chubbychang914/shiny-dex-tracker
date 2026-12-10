@@ -1,0 +1,8 @@
+<!-- @dsCard group="Inputs" height=100 -->
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>body{margin:0;padding:16px;background:var(--surface-0)}</style></head><body>
+<div style="display:grid;gap:12px;justify-items:start">
+<div class="sd-segmented" role="radiogroup"><button class="sd-segmented__option is-selected" role="radio" aria-checked="true">Default</button><button class="sd-segmented__option" role="radio" aria-checked="false">Mini</button></div>
+<div class="sd-segmented" role="radiogroup"><button class="sd-segmented__option" role="radio" aria-checked="false">Dex #</button><button class="sd-segmented__option is-selected" role="radio" aria-checked="true">Name</button><button class="sd-segmented__option" role="radio" aria-checked="false">Caught</button></div></div>
+<script>document.querySelectorAll('.sd-segmented').forEach(g=>g.querySelectorAll('button').forEach(b=>b.onclick=()=>{g.querySelectorAll('button').forEach(x=>{x.classList.toggle('is-selected',x===b);x.setAttribute('aria-checked',x===b)})}))</script>
+</body></html>

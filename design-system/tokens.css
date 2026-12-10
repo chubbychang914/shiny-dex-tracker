@@ -1,0 +1,116 @@
+/* Shiny Dex — generated from tokens.json */
+:root, [data-theme="dark"] {
+  --surface-0: #121212;
+  --surface-1: #1e1e1e;
+  --surface-2: #2a2a2a;
+  --border: #363636;
+  --border-strong: #7c7c7c;
+  --ink: #ececec;
+  --ink-muted: #a3a3a3;
+  --accent: var(--pokeball-accent);
+  --accent-pressed: var(--pokeball-accent-pressed);
+  --on-accent: var(--pokeball-on-accent);
+  --accent-ink: var(--pokeball-accent-ink);
+  --accent-soft: var(--pokeball-accent-soft);
+  --ball-trim: var(--pokeball-trim);
+  --ball-band: #ececec;
+  --on-band: #141414;
+  --seam: #0a0a0a;
+  --shiny: #f5c451;
+  --on-shiny: #2a1d00;
+  --shiny-ink: #f5c451;
+  --success: #4cc38a;
+  --success-soft: rgba(76, 195, 138, 0.16);
+  --danger: #ff6b6b;
+  --danger-fill: #d93036;
+  --on-danger: #ffffff;
+  --danger-soft: rgba(229, 72, 77, 0.14);
+  --scrim: rgba(0, 0, 0, 0.6);
+  --focus: #ffffff;
+  --pokeball-accent: #dc1f28;
+  --pokeball-accent-pressed: #b5171f;
+  --pokeball-on-accent: #ffffff;
+  --pokeball-accent-ink: #ff5c5c;
+  --pokeball-accent-soft: rgba(220, 31, 40, 0.16);
+  --pokeball-trim: #dc1f28;
+  --greatball-accent: #1a6fd1;
+  --greatball-accent-pressed: #145aab;
+  --greatball-on-accent: #ffffff;
+  --greatball-accent-ink: #6fa8ff;
+  --greatball-accent-soft: rgba(26, 111, 209, 0.22);
+  --greatball-trim: #e2343a;
+  --masterball-accent: #7b2fa0;
+  --masterball-accent-pressed: #64247f;
+  --masterball-on-accent: #ffffff;
+  --masterball-accent-ink: #c38cff;
+  --masterball-accent-soft: rgba(123, 47, 160, 0.26);
+  --masterball-trim: #e05a9b;
+  --safariball-accent: #4c7a2e;
+  --safariball-accent-pressed: #3c6224;
+  --safariball-on-accent: #ffffff;
+  --safariball-accent-ink: #8fcf5f;
+  --safariball-accent-soft: rgba(76, 122, 46, 0.26);
+  --safariball-trim: #c9a64a;
+  --shadow-raised: 0 2px 8px rgba(0, 0, 0, 0.35);
+  --shadow-overlay: 0 -8px 32px rgba(0, 0, 0, 0.5);
+}
+[data-theme="light"] {
+  --surface-0: #f4f4f2;
+  --surface-1: #ffffff;
+  --surface-2: #e9e9e6;
+  --border: #dcdcd8;
+  --border-strong: #7a7a75;
+  --ink: #1a1a1a;
+  --ink-muted: #5f5d58;
+  --accent-ink: var(--pokeball-accent-ink);
+  --accent-soft: var(--pokeball-accent-soft);
+  --ball-band: #ffffff;
+  --seam: #1a1a1a;
+  --shiny-ink: #8a6100;
+  --success: #1f7a4d;
+  --success-soft: rgba(31, 122, 77, 0.10);
+  --danger: #c62828;
+  --danger-fill: #c62828;
+  --danger-soft: rgba(198, 40, 40, 0.08);
+  --scrim: rgba(20, 20, 20, 0.4);
+  --focus: #1a1a1a;
+  --pokeball-accent-ink: #b5121b;
+  --pokeball-accent-soft: rgba(220, 31, 40, 0.10);
+  --greatball-accent-ink: #1557a8;
+  --greatball-accent-soft: rgba(26, 111, 209, 0.10);
+  --masterball-accent-ink: #6b2a8c;
+  --masterball-accent-soft: rgba(123, 47, 160, 0.10);
+  --safariball-accent-ink: #3f6a24;
+  --safariball-accent-soft: rgba(76, 122, 46, 0.12);
+  --shadow-raised: 0 1px 3px rgba(20, 20, 20, 0.12);
+  --shadow-overlay: 0 -8px 32px rgba(20, 20, 20, 0.16);
+}
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-sheet: 20px;
+  --radius-pill: 999px;
+  --size-tap: 44px;
+  --size-appbar: 56px;
+  --size-tabbar: 64px;
+  --size-seam: 3px;
+  --font-display: "Outfit", "Avenir Next", system-ui, sans-serif;
+  --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+.display { font-family: var(--font-display); font-size: 32px; line-height: 36px; font-weight: 700; letter-spacing: -0.5px; }
+.title { font-family: var(--font-display); font-size: 22px; line-height: 28px; font-weight: 600; }
+.stat { font-family: var(--font-display); font-size: 28px; line-height: 32px; font-weight: 700; }
+.heading { font-family: var(--font-sans); font-size: 17px; line-height: 22px; font-weight: 600; }
+.body { font-family: var(--font-sans); font-size: 15px; line-height: 22px; font-weight: 400; }
+.label { font-family: var(--font-sans); font-size: 13px; line-height: 16px; font-weight: 600; }
+.caption { font-family: var(--font-sans); font-size: 12px; line-height: 16px; font-weight: 400; }
+.dex-number { font-family: var(--font-mono); font-size: 11px; line-height: 14px; font-weight: 500; }

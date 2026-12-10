@@ -1,0 +1,17 @@
+<!-- @dsCard group="Settings" height=300 -->
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>body{margin:0;padding:16px;background:var(--surface-0)}</style></head><body>
+<div style="display:grid;gap:16px;max-width:420px">
+<div><div class="sd-group-label" style="padding-left:0">Mode</div>
+<div class="sd-segmented" role="radiogroup" aria-label="Mode" id="mode"><button class="sd-segmented__option" role="radio" aria-checked="false" data-mode="system">System</button><button class="sd-segmented__option" role="radio" aria-checked="false" data-mode="light">Light</button><button class="sd-segmented__option" role="radio" aria-checked="false" data-mode="dark">Dark</button></div></div>
+<div><div class="sd-group-label" style="padding-left:0">Ball</div>
+<div class="sd-theme-picker" role="radiogroup" aria-label="Ball"><button class="sd-theme-option is-selected" role="radio" aria-checked="true" data-set="pokeball"><span class="sd-ball sd-ball--lg" data-ball="pokeball" role="img" aria-label="Poké Ball"><span class="sd-ball__trim sd-ball__trim--l"></span><span class="sd-ball__trim sd-ball__trim--r"></span></span><span>Poké Ball</span></button><button class="sd-theme-option" role="radio" aria-checked="false" data-set="greatball"><span class="sd-ball sd-ball--lg" data-ball="greatball" role="img" aria-label="Great Ball"><span class="sd-ball__trim sd-ball__trim--l"></span><span class="sd-ball__trim sd-ball__trim--r"></span></span><span>Great Ball</span></button><button class="sd-theme-option" role="radio" aria-checked="false" data-set="masterball"><span class="sd-ball sd-ball--lg" data-ball="masterball" role="img" aria-label="Master Ball"><span class="sd-ball__trim sd-ball__trim--l"></span><span class="sd-ball__trim sd-ball__trim--r"></span></span><span>Master Ball</span></button><button class="sd-theme-option" role="radio" aria-checked="false" data-set="safariball"><span class="sd-ball sd-ball--lg" data-ball="safariball" role="img" aria-label="Safari Ball"><span class="sd-ball__trim sd-ball__trim--l"></span><span class="sd-ball__trim sd-ball__trim--r"></span></span><span>Safari Ball</span></button></div></div></div>
+<script>
+const root=document.documentElement
+document.querySelectorAll('.sd-theme-option').forEach(b=>b.onclick=()=>{document.querySelectorAll('.sd-theme-option').forEach(x=>{x.classList.toggle('is-selected',x===b);x.setAttribute('aria-checked',x===b)});root.setAttribute('data-ball',b.dataset.set)})
+const modes=[...document.querySelectorAll('#mode button')]
+const mark=m=>modes.forEach(x=>{x.classList.toggle('is-selected',x.dataset.mode===m);x.setAttribute('aria-checked',x.dataset.mode===m)})
+mark(root.getAttribute('data-theme')||'dark')
+modes.forEach(b=>b.onclick=()=>{mark(b.dataset.mode);root.setAttribute('data-theme',b.dataset.mode==='system'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):b.dataset.mode)})
+</script>
+</body></html>

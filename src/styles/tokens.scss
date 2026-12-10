@@ -1,5 +1,6 @@
 // ******************************
-// DESIGN TOKENS — mirrors the Shiny Dex design system (tokens.json).
+// DESIGN TOKENS — GENERATED from design-system/tokens.json. Do not edit by hand:
+// change tokens.json, then run `npm run ds:tokens`.
 // Mode: data-theme="dark|light" on <html>. Ball: data-ball="<ball id>" on <html> (or any element).
 // Imported once in main.ts; components read them through the SCSS aliases in variable.scss.
 // ******************************
@@ -67,6 +68,8 @@
   --border-strong: #7a7a75;
   --ink: #1a1a1a;
   --ink-muted: #5f5d58;
+  --accent-ink: var(--pokeball-accent-ink);
+  --accent-soft: var(--pokeball-accent-soft);
   --ball-band: #ffffff;
   --seam: #1a1a1a;
   --shiny-ink: #8a6100;

@@ -1,0 +1,8 @@
+<!-- @dsCard group="Inputs" height=110 -->
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>body{margin:0;padding:16px;background:var(--surface-0)}</style></head><body>
+<div class="sd-chips" style="max-width:380px">
+<button class="sd-chip is-selected" aria-pressed="true"><svg class="sd-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>Caught</button><button class="sd-chip" aria-pressed="false">Uncaught</button>
+<button class="sd-chip" aria-pressed="false">Kanto</button><button class="sd-chip is-selected" aria-pressed="true"><svg class="sd-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>Johto</button><button class="sd-chip" aria-pressed="false">Fire</button><button class="sd-chip" aria-pressed="false">Dragon</button></div>
+<script>document.querySelectorAll('.sd-chip').forEach(c=>c.onclick=()=>{const on=!c.classList.contains('is-selected');c.classList.toggle('is-selected',on);c.setAttribute('aria-pressed',on);const s=c.querySelector('svg');if(on&&!s)c.insertAdjacentHTML('afterbegin',`<svg class="sd-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>`);if(!on&&s)s.remove()})</script>
+</body></html>
