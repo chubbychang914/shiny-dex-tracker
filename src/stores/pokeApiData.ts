@@ -62,7 +62,7 @@ export const usePokeApiDataStore = defineStore('pokeApiData', () => {
 
     inFlightInit = (async () => {
       try {
-        const res = await fetch('/raw-pokemon-data.json')
+        const res = await fetch(`${import.meta.env.BASE_URL}raw-pokemon-data.json`)
         if (!res.ok) {
           throw new Error(`Failed to load Pokémon data (HTTP ${res.status})`)
         }

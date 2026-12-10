@@ -34,9 +34,9 @@ export default defineConfig({
         // background_color: '#ffffff',                   // OPTIONAL: Splash screen background
         display: 'standalone',                            // OPTIONAL (default: 'browser'): 'standalone' | 'fullscreen' | 'minimal-ui' | 'browser'
         icons: [
-          { src: '/launcherIcon/192-192.png', sizes: '192x192', type: 'image/png' },
-          { src: '/launcherIcon/512-512.png', sizes: '512x512', type: 'image/png' },
-          { src: '/launcherIcon/512-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable'}
+          { src: 'launcherIcon/192-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'launcherIcon/512-512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'launcherIcon/512-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable'}
         ]
       },
       // ====================================================================================================
