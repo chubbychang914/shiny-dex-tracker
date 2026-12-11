@@ -61,7 +61,7 @@ If you use a new Element Plus component in any template, you **must** import its
 - `BallMark` (atom) draws the Poké Ball from tokens. Copy is sentence case; dex numbers are zero-padded to 4 digits.
 
 ## Mobile-First Layout & `DexLayout.vue` PC Box Switching
-- Root shell (`App.vue`) uses `display: grid; grid-template-rows: auto 1fr auto; height: 100dvh; overflow: hidden;` with `@include meadow-ground` behind transparent scrolling views and the floating frosted pill `FooterLayout.vue` dock.
+- Root shell (`App.vue`) uses `display: grid; grid-template-rows: auto 1fr; height: 100dvh; overflow: hidden;` with `@include meadow-ground` behind transparent scrolling views. The meadow-glass `FooterLayout.vue` pill dock floats over `main` (absolute, bottom); `main` pads its bottom by `--dock-clearance`, so full-height views stop above the dock and scrolling views end clear of it. A view that paints its own full-page background (`/game-dex`) sets route `meta.fullBleed: true` and pads its bottom controls by `var(--dock-clearance, 0px)` instead.
 - `FooterLayout.vue` and drawer footers respect `env(safe-area-inset-bottom)` for notched mobile devices.
 - `DexLayout.vue` renders one frameless PC Box at a time synced with `useDexBoxStore`:
   - Supports `'default'` (`4×4`, 16 Pokémon/box) and `'mini'` (`6×5`, 30 Pokémon/box across all viewports) via `useLayoutStore`.

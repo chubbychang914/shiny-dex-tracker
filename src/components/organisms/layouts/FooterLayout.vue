@@ -3,7 +3,14 @@
     class="tabbar-wrap"
     aria-label="Main"
   >
-    <div class="tabbar">
+    <div
+      class="tabbar"
+      :style="{ '--active-index': activeIndex }"
+    >
+      <span
+        class="tabbar__droplet"
+        aria-hidden="true"
+      />
       <button
         v-for="item in MENU_ITEMS"
         :key="item.name"
@@ -13,7 +20,7 @@
         :aria-current="selectedTab === item.name ? 'page' : undefined"
         @click="router.replace(item.path)"
       >
-        <span class="tabbar__pill">
+        <span class="tabbar__icon">
           <AppIcon
             :name="item.icon"
             :size="20"
@@ -67,58 +74,84 @@ const getTabFromPath = (currentPath: string) => {
 }
 
 const selectedTab = computed(() => getTabFromPath(route.path))
+const activeIndex = computed(() => MENU_ITEMS.findIndex((item) => item.name === selectedTab.value))
 </script>
 
 <style lang="scss" scoped>
+// Meadow glass: a floating frosted pill over the content, with a sliding red-tinted droplet on the active tab
 .tabbar-wrap {
-  padding: $Space1 $Space3 calc(#{$Space2} + env(safe-area-inset-bottom));
-  background-color: transparent;
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 10;
+  padding: 0 $Space3 calc(#{$Space2} + env(safe-area-inset-bottom));
+  pointer-events: none;
 }
 
 .tabbar {
+  --tabbar-pad: #{$Space1};
+
+  position: relative;
+  isolation: isolate;
   max-width: 480px;
+  height: $SizeTabbar;
   margin: 0 auto;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  padding: $Space1 $Space2;
-  border-radius: 26px;
+  padding: var(--tabbar-pad);
+  border-radius: $RadiusPill;
   background-color: $MeadowDock;
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(18px) saturate(130%);
+  -webkit-backdrop-filter: blur(18px) saturate(130%);
   border: 1px solid $MeadowBorder;
-  box-shadow: 0 8px 24px $MeadowShadow;
+  box-shadow:
+    inset 0 1px 0 $GlassHighlight,
+    0 10px 30px $MeadowShadow;
+  pointer-events: auto;
+
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    background-color: $MeadowPanel;
+  }
+
+  &__droplet {
+    position: absolute;
+    z-index: 0;
+    top: var(--tabbar-pad);
+    bottom: var(--tabbar-pad);
+    left: var(--tabbar-pad);
+    width: calc((100% - var(--tabbar-pad) * 2) / 4);
+    border-radius: $RadiusPill;
+    background-color: $AccentSoft;
+    border: 1px solid $MeadowBorder;
+    box-shadow: inset 0 1px 0 $GlassHighlight;
+    transform: translateX(calc(var(--active-index, 0) * 100%));
+    transition: transform $DurBase $EaseOut;
+    pointer-events: none;
+  }
 
   &__item {
+    position: relative;
+    z-index: 1;
     display: grid;
     justify-items: center;
     align-content: center;
     gap: 2px;
-    padding: 3px 0;
-    border-radius: 20px;
+    border-radius: $RadiusPill;
     color: $InkMuted;
     font: 600 11px/14px $FontSans;
     -webkit-tap-highlight-color: transparent;
-    transition:
-      color $DurFast $EaseOut,
-      background-color $DurFast $EaseOut;
+    transition: color $DurFast $EaseOut;
     @include focus-ring;
 
     &--active {
       color: $AccentInk;
-
-      .tabbar__pill {
-        background-color: $AccentSoft;
-      }
     }
   }
 
-  &__pill {
+  &__icon {
     display: grid;
     place-items: center;
-    width: 48px;
-    height: 26px;
-    border-radius: $RadiusPill;
-    transition: background-color $DurFast $EaseOut;
+    height: 24px;
   }
 }
 </style>

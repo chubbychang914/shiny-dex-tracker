@@ -1,7 +1,10 @@
 <template>
   <div class="app-layout">
     <NavbarLayout />
-    <main class="main-content">
+    <main
+      class="main-content"
+      :class="{ 'main-content--full-bleed': route.meta.fullBleed }"
+    >
       <RouterView v-slot="{ Component }">
         <keep-alive :include="['NationalDexView', 'GameDexDetailView']">
           <component :is="Component" />
@@ -30,13 +33,14 @@
 
 <script setup lang="ts">
 import { defineAsyncComponent } from 'vue'
-import { RouterView } from 'vue-router'
+import { RouterView, useRoute } from 'vue-router'
 import { useBottomDrawerStore } from './stores/bottomDrawer.ts'
 import NavbarLayout from '@/components/organisms/layouts/NavbarLayout.vue'
 import FooterLayout from '@/components/organisms/layouts/FooterLayout.vue'
 import ConfirmDialog from '@/components/organisms/modals/ConfirmDialog.vue'
 
 const bottomDrawerStore = useBottomDrawerStore()
+const route = useRoute()
 
 // 當有新的 drawer 樣式，需要在此處新增
 const drawerComponents = {
@@ -47,8 +51,12 @@ const drawerComponents = {
 
 <style lang="scss" scoped>
 .app-layout {
+  // Space the floating glass dock takes at the bottom: its height plus the gap below it
+  --dock-clearance: calc(#{$SizeTabbar} + #{$Space2} * 2 + env(safe-area-inset-bottom));
+
+  position: relative;
   display: grid;
-  grid-template-rows: auto 1fr auto;
+  grid-template-rows: auto 1fr;
   height: 100vh;
   height: 100dvh;
   @include meadow-ground;
@@ -58,9 +66,14 @@ const drawerComponents = {
 .main-content {
   width: 100%;
   min-height: 0;
+  padding-bottom: var(--dock-clearance);
   background-color: transparent;
   overflow-y: auto;
   overflow-x: hidden;
+
+  &--full-bleed {
+    padding-bottom: 0;
+  }
 }
 
 :deep(.el-overlay) {

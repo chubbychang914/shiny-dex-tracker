@@ -36,10 +36,10 @@ flowchart TD
 
 ## Root Layout & Routing
 
-`src/App.vue` renders a fixed-viewport `100dvh` 3-row CSS grid:
+`src/App.vue` renders a fixed-viewport `100dvh` 2-row CSS grid with a floating dock:
 - **Top (`auto`)**: `NavbarLayout.vue` — seamless floating meadow header with frosted pill controls (Back, title pill, in-place search toggle/input, `4×4` / `30`-Pokémon box toggle, and filter drawer trigger on dex routes). Clears search query whenever `route.fullPath` changes.
 - **Middle (`1fr`)**: `<main class="main-content">` hosting `<RouterView>` inside `<keep-alive :include="['NationalDexView', 'GameDexDetailView']">`.
-- **Bottom (`auto`)**: `FooterLayout.vue` — frosted translucent floating pill 4-tab dock with `env(safe-area-inset-bottom)` padding.
+- **Bottom (floating)**: `FooterLayout.vue` — meadow-glass 4-tab pill dock, absolutely positioned over `main` (backdrop blur, sliding `$AccentSoft` droplet on the active tab, `env(safe-area-inset-bottom)` gap). `main` pads its bottom by `--dock-clearance` (set on `.app-layout`) so content never ends under it. Routes with `meta.fullBleed` (`/game-dex`) drop that padding: the view paints under the dock and pads its own bottom controls by `var(--dock-clearance, 0px)`.
 - **Global Overlays**: `<el-drawer direction="btt" :destroy-on-close="true">` driven by `useBottomDrawerStore` and lazily mapped via `drawerComponents` in `App.vue` (`advanced-filters`, `box-jump`) and `<ConfirmDialog />` (native `<dialog>`) driven by `useConfirmDialogStore`.
 
 ### Route Table (`src/router/index.ts`)

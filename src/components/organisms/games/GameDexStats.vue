@@ -283,7 +283,7 @@ onBeforeUnmount(() => {
     width: 100%;
     max-width: 640px;
     margin: 0 auto;
-    padding: $Space3 $Space4 $Space6;
+    padding: $Space3 $Space4 calc(#{$Space6} + var(--dock-clearance, 0px));
     display: flex;
     flex-direction: column;
     gap: $Space4;

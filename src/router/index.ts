@@ -1,6 +1,14 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import HomeView from '@/views/_HomeView.vue'
 
+declare module 'vue-router' {
+  interface RouteMeta {
+    title?: string
+    // The view paints its own background under the floating dock and pads its bottom controls by --dock-clearance
+    fullBleed?: boolean
+  }
+}
+
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
@@ -33,7 +41,8 @@ const router = createRouter({
       name: 'GameDexList',
       component: () => import('@/views/_GameDexView.vue'),
       meta: {
-        title: 'Game Dex'
+        title: 'Game Dex',
+        fullBleed: true
       }
     },
     {

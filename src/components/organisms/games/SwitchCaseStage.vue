@@ -623,7 +623,8 @@ onBeforeUnmount(() => {
   &__bottom {
     position: relative;
     z-index: 4;
-    padding: 0 12px 14px;
+    // The stage runs full-bleed under the floating dock; keep the caption and chips above it
+    padding: 0 12px calc(14px + var(--dock-clearance, 0px));
     display: flex;
     flex-direction: column;
     align-items: center;

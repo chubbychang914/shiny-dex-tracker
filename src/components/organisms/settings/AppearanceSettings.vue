@@ -99,8 +99,8 @@ const spriteStyleOptions: { value: SpriteType; label: string; description: strin
 ]
 
 const gridLayoutOptions: { value: GridLayoutType; label: string }[] = [
-  { value: 'default', label: '4×4 (16)' },
-  { value: 'mini', label: 'Box (30)' }
+  { value: 'default', label: '4×4' },
+  { value: 'mini', label: '6x5' }
 ]
 
 // ******************************

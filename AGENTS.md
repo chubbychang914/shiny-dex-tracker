@@ -29,7 +29,7 @@ Mobile-first Progressive Web App (PWA) for tracking Shiny Pokémon collections a
 ## Repository Map
 
 - `src/main.ts` — App bootstrap, imports `styles/tokens.scss` once, selective Element Plus component registration, eager `useThemeStore()`, non-blocking `pokeApiDataStore.initData()`.
-- `src/App.vue` — Root `100dvh` grid (`NavbarLayout` / `RouterView` with `keep-alive` / `FooterLayout`) + global `<el-drawer>` registry.
+- `src/App.vue` — Root `100dvh` grid (`NavbarLayout` / `RouterView` with `keep-alive`) with the liquid-glass `FooterLayout` dock floating over `main` (bottom padding clears it) + global `<el-drawer>` registry.
 - `src/router/index.ts` — Routes: `/` (`Home`), `/national-dex` (`NationalDex`), `/game-dex` (`GameDexList`), `/game-dex/:pokedexName` (`GameDexDetail`), `/settings` (`Settings`).
 - `src/views/` — Top-level tab views use a leading `_` (`_HomeView.vue`, `_NationalDexView.vue`, `_GameDexView.vue`, `_SettingsView.vue`); detail view is `GameDexDetailView.vue`.
 - `src/components/` — Atomic Design: `atoms/` (`AppIcon`, `BallMark`, `BaseButton`, `PixelPokemonCenter`, `PixelSparkle`, `PixelTree`), `molecules/{cards,drawers,meadow,settings}/` (`DrawerHeader`, `PixelDioramaHeader`), `organisms/{layouts,drawers,modals,settings,games}/` (`BoxJumpDrawer`). `organisms/games/SwitchCaseStage.vue` is the full-page three.js game-case carousel on `/game-dex`; `organisms/games/GameDexStats.vue` shows the full-view shiny stats and Base/DLC dexes when a case flips open.

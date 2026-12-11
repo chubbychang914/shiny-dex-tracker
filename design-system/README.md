@@ -1,4 +1,4 @@
-Shiny Dex is a mobile-first tracker for shiny Pokémon collections. The interface is a cozy pixel-art meadow (a starry forest-emerald twilight meadow) framing colourful sprites, frosted meadow-glass cards, and the user's chosen Poké Ball accent. Every theme is a ball: change the ball and the dock highlight, buttons, selection, active box dot, and caught badges change with it, while layout, type and spacing stay the same.
+Shiny Dex is a mobile-first tracker for shiny Pokémon collections. The interface is a cozy pixel-art meadow (a starry forest-emerald twilight meadow) framing colourful sprites, frosted meadow-glass cards, and one Poké Ball red accent. The accent never changes: it marks the active tab, primary buttons, selection, the active box dot and caught badges in every mode, while layout, type and spacing stay the same.
 
 ## Principles
 
@@ -38,13 +38,14 @@ The accent is always Poké Ball red (`accent`, `accent-pressed`, `on-accent`, `a
 - Grids are 4 columns (`4×4`, 16/box) or 5/6 columns (`Box`, 30/box) inside swipeable PC Box pages.
 - Use `radius-md` for cards, buttons and inputs; `radius-lg` for settings groups and dialogs; `radius-sheet` for the top of sheets; `radius-pill` for segmented controls, toggles, progress bars and balls. Chips use `radius-sm`, so they read as filters, not buttons.
 - Depth comes from surface steps. `shadow-raised` is only for toggle thumbs and the selected segment; `shadow-overlay` is only for sheets and dialogs.
-- Layout fills `100dvh`: AppBar, scrolling content, TabBar. Respect `env(safe-area-inset-top/bottom)`.
+- The TabBar is the one piece of meadow glass that floats: a frosted `meadow-dock` pill (blur, `meadow-border`, a 1px `glass-highlight` top line, `meadow-shadow` below) over the content. Keep it calm: no glossy sheen, no bounce.
+- Layout fills `100dvh`: AppBar, then scrolling content with the TabBar floating over its bottom edge. Content pads its bottom by the dock's height plus its gaps, so nothing ends up hidden under it. Respect `env(safe-area-inset-top/bottom)`.
 
 ## Motion
 
-- Controls change in 150ms and the caught slide takes 220ms, both on `cubic-bezier(0.2, 0.8, 0.2, 1)`. Sheets rise in 260ms.
+- Controls change in 150ms; the caught slide and the TabBar droplet take 220ms, both on `cubic-bezier(0.2, 0.8, 0.2, 1)`. Sheets rise in 260ms.
 - With `prefers-reduced-motion`, states change instantly.
-- Nothing loops or bounces. The caught slide is the only flourish.
+- Nothing loops or bounces. The caught slide and the TabBar droplet are the only flourishes.
 
 ## Focus and accessibility
 
