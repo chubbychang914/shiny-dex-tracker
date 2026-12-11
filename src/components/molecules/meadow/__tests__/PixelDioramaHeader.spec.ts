@@ -3,18 +3,24 @@ import { mount } from '@vue/test-utils'
 import PixelDioramaHeader from '@/components/molecules/meadow/PixelDioramaHeader.vue'
 
 describe('PixelDioramaHeader', () => {
-  it('renders the compact box-jump button by default', async () => {
-    const wrapper = mount(PixelDioramaHeader, { props: { title: 'Box 1' } })
+  it('renders the box-jump button with caption and emits select on click', async () => {
+    const wrapper = mount(PixelDioramaHeader, { props: { title: '#0001–#0030 · 3/30' } })
     const button = wrapper.find('.diorama-trigger')
 
-    expect(button.exists()).toBe(true)
-    expect(button.attributes('aria-label')).toContain('Box 1')
+    expect(button.attributes('aria-label')).toBe('#0001–#0030 · 3/30. Open box jump')
+    expect(wrapper.find('.diorama-caption').text()).toBe('#0001–#0030 · 3/30')
 
     await button.trigger('click')
     expect(wrapper.emitted('select')).toHaveLength(1)
-    expect(wrapper.find('.diorama-hero__subtitle').exists()).toBe(false)
   })
 
+  it('shows a caught progress bar only when the box has entries', async () => {
+    const wrapper = mount(PixelDioramaHeader, { props: { title: 'Box', caught: 3, total: 12 } })
+    expect(wrapper.find<HTMLElement>('.diorama-progress__fill').element.style.width).toBe('25%')
+
+    await wrapper.setProps({ total: 0 })
+    expect(wrapper.find('.diorama-progress').exists()).toBe(false)
+  })
   it('renders the static hero caption for variant="hero" while interactive still defaults to true', () => {
     const wrapper = mount(PixelDioramaHeader, {
       props: { variant: 'hero', title: 'Bulbasaur', subtitle: '#0001 · Kanto' }

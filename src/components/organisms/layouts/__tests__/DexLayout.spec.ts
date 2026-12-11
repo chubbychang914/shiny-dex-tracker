@@ -44,7 +44,7 @@ describe('DexLayout', () => {
     vi.restoreAllMocks()
   })
 
-  it('renders 16 Pokémon per box in 4×4 mode and runs staggered GSAP transition via edge cue and keyboard', async () => {
+  it('renders 16 Pokémon per box in 4×4 mode and runs staggered GSAP transition via pager and keyboard', async () => {
     const list = makePokemonList(35)
     const wrapper = mount(DexLayout, {
       props: {
@@ -53,32 +53,37 @@ describe('DexLayout', () => {
       }
     })
 
-    // Box 1: 1..16, only bottom cue visible
-    expect(wrapper.findAll('.pokemon-tile')).toHaveLength(16)
-    expect(wrapper.find('.diorama-caption').text()).toBe('Box 1 · #0001–#0016 (0/16)')
-    expect(wrapper.find('.box-edge-cue--prev').exists()).toBe(false)
-    expect(wrapper.find('.box-edge-cue--next').text()).toContain('Box 2')
+    const prevButton = () => wrapper.find('.box-pager__step:first-child')
+    const nextButton = () => wrapper.find('.box-pager__step:last-child')
 
-    // Click bottom edge cue -> staggered GSAP exit + swap + bounce entrance
-    await wrapper.find('.box-edge-cue--next').trigger('click')
+    // Box 1: 1..16, prev disabled
+    expect(wrapper.findAll('.pokemon-tile')).toHaveLength(16)
+    expect(wrapper.find('.diorama-caption').text()).toBe('#0001–#0016 · 0/16')
+    expect(wrapper.find('.box-pager__label').text()).toBe('Box 1 / 3')
+    expect(prevButton().attributes('disabled')).toBeDefined()
+    expect(nextButton().attributes('aria-label')).toBe('Next box, Box 2')
+
+    // Click pager next -> staggered GSAP exit + swap + bounce entrance
+    await nextButton().trigger('click')
     await flushGsapTransition()
 
-    expect(wrapper.find('.diorama-caption').text()).toBe('Box 2 · #0017–#0032 (0/16)')
-    expect(wrapper.find('.box-edge-cue--prev').text()).toContain('Box 1')
-    expect(wrapper.find('.box-edge-cue--next').text()).toContain('Box 3')
+    expect(wrapper.find('.diorama-caption').text()).toBe('#0017–#0032 · 0/16')
+    expect(wrapper.find('.box-pager__label').text()).toBe('Box 2 / 3')
+    expect(prevButton().attributes('aria-label')).toBe('Previous box, Box 1')
+    expect(nextButton().attributes('aria-label')).toBe('Next box, Box 3')
 
     // Keyboard ArrowDown -> Box 3 (remaining 3 Pokémon)
     await wrapper.find('.dex-layout').trigger('keydown.down')
     await flushGsapTransition()
 
-    expect(wrapper.find('.diorama-caption').text()).toBe('Box 3 · #0033–#0035 (0/3)')
+    expect(wrapper.find('.diorama-caption').text()).toBe('#0033–#0035 · 0/3')
     expect(wrapper.findAll('.pokemon-tile')).toHaveLength(3)
-    expect(wrapper.find('.box-edge-cue--next').exists()).toBe(false)
+    expect(nextButton().attributes('disabled')).toBeDefined()
 
     // Keyboard ArrowUp -> Box 2
     await wrapper.find('.dex-layout').trigger('keydown.up')
     await flushGsapTransition()
-    expect(wrapper.find('.diorama-caption').text()).toBe('Box 2 · #0017–#0032 (0/16)')
+    expect(wrapper.find('.diorama-caption').text()).toBe('#0017–#0032 · 0/16')
   })
 
   it('switches 1 box on wheel detent with cooldown, ignores light wheel nudges, and handles BoxJumpDrawer', async () => {
@@ -123,10 +128,16 @@ describe('DexLayout', () => {
     await flushPromises()
     await flushGsapTransition()
     expect(dexBoxStore.getBoxIndex('national')).toBe(3)
-    expect(wrapper.find('.diorama-caption').text()).toBe('Box 4 · #0091–#0095 (0/5)')
+    expect(wrapper.find('.diorama-caption').text()).toBe('#0091–#0095 · 0/5')
+    expect(wrapper.find('.box-pager__label').text()).toBe('Box 4 / 4')
+
+    // Pager label also opens the jump drawer
+    bottomDrawerStore.closeDrawer()
+    await wrapper.find('.box-pager__label').trigger('click')
+    expect(bottomDrawerStore.currentComponent).toBe('box-jump')
   })
 
-  it('hides edge cues when filtered to 1 box and resets to Box 1 on search change', async () => {
+  it('hides the pager when filtered to 1 box and resets to Box 1 on search change', async () => {
     const filterStore = useFilterQueriesStore()
     const dexBoxStore = useDexBoxStore()
     const list = makePokemonList(35)
@@ -144,7 +155,6 @@ describe('DexLayout', () => {
 
     expect(dexBoxStore.getBoxIndex('national')).toBe(0)
     expect(wrapper.find('.diorama-caption').text()).toBe('Search · 5 found')
-    expect(wrapper.find('.box-edge-cue--prev').exists()).toBe(false)
-    expect(wrapper.find('.box-edge-cue--next').exists()).toBe(false)
+    expect(wrapper.find('.box-pager').exists()).toBe(false)
   })
 })

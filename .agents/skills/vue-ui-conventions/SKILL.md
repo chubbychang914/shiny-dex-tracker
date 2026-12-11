@@ -14,7 +14,7 @@ Reference `docs/architecture.md` for route, layout, and store diagrams.
 - `src/components/atoms/` — Reusable low-level UI primitives (`AppIcon.vue`, `BallMark.vue`, `BaseButton.vue`, `PixelPokemonCenter.vue`, `PixelSparkle.vue`, `PixelTree.vue`). Use `BaseButton` for standard primary/secondary/danger buttons instead of hand-rolled button styles.
 - `src/components/molecules/cards/` — Composite cards/tiles (`PokemonCard.vue`).
 - `src/components/molecules/drawers/` — `DrawerHeader.vue`: the grab handle + title + close button every bottom drawer starts with.
-- `src/components/molecules/meadow/` — Pixel-art meadow scenery (`PixelDioramaHeader.vue`).
+- `src/components/molecules/meadow/` — Pixel-art meadow scenery (`PixelDioramaHeader.vue`, `BoxPager.vue`).
 - `src/components/molecules/settings/` — Settings building blocks (`SettingsSection`, `SettingsRow`, `SettingsToggle`, `SettingsSegmentedControl`, `TrainerProfileCard`).
 - `src/components/organisms/layouts/` — Page/section layouts (`NavbarLayout.vue`, `FooterLayout.vue`, `DexLayout.vue`, `NoDataLayout.vue`).
 - `src/components/organisms/drawers/` — Content rendered inside the global bottom drawer (`AdvancedFilters.vue`, `BoxJumpDrawer.vue`).
@@ -65,8 +65,10 @@ If you use a new Element Plus component in any template, you **must** import its
 - `FooterLayout.vue` and drawer footers respect `env(safe-area-inset-bottom)` for notched mobile devices.
 - `DexLayout.vue` renders one frameless PC Box at a time synced with `useDexBoxStore`:
   - Supports `'default'` (`4×4`, 16 Pokémon/box) and `'mini'` (`6×5`, 30 Pokémon/box across all viewports) via `useLayoutStore`.
-  - Keeps `<PixelDioramaHeader />` (Pokémon Center + 4 flanking trees + live caption opening `BoxJumpDrawer.vue`) pinned above the stage.
-  - Supports vertical touch drag and wheel/trackpad scrolling with elastic edge resistance (`elastic.out`) and GSAP row-by-row exit → bounce entrance transitions (`back.out`), subtle edge cue pills, and keyboard navigation (`ArrowUp`/`ArrowDown`).
+  - Keeps `<PixelDioramaHeader />` (Pokémon Center + 4 flanking trees + range/caught caption and progress bar, opening `BoxJumpDrawer.vue`) pinned above the stage. It scales with the `dex` size container's height (full ≥ 640px, smaller ≥ 480px, one compact row below).
+  - Fits the whole box on screen: the stage is a size container and the grid width is capped by `100cqh` so a full box fits its height (rows always sized for a full box; 40px tile floor is the only scroll fallback). Don't reintroduce width-only tile sizing.
+  - `<BoxPager />` (`‹ Box N / total ›`) is pinned below the stage, outside any scroll area; hidden when there is only one box.
+  - Supports vertical touch drag and wheel/trackpad scrolling with elastic edge resistance (`elastic.out`) and GSAP row-by-row exit → bounce entrance transitions (`back.out`), pull feedback on the pager arrows, and keyboard navigation (`ArrowUp`/`ArrowDown`).
   - `PokemonCard.vue` shows a zero-CLS Poké Ball shimmer placeholder while sprites download. A tap (or Enter/Space) toggles caught; there is no long-press action.
 - Type icons are loaded eagerly once in `src/constants/referenceData.ts` (`import.meta.glob('/src/assets/images/typeIcons/*.png', …)`); use `getTypeIconUrl(type)`.
 - Format dex numbers with `formatDexNumber` and completion with `toPercent` from `@/utils/helpers` rather than inline `padStart` / percent math.

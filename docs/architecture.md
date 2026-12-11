@@ -71,7 +71,7 @@ flowchart TD
 - `src/components/atoms/` — `AppIcon.vue`, `BallMark.vue`, `BaseButton.vue`, `PixelPokemonCenter.vue`, `PixelSparkle.vue`, `PixelTree.vue`
 - `src/components/molecules/cards/` — `PokemonCard.vue`
 - `src/components/molecules/drawers/` — `DrawerHeader.vue` (grab handle, title, close button for every bottom drawer)
-- `src/components/molecules/meadow/` — `PixelDioramaHeader.vue`
+- `src/components/molecules/meadow/` — `PixelDioramaHeader.vue`, `BoxPager.vue`
 - `src/components/molecules/settings/` — `SettingsSection.vue`, `SettingsRow.vue`, `SettingsToggle.vue`, `SettingsSegmentedControl.vue`, `TrainerProfileCard.vue`
 - `src/components/organisms/layouts/` — `NavbarLayout.vue`, `FooterLayout.vue`, `DexLayout.vue`, `NoDataLayout.vue`
 - `src/components/organisms/drawers/` — `AdvancedFilters.vue`, `BoxJumpDrawer.vue`
@@ -81,7 +81,9 @@ flowchart TD
 
 ### `DexLayout.vue` PC Box Mechanics
 - Renders one active frameless PC Box at a time (`4×4` 16-item default or `6×5` 30-item mini across all viewports), synced per dex in `useDexBoxStore`.
-- Supports vertical touch drag and wheel/trackpad scrolling with elastic edge rubber-banding (`src/utils/boxTransition.ts`) plus GSAP row-by-row exit and spring-bounce entrance transitions, edge cue buttons, `ArrowUp`/`ArrowDown`/`PageUp`/`PageDown` keys, and animated `BoxJumpDrawer.vue` jumps while `PixelDioramaHeader.vue` stays pinned at the top.
+- Supports vertical touch drag and wheel/trackpad scrolling with elastic edge rubber-banding (`src/utils/boxTransition.ts`) plus GSAP row-by-row exit and spring-bounce entrance transitions, a pinned `BoxPager.vue` (`‹ Box N / total ›`, center opens the jump drawer, arrows light up during a pull), `ArrowUp`/`ArrowDown`/`PageUp`/`PageDown` keys, and animated `BoxJumpDrawer.vue` jumps while `PixelDioramaHeader.vue` stays pinned at the top.
+- Fit to screen: `.meadow-box-stage` is a size container; the grid width is the smallest of stage width, max width, and the width at which a full box fills the stage height (`100cqh`), with rows always sized for a full box. Tiles never go below 40px, the only case where the stage scrolls (phone landscape).
+- `.dex-layout` is the `dex` size container: `PixelDioramaHeader` shows the full scene when it is 640px+ tall, a smaller scene down to 480px, and one compact row (small Pokémon Center, range, caught bar) below that. The header caption is the box range plus caught count; the box number lives in the pager.
 - Resets cleanly to Box 1 when active search/filter/sort queries or layout change and clamps safely on list shrinks.
 
 ## Styling & Theming

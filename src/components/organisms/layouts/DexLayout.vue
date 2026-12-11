@@ -10,6 +10,8 @@
   >
     <PixelDioramaHeader
       :title="dioramaCaption"
+      :caught="boxCaughtCount"
+      :total="currentBoxPokemon.length"
       @select="openBoxJumpDrawer"
     />
 
@@ -23,26 +25,6 @@
       @click.capture="handleStageClickCapture"
       @wheel="handleWheel"
     >
-      <button
-        v-if="hasPrevBox"
-        type="button"
-        class="box-edge-cue box-edge-cue--prev"
-        :class="{
-          'is-pulling': pullDirection === 'prev',
-          'is-armed': armedDirection === 'prev'
-        }"
-        :aria-label="`Previous box, Box ${boxIndex}`"
-        @click="goToPreviousBox"
-      >
-        <span
-          class="box-edge-cue__arrow"
-          aria-hidden="true"
-        >
-          ↑
-        </span>
-        <span>{{ armedDirection === 'prev' ? `Release for Box ${boxIndex}` : `Box ${boxIndex}` }}</span>
-      </button>
-
       <div
         ref="gridRef"
         class="pokemon-cards-container"
@@ -64,27 +46,18 @@
           />
         </div>
       </div>
-
-      <button
-        v-if="hasNextBox"
-        type="button"
-        class="box-edge-cue box-edge-cue--next"
-        :class="{
-          'is-pulling': pullDirection === 'next',
-          'is-armed': armedDirection === 'next'
-        }"
-        :aria-label="`Next box, Box ${boxIndex + 2}`"
-        @click="goToNextBox"
-      >
-        <span>{{ armedDirection === 'next' ? `Release for Box ${boxIndex + 2}` : `Box ${boxIndex + 2}` }}</span>
-        <span
-          class="box-edge-cue__arrow"
-          aria-hidden="true"
-        >
-          ↓
-        </span>
-      </button>
     </div>
+
+    <BoxPager
+      v-if="totalBoxes > 1"
+      :box-index="boxIndex"
+      :total-boxes="totalBoxes"
+      :pull-direction="pullDirection"
+      :armed-direction="armedDirection"
+      @prev="goToPreviousBox"
+      @next="goToNextBox"
+      @open="openBoxJumpDrawer"
+    />
   </div>
 </template>
 
@@ -111,6 +84,7 @@ import {
 import type { BoxSummaryItem, PokemonEntry } from '@/types'
 import PokemonCard from '@/components/molecules/cards/PokemonCard.vue'
 import PixelDioramaHeader from '@/components/molecules/meadow/PixelDioramaHeader.vue'
+import BoxPager from '@/components/molecules/meadow/BoxPager.vue'
 
 const DEFAULT_BOX_SIZE = 16 // 4x4 grid
 const MINI_BOX_SIZE = 30 // 6x5 PC box
@@ -204,13 +178,14 @@ const getRangeLabel = (items: readonly PokemonEntry[]): string => {
   return `#${formatDexNumber(first, props.pokedexName)}–#${formatDexNumber(last, props.pokedexName)}`
 }
 
+// Box number lives in the pager; the header shows what is in this box and its progress
 const dioramaCaption = computed(() => {
   if (isFiltered.value) {
     return `Search · ${props.pokemonList.length} found`
   }
   const range = getRangeLabel(currentBoxPokemon.value)
-  const count = `(${boxCaughtCount.value}/${currentBoxPokemon.value.length})`
-  return range ? `Box ${boxIndex.value + 1} · ${range} ${count}` : `Box ${boxIndex.value + 1} ${count}`
+  const count = `${boxCaughtCount.value}/${currentBoxPokemon.value.length}`
+  return range ? `${range} · ${count}` : count
 })
 
 // ******************************
@@ -430,7 +405,6 @@ const isAtBottomEdge = (): boolean => {
 const handlePointerDown = (event: PointerEvent) => {
   if (event.button && event.button !== 0) return
   if (isTransitioning.value) return
-  if ((event.target as HTMLElement | null)?.closest('.box-edge-cue')) return
 
   activePointerId = event.pointerId
   pointerStartX = event.clientX
@@ -638,9 +612,10 @@ onBeforeUnmount(() => {
 
 <style lang="scss" scoped>
 .dex-layout {
+  container: dex / size;
   width: 100%;
   height: 100%;
-  padding: $Space1 $Space3 $Space1;
+  padding: $Space1 $Space3;
   display: flex;
   flex-direction: column;
   gap: $Space2;
@@ -648,7 +623,9 @@ onBeforeUnmount(() => {
   outline: none;
 }
 
+// The stage is a size container so the box can fit both its width and its height
 .meadow-box-stage {
+  container: box-stage / size;
   position: relative;
   flex: 1;
   min-height: 0;
@@ -656,87 +633,63 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  gap: $Space1;
-  padding: $Space1 0 $Space2;
-  overflow-y: auto;
+  overflow-y: auto; // only scrolls when tiles hit their minimum size
   overflow-x: hidden;
   overscroll-behavior-y: contain;
 }
 
+// Grid width = the smallest of: stage width, max width, and the width at which a full box fills the stage height.
+// Rows are sized for a full box, so a partial last box keeps the same tile size and position.
 .pokemon-cards-container {
-  width: 100%;
+  --col-gap: 3px;
+  --row-gap: #{$Space2};
+  --min-tile: 40px;
+  // Keep a little room so upscaled pixel sprites in the last row don't overflow the stage
+  --fit-h: calc(100cqh - #{$Space2});
+  --fit-w: calc(
+    (var(--fit-h) - (var(--rows) - 1) * var(--row-gap)) / var(--rows) / var(--tile-ratio) * var(--cols) +
+      (var(--cols) - 1) * var(--col-gap)
+  );
+  --grid-w: max(
+    calc(var(--cols) * var(--min-tile) + (var(--cols) - 1) * var(--col-gap)),
+    min(100cqw, var(--box-max-w), var(--fit-w))
+  );
+  --tile-w: calc((var(--grid-w) - (var(--cols) - 1) * var(--col-gap)) / var(--cols));
+
+  flex-shrink: 0;
+  width: var(--grid-w);
   margin: auto 0;
   display: grid;
-  align-content: center;
-  justify-items: stretch;
+  grid-template-columns: repeat(var(--cols), var(--tile-w));
+  grid-template-rows: repeat(var(--rows), calc(var(--tile-w) * var(--tile-ratio)));
+  gap: var(--row-gap) var(--col-gap);
   will-change: transform;
 
   &.box-layout-default {
-    max-width: 540px;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: $Space2 $Space1;
+    --cols: 4;
+    --rows: 4;
+    --tile-ratio: 1.1;
+    --box-max-w: 540px;
+    --col-gap: #{$Space1};
   }
 
   &.box-layout-mini {
-    max-width: 640px;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: $Space2 3px;
-
-    @media (min-width: 480px) {
-      gap: $Space2 $Space1;
-    }
+    --cols: 6;
+    --rows: 5;
+    --tile-ratio: 1;
+    --box-max-w: 640px;
   }
 
   &__inner {
     width: 100%;
-    aspect-ratio: 1 / 1.1;
-  }
-
-  .box-layout-mini &__inner {
-    aspect-ratio: 1 / 1;
+    height: 100%;
+    min-width: 0;
   }
 }
 
-.box-edge-cue {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px $Space3;
-  min-height: 28px;
-  border-radius: $RadiusPill;
-  @include meadow-card;
-  @include text-caption;
-  font-weight: 600;
-  color: $InkMuted;
-  opacity: 0.72;
-  transition:
-    opacity $DurFast $EaseOut,
-    transform $DurFast $EaseOut,
-    color $DurFast $EaseOut,
-    border-color $DurFast $EaseOut,
-    background-color $DurFast $EaseOut;
-  @include pressable;
-  @include focus-ring;
-
-  &__arrow {
-    font-weight: 700;
-    line-height: 1;
-  }
-
-  &.is-pulling {
-    opacity: 0.94;
-    color: $Ink;
-    transform: scale(1.03);
-  }
-
-  &.is-armed {
-    opacity: 1;
-    color: $OnAccent;
-    background-color: $Accent;
-    border-color: $Accent;
-    transform: scale(1.07);
+@container box-stage (min-width: 480px) {
+  .pokemon-cards-container.box-layout-mini {
+    --col-gap: #{$Space1};
   }
 }
 </style>
