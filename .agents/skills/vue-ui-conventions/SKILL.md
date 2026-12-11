@@ -18,7 +18,6 @@ Reference `docs/architecture.md` for route, layout, and store diagrams.
 - `src/components/molecules/settings/` — Settings building blocks (`SettingsSection`, `SettingsRow`, `SettingsToggle`, `SettingsSegmentedControl`, `TrainerProfileCard`).
 - `src/components/organisms/layouts/` — Page/section layouts (`NavbarLayout.vue`, `FooterLayout.vue`, `DexLayout.vue`, `NoDataLayout.vue`).
 - `src/components/organisms/drawers/` — Content rendered inside the global bottom drawer (`AdvancedFilters.vue`, `BoxJumpDrawer.vue`).
-- `src/components/organisms/meadow/` — Lazy 3D Pokémon Center diorama overlay (`PokemonCenterInspect.vue`, driven by `usePokemonCenterDiorama.ts` & `useDexBoxStore`).
 - `src/components/organisms/modals/` — Global modals (`ConfirmDialog.vue`, driven by `useConfirmDialogStore`).
 - `src/components/organisms/settings/` — One component per Settings section; `_SettingsView.vue` only composes them and owns the status banner. Put new settings in the matching section, not the view.
 - `src/views/` — Route-level views:
@@ -56,7 +55,7 @@ If you use a new Element Plus component in any template, you **must** import its
 ## Theming & Global SCSS
 - `vite.config.ts` auto-injects `@use "@/styles/variable.scss" as *;` into every SCSS block—do **not** manually re-import `variable.scss`.
 - The Shiny Dex design system (https://claude.ai/artifact/HM6UkPiLHMSfHNp4hDwjEh) is the source of truth: read its README before building UI. Its versioned copy is `design-system/` (brand book `README.md`, component guidelines). `src/styles/tokens.scss` is generated from `design-system/tokens.json`: change tokens there and run `npm run ds:tokens` (it also checks contrast), never edit `tokens.scss` by hand.
-- Appearance = **mode only**. `useThemeStore` sets `<html data-theme="light|dark">` from `themeMode` (persisted to `theme-mode`, default light) and syncs `<meta name="theme-color">`. The accent is always Poké Ball red; there are no ball themes.
+- Appearance = **mode only**. `useThemeStore` sets `<html data-theme>` from `themeMode` (persisted to `theme-mode`; dark is currently the only mode and the default) and syncs `<meta name="theme-color">`. `AppearanceSettings.vue` shows the Mode row only when `THEME_MODES` has 2+ entries. The accent is always Poké Ball red; there are no ball themes.
 - Use the semantic SCSS aliases: surfaces `$Surface0` (page) → `$Surface1` (cards, rows) → `$Surface2` (sheets, dialogs, inputs); text `$Ink`/`$InkMuted`; accent fills `$Accent` + `$OnAccent`, accent text `$AccentInk`, tints `$AccentSoft`; `$Border` (dividers) vs `$BorderStrong` (control outlines); `$Shiny` only for shiny/completion; `$Danger*` always with a word. Spacing `$Space1–7`, radii `$RadiusSm/Md/Lg/Sheet/Pill`, `$SizeTap` minimum targets.
 - Use the type mixins (`@include text-title`, `text-heading`, `text-body`, `text-label`, `text-caption`, `text-dex-number`, `text-overline`) plus `focus-ring` and `pressable`. No raw hex in components.
 - `BallMark` (atom) draws the Poké Ball from tokens. Copy is sentence case; dex numbers are zero-padded to 4 digits.
@@ -68,7 +67,7 @@ If you use a new Element Plus component in any template, you **must** import its
   - Supports `'default'` (`4×4`, 16 Pokémon/box) and `'mini'` (`6×5`, 30 Pokémon/box across all viewports) via `useLayoutStore`.
   - Keeps `<PixelDioramaHeader />` (Pokémon Center + 4 flanking trees + live caption opening `BoxJumpDrawer.vue`) pinned above the stage.
   - Supports vertical touch drag and wheel/trackpad scrolling with elastic edge resistance (`elastic.out`) and GSAP row-by-row exit → bounce entrance transitions (`back.out`), subtle edge cue pills, and keyboard navigation (`ArrowUp`/`ArrowDown`).
-  - `PokemonCard.vue` shows a zero-CLS Poké Ball shimmer placeholder while sprites download, and holding a tile (~450ms) emits `inspect` to open the lazy `PokemonCenterInspect.vue` HD-2D 3D diorama.
+  - `PokemonCard.vue` shows a zero-CLS Poké Ball shimmer placeholder while sprites download. A tap (or Enter/Space) toggles caught; there is no long-press action.
 - Type icons are loaded eagerly once in `src/constants/referenceData.ts` (`import.meta.glob('/src/assets/images/typeIcons/*.png', …)`); use `getTypeIconUrl(type)`.
 - Format dex numbers with `formatDexNumber` and completion with `toPercent` from `@/utils/helpers` rather than inline `padStart` / percent math.
 

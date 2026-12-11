@@ -94,36 +94,6 @@ describe('PokemonCard', () => {
     expect(caughtStore.isCaught('national', 25)).toBe(true)
   })
 
-  it('emits inspect after holding for 450ms and cancels if pointer moves beyond threshold', async () => {
-    vi.useFakeTimers()
-    const caughtStore = useCaughtPokemonStore()
-    const wrapper = mount(PokemonCard, {
-      props: {
-        singlePokemonData: pikachu,
-        layoutType: 'default',
-        pokedexName: 'national',
-        dexGroup: 'national'
-      }
-    })
-
-    const tile = wrapper.find('.pokemon-tile')
-
-    // Moving > 10px cancels hold
-    tile.element.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientX: 10, clientY: 10, button: 0 }))
-    tile.element.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 30, clientY: 10 }))
-    vi.advanceTimersByTime(500)
-    expect(wrapper.emitted('inspect')).toBeUndefined()
-
-    // Holding stationary for 450ms emits inspect and does not toggle caught on click
-    tile.element.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientX: 10, clientY: 10, button: 0 }))
-    vi.advanceTimersByTime(460)
-    expect(wrapper.emitted('inspect')).toHaveLength(1)
-    expect(wrapper.emitted('inspect')![0]![0]).toEqual(pikachu)
-
-    await tile.trigger('click')
-    expect(caughtStore.isCaught('national', 25)).toBe(false)
-  })
-
   it('renders Poké Ball loading placeholder until sprite loads and handles double error state', async () => {
     const wrapper = mount(PokemonCard, {
       props: {

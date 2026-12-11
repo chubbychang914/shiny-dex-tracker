@@ -4,7 +4,7 @@
 // the custom properties live in tokens.scss, imported once from main.ts.
 // ******************************
 
-// Surfaces & ink (follow data-theme: dark | light)
+// Surfaces & ink (follow data-theme on <html>)
 $Surface0: var(--surface-0);
 $Surface1: var(--surface-1);
 $Surface2: var(--surface-2);

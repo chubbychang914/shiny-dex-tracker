@@ -154,7 +154,7 @@ Managed by `src/utils/localStorageDB/dexFilters.ts`:
 
 ### C. Appearance (`theme-mode`)
 Managed by `src/stores/userPreferences/theme.ts`:
-- `theme-mode` — raw string `'light' | 'dark'` (defaults to `'light'`). Invalid values (including the removed `'system'`) fall back to the default. The old `theme` (ball) key is no longer read.
+- `theme-mode` — raw string, a `ThemeMode` (currently only `'dark'`, the default). Invalid values, including the removed `'light'` and `'system'`, fall back to the default and are rewritten. The old `theme` (ball) key is no longer read.
 
 ### D. Grid Layout (`pokedex/grid-layout`)
 Managed by `src/stores/userPreferences/layout.ts`:

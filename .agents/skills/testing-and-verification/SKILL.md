@@ -56,7 +56,7 @@ Do **not** skip browser testing after UI, routing, store, filter, theme, or pers
 ### Verification Checklist
 Run the checks relevant to your change (and at least a smoke pass across core routes):
 1. **Console & Network**: Confirm zero uncaught console errors, Vue warnings, or failed app asset/JSON requests (including `/raw-pokemon-data.json`).
-2. **Home (`/`)**: Confirm the Home placeholder renders cleanly on the mint-green tufted meadow without console errors.
+2. **Home (`/`)**: Confirm the Home placeholder renders cleanly on the twilight tufted meadow without console errors.
 3. **National Dex (`/national-dex`) & Game Dex (`/game-dex` -> `/game-dex/<pokedexName>`)**:
    - Confirm Pokémon cards render with shiny sprites (and fallback artwork works if a showdown GIF is missing).
    - Toggle a Pokémon's caught state -> confirm `.is-caught` animation/styling applies.
@@ -67,5 +67,5 @@ Run the checks relevant to your change (and at least a smoke pass across core ro
    - Click `Reset` and verify defaults restore.
 5. **Grid Layout & Themes**:
    - Toggle default (3-col) vs. mini (6-col) grid layout via the navbar layout icon and scroll to confirm infinite-scroll batch loading works smoothly.
-   - Visit `/settings` -> switch Mode (Light/Dark) -> confirm `<html data-theme>` and `<meta name="theme-color">` update, surfaces recolor, and the choice survives a reload.
+   - Set `localStorage['theme-mode'] = 'light'` and reload -> confirm `<html data-theme="dark">`, `<meta name="theme-color">` is `#122922`, and storage is rewritten to `dark`. `/settings` shows no Mode row while dark is the only mode.
 6. **Cleanup**: Stop the dev server process once verification completes.

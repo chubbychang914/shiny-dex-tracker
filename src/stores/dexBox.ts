@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import type { BoxSummaryItem, PokemonInspectTarget } from '@/types'
+import type { BoxSummaryItem } from '@/types'
 
 export const useDexBoxStore = defineStore('dexBox', () => {
   // ******************************
@@ -11,7 +11,6 @@ export const useDexBoxStore = defineStore('dexBox', () => {
   const jumpBoxes = ref<readonly BoxSummaryItem[]>([])
   const jumpRequestId = ref(0)
   const pendingJump = ref<{ dexName: string; index: number } | null>(null)
-  const inspectTarget = ref<PokemonInspectTarget | null>(null)
 
   // ******************************
   // GETTERS & ACTIONS
@@ -45,27 +44,16 @@ export const useDexBoxStore = defineStore('dexBox', () => {
     pendingJump.value = null
   }
 
-  const openInspect = (target: PokemonInspectTarget) => {
-    inspectTarget.value = target
-  }
-
-  const closeInspect = () => {
-    inspectTarget.value = null
-  }
-
   return {
     activeBoxByDex,
     jumpDexName,
     jumpBoxes,
     jumpRequestId,
     pendingJump,
-    inspectTarget,
     getBoxIndex,
     setBoxIndex,
     setJumpContext,
     requestBoxJump,
-    clearPendingJump,
-    openInspect,
-    closeInspect
+    clearPendingJump
   }
 })

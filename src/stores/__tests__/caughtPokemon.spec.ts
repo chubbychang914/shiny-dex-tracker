@@ -163,11 +163,10 @@ describe('useCaughtPokemonStore', () => {
     caughtStore.toggleCaught('sv', 25)
     caughtStore.toggleCaught('pla', 1)
     prefsStore.setSpriteStyle('home')
-    themeStore.setThemeMode('light')
 
     const backup = caughtStore.createBackupPayload()
     expect(backup.app).toBe('shiny-dex-tracker')
-    expect(backup.preferences?.themeMode).toBe('light')
+    expect(backup.preferences?.themeMode).toBe('dark')
     expect(backup.caughtData.groups.sv[25]?.isShiny).toBe(true)
 
     // Reset single group
@@ -177,10 +176,11 @@ describe('useCaughtPokemonStore', () => {
 
     // Add a new entry then import backup in merge mode
     caughtStore.toggleCaught('swsh', 10103)
-    themeStore.setThemeMode('dark')
-    const mergeResult = caughtStore.importBackupPayload(backup, 'merge')
+    // Backups from before light mode was removed still import; their 'light' mode is ignored
+    const legacyBackup = { ...backup, preferences: { ...backup.preferences, themeMode: 'light' } }
+    const mergeResult = caughtStore.importBackupPayload(legacyBackup, 'merge')
     expect(mergeResult.importedEntries).toBe(1)
-    expect(themeStore.themeMode).toBe('light')
+    expect(themeStore.themeMode).toBe('dark')
     expect(caughtStore.isCaught('sv', 25)).toBe(true)
     expect(caughtStore.isCaught('swsh', 10103)).toBe(true)
 

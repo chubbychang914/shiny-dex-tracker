@@ -8,31 +8,14 @@
     :class="{
       'is-caught': isCaught,
       'is-dimmed-uncaught': isDimmedUncaught,
-      'is-holding': isHolding,
       'tile-layout-mini': layoutType === 'mini' || !showLabels
     }"
-    @pointerdown="handlePointerDown"
-    @pointermove="handlePointerMove"
-    @pointerup="cancelHold"
-    @pointercancel="cancelHold"
     @contextmenu.prevent
-    @click="handleClick"
+    @click="handleToggleCaughtStatus"
     @keydown.enter.prevent="handleToggleCaughtStatus"
     @keydown.space.prevent="handleToggleCaughtStatus"
   >
     <div class="pokemon-tile__stage">
-      <svg
-        class="pokemon-tile__hold-ring"
-        viewBox="0 0 40 40"
-        aria-hidden="true"
-      >
-        <circle
-          cx="20"
-          cy="20"
-          r="17"
-        />
-      </svg>
-
       <div
         v-if="!isImageLoaded"
         class="pokemon-tile__placeholder"
@@ -109,9 +92,6 @@ import { useConfirmDialogStore } from '@/stores/confirmDialog'
 import PixelSparkle from '@/components/atoms/PixelSparkle.vue'
 import type { DexGroup, PokemonEntry } from '@/types'
 
-const HOLD_DURATION_MS = 450
-const HOLD_MOVE_THRESHOLD_PX = 10
-
 // ******************************
 // Props & Emits
 // ******************************
@@ -128,10 +108,6 @@ const props = withDefaults(
   }
 )
 
-const emit = defineEmits<{
-  inspect: [pokemon: PokemonEntry]
-}>()
-
 const caughtPokemonStore = useCaughtPokemonStore()
 const userPreferencesStore = useUserPreferencesStore()
 const confirmDialogStore = useConfirmDialogStore()
@@ -143,14 +119,9 @@ const spriteImgRef = ref<HTMLImageElement | null>(null)
 const isImageLoaded = ref(false)
 const hasImageError = ref(false)
 const useFallbackArtwork = ref(false)
-const isHolding = ref(false)
 const isJustCaught = ref(false)
 
-let holdTimer: ReturnType<typeof setTimeout> | null = null
 let popTimer: ReturnType<typeof setTimeout> | null = null
-let holdTriggered = false
-let pointerStartX = 0
-let pointerStartY = 0
 
 const syncImageLoadedState = () => {
   const img = spriteImgRef.value
@@ -206,44 +177,6 @@ const nameFontSize = computed(() => {
 // ******************************
 // GESTURES & ACTIONS
 // ******************************
-const cancelHold = () => {
-  if (holdTimer !== null) {
-    clearTimeout(holdTimer)
-    holdTimer = null
-  }
-  isHolding.value = false
-}
-
-const handlePointerDown = (event: PointerEvent) => {
-  if (event.button && event.button !== 0) return
-  holdTriggered = false
-  pointerStartX = event.clientX
-  pointerStartY = event.clientY
-  isHolding.value = true
-
-  holdTimer = setTimeout(() => {
-    holdTimer = null
-    holdTriggered = true
-    isHolding.value = false
-    emit('inspect', props.singlePokemonData)
-  }, HOLD_DURATION_MS)
-}
-
-const handlePointerMove = (event: PointerEvent) => {
-  if (holdTimer === null) return
-  if (Math.hypot(event.clientX - pointerStartX, event.clientY - pointerStartY) > HOLD_MOVE_THRESHOLD_PX) {
-    cancelHold()
-  }
-}
-
-const handleClick = () => {
-  if (holdTriggered) {
-    holdTriggered = false
-    return
-  }
-  void handleToggleCaughtStatus()
-}
-
 const handleToggleCaughtStatus = async () => {
   if (isCaught.value && userPreferencesStore.confirmBeforeUncatch) {
     const confirmed = await confirmDialogStore.confirm({
@@ -287,7 +220,6 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
-  cancelHold()
   if (popTimer !== null) {
     clearTimeout(popTimer)
     popTimer = null
@@ -351,36 +283,6 @@ onBeforeUnmount(() => {
     display: flex;
     align-items: center;
     justify-content: center;
-  }
-
-  &__hold-ring {
-    position: absolute;
-    inset: 2px;
-    width: calc(100% - 4px);
-    height: calc(100% - 4px);
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity $DurFast $EaseOut;
-
-    circle {
-      fill: none;
-      stroke: $Accent;
-      stroke-width: 2.5;
-      stroke-linecap: round;
-      stroke-dasharray: 107;
-      stroke-dashoffset: 107;
-      transform: rotate(-90deg);
-      transform-origin: center;
-      transition: stroke-dashoffset 450ms linear;
-    }
-  }
-
-  &.is-holding &__hold-ring {
-    opacity: 1;
-
-    circle {
-      stroke-dashoffset: 0;
-    }
   }
 
   &__placeholder {

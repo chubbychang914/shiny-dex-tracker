@@ -40,7 +40,7 @@ flowchart TD
 - **Top (`auto`)**: `NavbarLayout.vue` — seamless floating meadow header with frosted pill controls (Back, title pill, in-place search toggle/input, `4×4` / `30`-Pokémon box toggle, and filter drawer trigger on dex routes). Clears search query whenever `route.fullPath` changes.
 - **Middle (`1fr`)**: `<main class="main-content">` hosting `<RouterView>` inside `<keep-alive :include="['NationalDexView', 'GameDexDetailView']">`.
 - **Bottom (`auto`)**: `FooterLayout.vue` — frosted translucent floating pill 4-tab dock with `env(safe-area-inset-bottom)` padding.
-- **Global Overlays**: `<el-drawer direction="btt" :destroy-on-close="true">` driven by `useBottomDrawerStore` and lazily mapped via `drawerComponents` in `App.vue` (`advanced-filters`, `box-jump`), `<ConfirmDialog />` (native `<dialog>`) driven by `useConfirmDialogStore`, and lazy `<PokemonCenterInspect />` driven by `useDexBoxStore`.
+- **Global Overlays**: `<el-drawer direction="btt" :destroy-on-close="true">` driven by `useBottomDrawerStore` and lazily mapped via `drawerComponents` in `App.vue` (`advanced-filters`, `box-jump`) and `<ConfirmDialog />` (native `<dialog>`) driven by `useConfirmDialogStore`.
 
 ### Route Table (`src/router/index.ts`)
 
@@ -61,9 +61,9 @@ flowchart TD
 | `useFilterQueriesStore` | `src/stores/filterQueries.ts` | Active search query, sort option, selected origin regions, and selected types | Synced per dex via `src/utils/localStorageDB/dexFilters.ts` |
 | `useBottomDrawerStore` | `src/stores/bottomDrawer.ts` | Controls global bottom drawer open state, height (`drawerSize`), and active component key | None |
 | `useConfirmDialogStore` | `src/stores/confirmDialog.ts` | Promise-based global confirmation modal state (`ConfirmDialog.vue`) | None |
-| `useThemeStore` | `src/stores/userPreferences/theme.ts` | Mode (`themeMode` light/dark → `<html data-theme>` and `<meta name="theme-color">` from `--surface-0`) | `localStorage` (`theme-mode`) |
+| `useThemeStore` | `src/stores/userPreferences/theme.ts` | Mode (`themeMode`, currently `dark` only → `<html data-theme>` and `<meta name="theme-color">` from `--surface-0`) | `localStorage` (`theme-mode`) |
 | `useLayoutStore` | `src/stores/userPreferences/layout.ts` | PC Box density (`default` 4×4 / 16 vs. `mini` 30-Pokémon box) | `localStorage` (`pokedex/grid-layout`) |
-| `useDexBoxStore` | `src/stores/dexBox.ts` | Per-dex active PC Box index, Quick Box Jump context, and 3D inspect target | Session memory |
+| `useDexBoxStore` | `src/stores/dexBox.ts` | Per-dex active PC Box index, and Quick Box Jump context | Session memory |
 | `useUserPreferencesStore` | `src/stores/userPreferences/settings.ts` | Appearance options, Pokémon HOME tracking rules, visible games, and trainer profile | `localStorage` (`pokedex/user-preferences-v1`) |
 
 ## Component Hierarchy (Atomic Design)
@@ -76,7 +76,6 @@ flowchart TD
 - `src/components/organisms/layouts/` — `NavbarLayout.vue`, `FooterLayout.vue`, `DexLayout.vue`, `NoDataLayout.vue`
 - `src/components/organisms/drawers/` — `AdvancedFilters.vue`, `BoxJumpDrawer.vue`
 - `src/components/organisms/modals/` — `ConfirmDialog.vue`
-- `src/components/organisms/meadow/` — `PokemonCenterInspect.vue` (lazy-loaded HD-2D pixel-art 3D Pokémon Center diorama driven by `src/composables/usePokemonCenterDiorama.ts` and `src/utils/pokemonCenterTexture.ts` on press-and-hold)
 - `src/components/organisms/games/` — `SwitchCaseStage.vue` (full-page three.js game-case carousel driven by `src/composables/useSwitchCaseCarousel.ts`, 3D CSS flip fallback when WebGL is unavailable) and `GameDexStats.vue` (full-view shiny stats and Base/DLC Pokédex picker revealed after spinning a case to its back)
 - `src/components/organisms/settings/` — `AppearanceSettings.vue`, `HomeRulesSettings.vue`, `DataStorageSettings.vue`, `AboutSettings.vue` (sections composed by `_SettingsView.vue`; Data & Storage actions live in `src/composables/useSettingsActions.ts` and report back via a `status` event to the view's banner)
 
@@ -89,4 +88,4 @@ flowchart TD
 
 - `vite.config.ts` globally injects `@use "@/styles/variable.scss" as *;` into every SCSS block.
 - Design tokens come from the Shiny Dex design system (https://claude.ai/artifact/HM6UkPiLHMSfHNp4hDwjEh) and live as CSS custom properties in `src/styles/tokens.scss`, generated from `design-system/tokens.json` by `npm run ds:tokens` (see `design-system/WORKFLOW.md`) and imported once from `main.ts`. `variable.scss` holds only SCSS aliases (`$Surface0`, `$Ink`, `$Accent`, …) and mixins, so it emits no CSS per component.
-- Mode: `[data-theme="light"]` (also `:root`, the fallback) and `[data-theme="dark"]` set surfaces, ink and semantic colours. The accent is a fixed Poké Ball red; there is no ball layer.
+- Mode: `[data-theme="dark"]` (also `:root`, the fallback) sets surfaces, ink and semantic colours. Dark is the only mode today; every entry in `tokens.json` `color.themes` generates its own `[data-theme]` block, and the first one is the `:root` fallback. The accent is a fixed Poké Ball red; there is no ball layer.

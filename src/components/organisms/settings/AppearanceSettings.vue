@@ -1,6 +1,7 @@
 <template>
   <SettingsSection title="Appearance">
     <SettingsRow
+      v-if="modeOptions.length > 1"
       title="Mode"
       stacked
     >

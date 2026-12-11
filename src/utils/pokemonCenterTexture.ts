@@ -1,4 +1,8 @@
+// Procedural pixel-art textures for a 3D Pokémon Center meadow (walls, canopy, dome, trees, stones).
+// Kept as an art asset: nothing renders it since the hold-to-inspect diorama was removed.
+// Palettes are keyed by ThemeMode, so a new mode needs one palette entry here.
 import * as THREE from 'three'
+import type { ThemeMode } from '@/types'
 
 export type PokemonCenterPalette = {
   outline: string
@@ -23,31 +27,8 @@ export type PokemonCenterPalette = {
   stoneEdge: string
   emissiveWarm: string
   emissiveBright: string
-}
-
-const LIGHT_PALETTE: PokemonCenterPalette = {
-  outline: '#4a4c60',
-  roofHi: '#fcb490',
-  roofDk: '#e47864',
-  canopy: '#cc3c54',
-  canopyDk: '#a82c42',
-  wallHi: '#f5f7fc',
-  wall: '#e8eef8',
-  wallShade: '#b8c8e0',
-  wallDeep: '#96aac8',
-  window: '#60a8e4',
-  doorHi: '#94ccf5',
-  crestRed: '#dc1f28',
-  crestWhite: '#f5f7fc',
-  treeLight: '#8cc63f',
-  treeMid: '#649e2b',
-  treeDark: '#43721c',
-  trunk: '#785032',
-  trunkDark: '#593922',
-  stone: '#d9ebe4',
-  stoneEdge: '#8ab4a5',
-  emissiveWarm: '#000000',
-  emissiveBright: '#000000'
+  /** Light the door, sign and windows through the emissive masks (night scenes) */
+  windowGlow: boolean
 }
 
 const DARK_PALETTE: PokemonCenterPalette = {
@@ -72,12 +53,15 @@ const DARK_PALETTE: PokemonCenterPalette = {
   stone: '#2b4d42',
   stoneEdge: '#1a332b',
   emissiveWarm: '#ffbe45',
-  emissiveBright: '#ffe694'
+  emissiveBright: '#ffe694',
+  windowGlow: true
 }
 
-export const getPokemonCenterPalette = (isDark: boolean): PokemonCenterPalette => {
-  return isDark ? DARK_PALETTE : LIGHT_PALETTE
+const POKEMON_CENTER_PALETTES: Record<ThemeMode, PokemonCenterPalette> = {
+  dark: DARK_PALETTE
 }
+
+export const getPokemonCenterPalette = (mode: ThemeMode): PokemonCenterPalette => POKEMON_CENTER_PALETTES[mode]
 
 const createPixelCanvas = (
   width: number,
@@ -120,10 +104,10 @@ export const toPixelTexture = (canvas: HTMLCanvasElement): THREE.CanvasTexture =
 }
 
 /** Front facade (64×28): eaves shade, dark outline trim, sliding glass door, and P.C sign */
-export const createCenterFrontWallCanvas = (isDark: boolean): HTMLCanvasElement => {
+export const createCenterFrontWallCanvas = (mode: ThemeMode): HTMLCanvasElement => {
   const { canvas, ctx } = createPixelCanvas(64, 28)
   if (!ctx) return canvas
-  const p = getPokemonCenterPalette(isDark)
+  const p = getPokemonCenterPalette(mode)
 
   // Base wall + eaves shadow + plinth outline
   fillPixel(ctx, 0, 0, 64, 28, p.wall)
@@ -177,14 +161,14 @@ export const createCenterFrontWallCanvas = (isDark: boolean): HTMLCanvasElement 
   return canvas
 }
 
-/** Front emissive mask (64×28): lights up sliding glass door and P.C sign in dark mode */
-export const createCenterFrontEmissiveCanvas = (isDark: boolean): HTMLCanvasElement => {
+/** Front emissive mask (64×28): lights up sliding glass door and P.C sign when the palette glows */
+export const createCenterFrontEmissiveCanvas = (mode: ThemeMode): HTMLCanvasElement => {
   const { canvas, ctx } = createPixelCanvas(64, 28)
   if (!ctx) return canvas
   fillPixel(ctx, 0, 0, 64, 28, '#000000')
-  if (!isDark) return canvas
+  const p = getPokemonCenterPalette(mode)
+  if (!p.windowGlow) return canvas
 
-  const p = getPokemonCenterPalette(true)
   fillPixel(ctx, 14, 8, 15, 19, p.emissiveWarm)
   fillPixel(ctx, 15, 9, 5, 4, p.emissiveBright)
   fillPixel(ctx, 21, 8, 1, 19, '#1a1204')
@@ -193,10 +177,10 @@ export const createCenterFrontEmissiveCanvas = (isDark: boolean): HTMLCanvasElem
 }
 
 /** Side & back walls (32×28): shaded wall + small framed pixel window */
-export const createCenterSideWallCanvas = (isDark: boolean): HTMLCanvasElement => {
+export const createCenterSideWallCanvas = (mode: ThemeMode): HTMLCanvasElement => {
   const { canvas, ctx } = createPixelCanvas(32, 28)
   if (!ctx) return canvas
-  const p = getPokemonCenterPalette(isDark)
+  const p = getPokemonCenterPalette(mode)
 
   fillPixel(ctx, 0, 0, 32, 28, p.wall)
   fillPixel(ctx, 0, 0, 32, 2, p.wallDeep)
@@ -215,24 +199,24 @@ export const createCenterSideWallCanvas = (isDark: boolean): HTMLCanvasElement =
   return canvas
 }
 
-/** Side emissive mask (32×28): lights up side window in dark mode */
-export const createCenterSideEmissiveCanvas = (isDark: boolean): HTMLCanvasElement => {
+/** Side emissive mask (32×28): lights up side window when the palette glows */
+export const createCenterSideEmissiveCanvas = (mode: ThemeMode): HTMLCanvasElement => {
   const { canvas, ctx } = createPixelCanvas(32, 28)
   if (!ctx) return canvas
   fillPixel(ctx, 0, 0, 32, 28, '#000000')
-  if (!isDark) return canvas
+  const p = getPokemonCenterPalette(mode)
+  if (!p.windowGlow) return canvas
 
-  const p = getPokemonCenterPalette(true)
   fillPixel(ctx, 11, 10, 10, 8, p.emissiveWarm)
   fillPixel(ctx, 12, 11, 4, 3, p.emissiveBright)
   return canvas
 }
 
 /** Canopy front face (64×12): crimson fascia, dark lower lip, and centered Poké Ball crest */
-export const createCenterCanopyFrontCanvas = (isDark: boolean): HTMLCanvasElement => {
+export const createCenterCanopyFrontCanvas = (mode: ThemeMode): HTMLCanvasElement => {
   const { canvas, ctx } = createPixelCanvas(64, 12)
   if (!ctx) return canvas
-  const p = getPokemonCenterPalette(isDark)
+  const p = getPokemonCenterPalette(mode)
 
   fillPixel(ctx, 0, 0, 64, 12, p.canopy)
   fillPixel(ctx, 0, 0, 64, 1, p.outline)
@@ -256,10 +240,10 @@ export const createCenterCanopyFrontCanvas = (isDark: boolean): HTMLCanvasElemen
 }
 
 /** Canopy side/back fascia (32×12) */
-export const createCenterCanopySideCanvas = (isDark: boolean): HTMLCanvasElement => {
+export const createCenterCanopySideCanvas = (mode: ThemeMode): HTMLCanvasElement => {
   const { canvas, ctx } = createPixelCanvas(32, 12)
   if (!ctx) return canvas
-  const p = getPokemonCenterPalette(isDark)
+  const p = getPokemonCenterPalette(mode)
 
   fillPixel(ctx, 0, 0, 32, 12, p.canopy)
   fillPixel(ctx, 0, 0, 32, 1, p.outline)
@@ -271,10 +255,10 @@ export const createCenterCanopySideCanvas = (isDark: boolean): HTMLCanvasElement
 }
 
 /** Ribbed coral dome front/sides (64×20) matching PixelPokemonCenter.vue */
-export const createCenterDomeFrontCanvas = (isDark: boolean): HTMLCanvasElement => {
+export const createCenterDomeFrontCanvas = (mode: ThemeMode): HTMLCanvasElement => {
   const { canvas, ctx } = createPixelCanvas(64, 20)
   if (!ctx) return canvas
-  const p = getPokemonCenterPalette(isDark)
+  const p = getPokemonCenterPalette(mode)
 
   fillPixel(ctx, 0, 0, 64, 20, p.roofDk)
   fillPixel(ctx, 0, 0, 64, 1, p.outline)
@@ -292,10 +276,10 @@ export const createCenterDomeFrontCanvas = (isDark: boolean): HTMLCanvasElement 
 }
 
 /** Ribbed coral dome top face (64×36) */
-export const createCenterDomeTopCanvas = (isDark: boolean): HTMLCanvasElement => {
+export const createCenterDomeTopCanvas = (mode: ThemeMode): HTMLCanvasElement => {
   const { canvas, ctx } = createPixelCanvas(64, 36)
   if (!ctx) return canvas
-  const p = getPokemonCenterPalette(isDark)
+  const p = getPokemonCenterPalette(mode)
 
   fillPixel(ctx, 0, 0, 64, 36, p.roofDk)
   fillPixel(ctx, 0, 0, 64, 1, p.outline)
@@ -314,10 +298,10 @@ export const createCenterDomeTopCanvas = (isDark: boolean): HTMLCanvasElement =>
 }
 
 /** Leafy pixel foliage tile (16×16) matching PixelTree.vue clusters */
-export const createPixelTreeFoliageCanvas = (isDark: boolean): HTMLCanvasElement => {
+export const createPixelTreeFoliageCanvas = (mode: ThemeMode): HTMLCanvasElement => {
   const { canvas, ctx } = createPixelCanvas(16, 16)
   if (!ctx) return canvas
-  const p = getPokemonCenterPalette(isDark)
+  const p = getPokemonCenterPalette(mode)
 
   fillPixel(ctx, 0, 0, 16, 16, p.treeMid)
   // Dark shaded bottom & edge clusters
@@ -336,10 +320,10 @@ export const createPixelTreeFoliageCanvas = (isDark: boolean): HTMLCanvasElement
 }
 
 /** Bark pixel trunk tile (8×16) */
-export const createPixelTreeTrunkCanvas = (isDark: boolean): HTMLCanvasElement => {
+export const createPixelTreeTrunkCanvas = (mode: ThemeMode): HTMLCanvasElement => {
   const { canvas, ctx } = createPixelCanvas(8, 16)
   if (!ctx) return canvas
-  const p = getPokemonCenterPalette(isDark)
+  const p = getPokemonCenterPalette(mode)
 
   fillPixel(ctx, 0, 0, 8, 16, p.trunk)
   fillPixel(ctx, 0, 0, 1, 16, p.trunkDark)
@@ -350,10 +334,10 @@ export const createPixelTreeTrunkCanvas = (isDark: boolean): HTMLCanvasElement =
 }
 
 /** Meadow stepping stone tile (16×8) */
-export const createSteppingStoneCanvas = (isDark: boolean): HTMLCanvasElement => {
+export const createSteppingStoneCanvas = (mode: ThemeMode): HTMLCanvasElement => {
   const { canvas, ctx } = createPixelCanvas(16, 8)
   if (!ctx) return canvas
-  const p = getPokemonCenterPalette(isDark)
+  const p = getPokemonCenterPalette(mode)
 
   fillPixel(ctx, 0, 0, 16, 8, p.stoneEdge)
   fillPixel(ctx, 1, 1, 14, 6, p.stone)
@@ -376,18 +360,18 @@ export type PokemonCenterTextureSet = {
   dispose: () => void
 }
 
-export const createPokemonCenterTextureSet = (isDark: boolean): PokemonCenterTextureSet => {
-  const frontWall = toPixelTexture(createCenterFrontWallCanvas(isDark))
-  const frontEmissive = toPixelTexture(createCenterFrontEmissiveCanvas(isDark))
-  const sideWall = toPixelTexture(createCenterSideWallCanvas(isDark))
-  const sideEmissive = toPixelTexture(createCenterSideEmissiveCanvas(isDark))
-  const canopyFront = toPixelTexture(createCenterCanopyFrontCanvas(isDark))
-  const canopySide = toPixelTexture(createCenterCanopySideCanvas(isDark))
-  const domeFront = toPixelTexture(createCenterDomeFrontCanvas(isDark))
-  const domeTop = toPixelTexture(createCenterDomeTopCanvas(isDark))
-  const treeFoliage = toPixelTexture(createPixelTreeFoliageCanvas(isDark))
-  const treeTrunk = toPixelTexture(createPixelTreeTrunkCanvas(isDark))
-  const steppingStone = toPixelTexture(createSteppingStoneCanvas(isDark))
+export const createPokemonCenterTextureSet = (mode: ThemeMode): PokemonCenterTextureSet => {
+  const frontWall = toPixelTexture(createCenterFrontWallCanvas(mode))
+  const frontEmissive = toPixelTexture(createCenterFrontEmissiveCanvas(mode))
+  const sideWall = toPixelTexture(createCenterSideWallCanvas(mode))
+  const sideEmissive = toPixelTexture(createCenterSideEmissiveCanvas(mode))
+  const canopyFront = toPixelTexture(createCenterCanopyFrontCanvas(mode))
+  const canopySide = toPixelTexture(createCenterCanopySideCanvas(mode))
+  const domeFront = toPixelTexture(createCenterDomeFrontCanvas(mode))
+  const domeTop = toPixelTexture(createCenterDomeTopCanvas(mode))
+  const treeFoliage = toPixelTexture(createPixelTreeFoliageCanvas(mode))
+  const treeTrunk = toPixelTexture(createPixelTreeTrunkCanvas(mode))
+  const steppingStone = toPixelTexture(createSteppingStoneCanvas(mode))
 
   const all = [
     frontWall,

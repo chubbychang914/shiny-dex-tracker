@@ -49,10 +49,7 @@ export const getGameCoverUrls = (game: GameGroupMeta, covers: Readonly<Record<st
 // ******************************
 // APPEARANCE (design system: light / dark mode)
 // ******************************
-export const THEME_MODES: readonly { id: ThemeMode; name: string }[] = [
-  { id: 'light', name: 'Light' },
-  { id: 'dark', name: 'Dark' }
-]
+export const THEME_MODES: readonly { id: ThemeMode; name: string }[] = [{ id: 'dark', name: 'Dark' }]
 
 export const isThemeMode = (value: unknown): value is ThemeMode => THEME_MODES.some((mode) => mode.id === value)
 

@@ -7,7 +7,8 @@
 //   design-system/tokens.css                 compiled tokens (same layout the design-system page writes)
 //   src/styles/tokens.scss                   the app's copy: tokens + motion
 //
-// The first theme in tokens.json (light) is also the :root fallback when data-theme is missing.
+// The first theme in tokens.json is also the :root fallback when data-theme is missing.
+// Each theme's colorScheme (light | dark) sets the native color-scheme for that mode in the app file.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -19,6 +20,7 @@ const CHECK = process.argv.includes('--check')
 
 const tokens = JSON.parse(readFileSync(path('design-system/tokens.json'), 'utf8'))
 const themes = tokens.color.themes.map((t) => t.id)
+const colorSchemeOf = (theme) => tokens.color.themes.find((t) => t.id === theme)?.colorScheme ?? 'normal'
 const [firstTheme] = themes
 const colors = tokens.color.tokens
 const byName = new Map(colors.map((t) => [t.name, t]))
@@ -75,7 +77,7 @@ const buildTypeClasses = () => {
 const APP_HEADER = `// ******************************
 // DESIGN TOKENS — GENERATED from design-system/tokens.json. Do not edit by hand:
 // change tokens.json, then run \`npm run ds:tokens\`.
-// Mode: data-theme="light|dark" on <html>; light is the fallback when it is missing.
+// Mode: data-theme="${themes.join('|')}" on <html>; ${firstTheme} is the fallback when it is missing.
 // Imported once in main.ts; components read them through the SCSS aliases in variable.scss.
 // ******************************
 `
@@ -86,13 +88,12 @@ const APP_MOTION = `
   --dur-fast: 150ms;
   --dur-base: 220ms;
   --dur-sheet: 260ms;
-  color-scheme: light;
+  color-scheme: ${colorSchemeOf(firstTheme)};
 }
-
-[data-theme='dark'] {
-  color-scheme: dark;
-}
-
+${themes
+  // html[…] outranks Element Plus's own \`:root { color-scheme: light }\`, which loads after the tokens
+  .map((theme) => `\nhtml[data-theme='${theme}'] {\n  color-scheme: ${colorSchemeOf(theme)};\n}\n`)
+  .join('')}
 @media (prefers-reduced-motion: reduce) {
   :root {
     --dur-fast: 0ms;

@@ -24,35 +24,33 @@ describe('pokemonCenterTexture', () => {
     vi.restoreAllMocks()
   })
 
-  it('returns distinct light and dark palettes matching meadow tokens', () => {
-    const light = getPokemonCenterPalette(false)
-    const dark = getPokemonCenterPalette(true)
+  it('returns a glowing night palette for dark mode', () => {
+    const dark = getPokemonCenterPalette('dark')
 
-    expect(light.window).not.toBe(dark.window)
-    expect(light.emissiveWarm).toBe('#000000')
+    expect(dark.windowGlow).toBe(true)
     expect(dark.emissiveWarm).not.toBe('#000000')
-    expect(light.canopy).not.toBe(dark.canopy)
+    expect(dark.emissiveBright).not.toBe('#000000')
   })
 
   it('creates pixel canvases with expected dimensions even when 2D context is null', () => {
-    expect(createCenterFrontWallCanvas(false)).toMatchObject({ width: 64, height: 28 })
-    expect(createCenterFrontEmissiveCanvas(true)).toMatchObject({ width: 64, height: 28 })
-    expect(createCenterCanopyFrontCanvas(false)).toMatchObject({ width: 64, height: 12 })
-    expect(createCenterDomeFrontCanvas(false)).toMatchObject({ width: 64, height: 20 })
-    expect(createPixelTreeFoliageCanvas(false)).toMatchObject({ width: 16, height: 16 })
+    expect(createCenterFrontWallCanvas('dark')).toMatchObject({ width: 64, height: 28 })
+    expect(createCenterFrontEmissiveCanvas('dark')).toMatchObject({ width: 64, height: 28 })
+    expect(createCenterCanopyFrontCanvas('dark')).toMatchObject({ width: 64, height: 12 })
+    expect(createCenterDomeFrontCanvas('dark')).toMatchObject({ width: 64, height: 20 })
+    expect(createPixelTreeFoliageCanvas('dark')).toMatchObject({ width: 16, height: 16 })
   })
 
   it('paints pixel rects via 2D context without smoothing', () => {
     const mockCtx = createMock2dContext()
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(mockCtx)
 
-    createCenterFrontWallCanvas(false)
+    createCenterFrontWallCanvas('dark')
     expect(mockCtx.imageSmoothingEnabled).toBe(false)
     expect((mockCtx.fillRect as ReturnType<typeof vi.fn>).mock.calls.length).toBeGreaterThan(15)
   })
 
   it('configures NearestFilter and sRGB colorSpace on texture set and disposes cleanly', () => {
-    const textures = createPokemonCenterTextureSet(true)
+    const textures = createPokemonCenterTextureSet('dark')
     const sample = [textures.frontWall, textures.canopyFront, textures.domeFront, textures.treeFoliage]
 
     for (const tex of sample) {

@@ -61,7 +61,6 @@
             :layout-type="layoutType"
             :pokedex-name="pokedexName"
             :dex-group="dexGroup"
-            @inspect="handleInspectPokemon"
           />
         </div>
       </div>
@@ -413,14 +412,6 @@ const openBoxJumpDrawer = () => {
   }
   dexBoxStore.setJumpContext(props.pokedexName, summaries)
   bottomDrawerStore.openDrawer('box-jump', '72%')
-}
-
-const handleInspectPokemon = (pokemon: PokemonEntry) => {
-  dexBoxStore.openInspect({
-    pokemon,
-    pokedexName: props.pokedexName,
-    dexGroup: dexGroup.value
-  })
 }
 
 // ******************************

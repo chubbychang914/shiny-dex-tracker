@@ -4,7 +4,7 @@ import { isThemeMode } from '@/constants/referenceData'
 import type { ThemeMode } from '@/types'
 
 export const THEME_MODE_STORAGE_KEY = 'theme-mode'
-export const DEFAULT_THEME_MODE: ThemeMode = 'light'
+export const DEFAULT_THEME_MODE: ThemeMode = 'dark'
 
 const readStoredMode = (): ThemeMode => {
   const stored = localStorage.getItem(THEME_MODE_STORAGE_KEY)

@@ -1,8 +1,9 @@
 // ******************************
 // THEME & PREFERENCE TYPES
 // ******************************
-// Mode = light/dark surfaces (data-theme on <html>). The accent is always Poké Ball red.
-export type ThemeMode = 'light' | 'dark'
+// Mode = surface palette (data-theme on <html>). Dark is the only mode for now; to add one, extend this union,
+// THEME_MODES and design-system/tokens.json. The accent is always Poké Ball red.
+export type ThemeMode = 'dark'
 
 export type GridLayoutType = 'default' | 'mini'
 
@@ -146,10 +147,4 @@ export type BoxSummaryItem = {
   caught: number
   total: number
   isComplete: boolean
-}
-
-export type PokemonInspectTarget = {
-  pokemon: PokemonEntry
-  pokedexName: string
-  dexGroup: DexGroup
 }

@@ -40,18 +40,19 @@ Then make the smallest edit that captures that benefit. Do not rewrite a compone
   - The empty Home meadow placeholder in `_HomeView.vue`.
   - `height: 100vh` before `height: 100dvh` in `App.vue`. The first is the fallback.
   - One-line preference setters on the user-preferences stores. They are the public API.
-  - Separate canvas painters in `switchCaseTexture.ts` and `pokemonCenterTexture.ts`. The 3D diorama loads its own artwork fallback. Do not unify it with the DOM `<img>` fallback.
+  - Separate canvas painters in `switchCaseTexture.ts` and `pokemonCenterTexture.ts`. Do not unify them.
+  - Unused art assets kept on purpose: `pokemonCenterTexture.ts` (and its spec) and the `hero` variant of `PixelDioramaHeader.vue`. They outlived the removed hold-to-inspect diorama for reuse.
 - Generated data (`public/raw-pokemon-data.json`, `public/data/`), `src/config/version.ts`, and `vite.config.ts`, unless the user asked.
 
 ## Examples
 
 **Delete.** `TrackProgressCard.vue` had no importer. Game progress is `GameDexStats.vue`. Home does not mount the card. Deleting it, and retargeting the docs that named it, is the whole change.
 
-**Wire, do not rewrite.** `PokemonCenterInspect` passes `variant="hero"` plus a subtitle. `PixelDioramaHeader` only branched on `interactive`, which defaults to `true`, so the WebGL fallback rendered a box-jump button and dropped the subtitle. The fix is the existing condition: `interactive && variant !== 'hero'`. The compact and hero scenes stay duplicated because their tree and center sizes differ, and the explicit markup is easier to read.
+**Wire, do not rewrite.** A caller passed `variant="hero"` plus a subtitle to `PixelDioramaHeader`, which only branched on `interactive` (default `true`), so it rendered a box-jump button and dropped the subtitle. The fix was the existing condition: `interactive && variant !== 'hero'`. The compact and hero scenes stay duplicated because their tree and center sizes differ, and the explicit markup is easier to read.
 
 **Skip.** These only relocated working code:
 
-- A shared Poké Ball placeholder component for the card and the two inspect overlays. The card test pins `.pokemon-tile__placeholder`.
+- A shared Poké Ball placeholder component for the card and other sprite overlays. The card test pins `.pokemon-tile__placeholder`.
 - A `useShinySprite` composable for the artwork fallback. Each caller still owns its own `<img>` and load state.
 - A shared unmark-shiny confirm helper. The option object is short and sits next to the toggle.
 - `clampBoxIndex` in `dexBox.ts` and `readBoolean` in preference sanitizing.

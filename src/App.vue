@@ -25,11 +25,6 @@
     </el-drawer>
     <!-- GLOBAL CONFIRM DIALOG -->
     <ConfirmDialog />
-    <!-- 3D POKÉMON CENTER INSPECT OVERLAY -->
-    <PokemonCenterInspect
-      v-if="dexBoxStore.inspectTarget"
-      :target="dexBoxStore.inspectTarget"
-    />
   </div>
 </template>
 
@@ -37,17 +32,11 @@
 import { defineAsyncComponent } from 'vue'
 import { RouterView } from 'vue-router'
 import { useBottomDrawerStore } from './stores/bottomDrawer.ts'
-import { useDexBoxStore } from './stores/dexBox.ts'
 import NavbarLayout from '@/components/organisms/layouts/NavbarLayout.vue'
 import FooterLayout from '@/components/organisms/layouts/FooterLayout.vue'
 import ConfirmDialog from '@/components/organisms/modals/ConfirmDialog.vue'
 
 const bottomDrawerStore = useBottomDrawerStore()
-const dexBoxStore = useDexBoxStore()
-
-const PokemonCenterInspect = defineAsyncComponent(
-  () => import('@/components/organisms/meadow/PokemonCenterInspect.vue')
-)
 
 // 當有新的 drawer 樣式，需要在此處新增
 const drawerComponents = {

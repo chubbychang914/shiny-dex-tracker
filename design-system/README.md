@@ -1,4 +1,4 @@
-Shiny Dex is a mobile-first tracker for shiny Pokémon collections. The interface is a cozy pixel-art meadow (mint-green daytime pasture or starry forest-emerald twilight meadow) framing colourful sprites, frosted meadow-glass cards, and the user's chosen Poké Ball accent. Every theme is a ball: change the ball and the dock highlight, buttons, selection, active box dot, and caught badges change with it, while layout, type and spacing stay the same.
+Shiny Dex is a mobile-first tracker for shiny Pokémon collections. The interface is a cozy pixel-art meadow (a starry forest-emerald twilight meadow) framing colourful sprites, frosted meadow-glass cards, and the user's chosen Poké Ball accent. Every theme is a ball: change the ball and the dock highlight, buttons, selection, active box dot, and caught badges change with it, while layout, type and spacing stay the same.
 
 ## Principles
 
@@ -8,11 +8,13 @@ Shiny Dex is a mobile-first tracker for shiny Pokémon collections. The interfac
 - **Shiny is earned.** `shiny` gold is only for shiny marks and completed dexes/boxes, never for general highlights.
 - **Thumb-first.** Controls are at least `size-tap`, primary actions sit low on the screen, and overlays are bottom sheets.
 
-## Themes: light and dark
+## Themes: dark
 
-There is one appearance setting, the mode, set as `data-theme` on `<html>`: `light` (the default) or `dark`. The user picks Light or Dark in Settings. It changes surfaces, ink, borders and semantic colours. With no `data-theme`, tokens fall back to light.
+There is one appearance setting, the mode, set as `data-theme` on `<html>`. Dark is currently the only mode, and the default. It sets surfaces, ink, borders and semantic colours. With no `data-theme`, tokens fall back to the first mode in `tokens.json` (dark).
 
-The accent is always Poké Ball red (`accent`, `accent-pressed`, `on-accent`, `accent-ink`, `accent-soft`, `ball-trim`). Only `accent-ink` and `accent-soft` change between modes.
+The structure stays ready for more modes: add an entry to `color.themes` (`id`, `name`, `colorScheme`) and give every themed token a value for it. Settings shows a mode picker once there are two or more.
+
+The accent is always Poké Ball red (`accent`, `accent-pressed`, `on-accent`, `accent-ink`, `accent-soft`, `ball-trim`). Only `accent-ink` and `accent-soft` are per-mode values.
 
 ## Colour
 
