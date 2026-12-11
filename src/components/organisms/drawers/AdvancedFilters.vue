@@ -56,6 +56,7 @@
           >
             <AppIcon
               v-if="selectedRegions.includes(region.value)"
+              class="chip__check"
               name="check"
               :size="16"
             />
@@ -281,22 +282,29 @@ watch(
 }
 
 .chips {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: $Space2;
 }
 
 .chip {
-  display: inline-flex;
+  position: relative;
+  display: flex;
   align-items: center;
-  gap: $Space1;
-  min-height: 36px;
-  padding: 0 $Space3;
+  justify-content: center;
+  width: 100%;
+  min-height: $SizeTap;
+  padding: 0 $Space2;
   border-radius: $RadiusSm;
   border: 1px solid $BorderStrong;
   color: $Ink;
   @include text-label;
   @include focus-ring;
+
+  &__check {
+    position: absolute;
+    left: $Space2;
+  }
 
   &--selected {
     background-color: $AccentSoft;

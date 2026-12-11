@@ -4,6 +4,8 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { defineComponent } from 'vue'
 import NavbarLayout from '@/components/organisms/layouts/NavbarLayout.vue'
+import { useFilterQueriesStore } from '@/stores/filterQueries'
+import { DEFAULT_DEX_FILTERS } from '@/utils/localStorageDB/dexFilters'
 
 const DummyView = defineComponent({ template: '<div />' })
 
@@ -78,5 +80,70 @@ describe('NavbarLayout', () => {
     await router.push('/')
     await flushPromises()
     expect(wrapper.find('.navbar__search').exists()).toBe(false)
+  })
+
+  it('fills the search button while a search query is in use', async () => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/national-dex', name: 'NationalDex', component: DummyView, meta: { title: 'National Dex' } }]
+    })
+
+    await router.push('/national-dex')
+    await router.isReady()
+
+    const wrapper = mount(NavbarLayout, {
+      global: {
+        plugins: [router],
+        stubs: { 'el-input': true }
+      }
+    })
+
+    const searchButton = () => wrapper.get('button[aria-label="Search Pokémon"]')
+    const searchInput = wrapper.findComponent({ name: 'el-input' })
+
+    expect(searchButton().classes()).not.toContain('pill-icon-btn--on')
+
+    searchInput.vm.$emit('update:modelValue', 'pika')
+    await flushPromises()
+    expect(searchButton().classes()).toContain('pill-icon-btn--on')
+
+    searchInput.vm.$emit('update:modelValue', '   ')
+    await flushPromises()
+    expect(searchButton().classes()).not.toContain('pill-icon-btn--on')
+  })
+
+  it('marks the filter button when a dex filter is applied and clears it on reset', async () => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/national-dex', name: 'NationalDex', component: DummyView, meta: { title: 'National Dex' } }]
+    })
+
+    await router.push('/national-dex')
+    await router.isReady()
+
+    const wrapper = mount(NavbarLayout, {
+      global: {
+        plugins: [router],
+        stubs: { 'el-input': true }
+      }
+    })
+
+    const filterButton = () => wrapper.find('button[aria-label="Filters"], button[aria-label="Filters, active"]')
+
+    expect(filterButton().classes()).not.toContain('pill-icon-btn--on')
+
+    const filterStore = useFilterQueriesStore()
+    filterStore.applyFilters({ sortBy: 'number-asc', regions: ['kanto'], types: [] })
+    await flushPromises()
+
+    expect(filterButton().classes()).toContain('pill-icon-btn--on')
+    expect(filterButton().attributes('aria-label')).toBe('Filters, active')
+    expect(wrapper.get('button[aria-label="Search Pokémon"]').classes()).not.toContain('pill-icon-btn--on')
+
+    filterStore.applyFilters(DEFAULT_DEX_FILTERS)
+    await flushPromises()
+
+    expect(filterButton().classes()).not.toContain('pill-icon-btn--on')
+    expect(filterButton().attributes('aria-label')).toBe('Filters')
   })
 })

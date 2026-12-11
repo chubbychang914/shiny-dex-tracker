@@ -57,90 +57,58 @@
       <div
         v-if="isDexRoute"
         class="navbar__actions"
+        :inert="isSearchOpen || undefined"
       >
-        <div
-          class="navbar__slot"
-          :class="{ 'is-hidden': isSearchOpen }"
-          :inert="isSearchOpen || undefined"
+        <button
+          type="button"
+          class="pill-icon-btn navbar__action navbar__action--search"
+          :class="{ 'pill-icon-btn--on': hasActiveSearch }"
+          aria-label="Search Pokémon"
+          @click="openSearch"
         >
-          <div class="navbar__slot-inner">
-            <button
-              type="button"
-              class="pill-icon-btn"
-              :class="{ 'is-active': hasActiveSearch }"
-              aria-label="Search Pokémon"
-              @click="openSearch"
-            >
-              <AppIcon
-                name="search"
-                :size="20"
-              />
-              <span
-                v-if="hasActiveSearch"
-                class="pill-icon-btn__dot"
-                aria-hidden="true"
-              />
-            </button>
-          </div>
-        </div>
-        <div
-          class="navbar__slot"
-          :class="{ 'is-hidden': isSearchOpen }"
-          :inert="isSearchOpen || undefined"
+          <AppIcon
+            name="search"
+            :size="20"
+          />
+        </button>
+        <button
+          type="button"
+          class="pill-icon-btn navbar__action"
+          :aria-label="layoutStore.gridLayoutType === 'default' ? 'Switch to 6×5 PC Box' : 'Switch to 4×4 Box'"
+          @click="handleChangeLayoutType"
         >
-          <div class="navbar__slot-inner">
-            <button
-              type="button"
-              class="pill-icon-btn"
-              :aria-label="layoutStore.gridLayoutType === 'default' ? 'Switch to 6×5 PC Box' : 'Switch to 4×4 Box'"
-              @click="handleChangeLayoutType"
-            >
-              <AppIcon
-                :name="layoutStore.gridLayoutType === 'default' ? 'list' : 'grid'"
-                :size="20"
-              />
-            </button>
-          </div>
-        </div>
-        <div
-          class="navbar__slot"
-          :class="{ 'is-hidden': isSearchOpen }"
-          :inert="isSearchOpen || undefined"
+          <AppIcon
+            :name="layoutStore.gridLayoutType === 'default' ? 'list' : 'grid'"
+            :size="20"
+          />
+        </button>
+        <button
+          type="button"
+          class="pill-icon-btn navbar__action"
+          :class="{ 'pill-icon-btn--on': hasActiveFilters }"
+          :aria-label="hasActiveFilters ? 'Filters, active' : 'Filters'"
+          @click="handleClickAdvancedFilters"
         >
-          <div class="navbar__slot-inner">
-            <button
-              type="button"
-              class="pill-icon-btn"
-              aria-label="Filters"
-              @click="handleClickAdvancedFilters"
-            >
-              <AppIcon
-                name="filter"
-                :size="20"
-              />
-            </button>
-          </div>
-        </div>
-        <div
-          class="navbar__slot"
-          :class="{ 'is-hidden': !isSearchOpen }"
-          :inert="!isSearchOpen || undefined"
-        >
-          <div class="navbar__slot-inner">
-            <button
-              type="button"
-              class="pill-icon-btn"
-              aria-label="Close search"
-              @click="closeSearch"
-            >
-              <AppIcon
-                name="close"
-                :size="20"
-              />
-            </button>
-          </div>
-        </div>
+          <AppIcon
+            name="filter"
+            :size="20"
+          />
+        </button>
       </div>
+
+      <button
+        v-if="isDexRoute"
+        type="button"
+        class="pill-icon-btn navbar__close"
+        aria-label="Close search"
+        :inert="!isSearchOpen || undefined"
+        @click="closeSearch"
+      >
+        <AppIcon
+          name="close"
+          :size="20"
+        />
+      </button>
     </div>
   </header>
 </template>
@@ -184,6 +152,13 @@ const isDexRoute = computed(() => {
 })
 
 const hasActiveSearch = computed(() => Boolean(searchQuery.value.trim()))
+
+const hasActiveFilters = computed(
+  () =>
+    filterQueriesStore.selectedSortOption !== 'number-asc' ||
+    filterQueriesStore.selectedRegions.length > 0 ||
+    filterQueriesStore.selectedTypes.length > 0
+)
 
 // ******************************
 // METHODS
@@ -257,42 +232,10 @@ onBeforeUnmount(() => {
     gap: $Space2;
     min-height: 44px;
 
+    // Dex routes: the search field morphs out of the search button. Layout never changes;
+    // only opacity, transform and clip-path animate, so nothing reflows mid-transition.
     &--dex {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 0fr) auto;
-      gap: 0;
-      transition: grid-template-columns $DurBase $EaseOut;
-
-      .navbar__left {
-        opacity: 1;
-        transition: opacity $DurFast $EaseOut;
-      }
-
-      .navbar__search {
-        opacity: 0;
-        pointer-events: none;
-        transition: opacity $DurFast $EaseOut;
-      }
-
-      .navbar__actions {
-        margin-left: $Space2;
-      }
-    }
-
-    &--search {
-      grid-template-columns: minmax(0, 0fr) minmax(0, 1fr) auto;
-
-      .navbar__left {
-        overflow: hidden;
-        opacity: 0;
-        pointer-events: none;
-      }
-
-      .navbar__search {
-        overflow: visible;
-        opacity: 1;
-        pointer-events: auto;
-      }
+      position: relative;
     }
   }
 
@@ -302,6 +245,15 @@ onBeforeUnmount(() => {
     gap: $Space2;
     min-width: 0;
     flex: 1;
+    transition:
+      opacity $DurBase $EaseOut,
+      transform $DurBase $EaseOut;
+  }
+
+  &__bar--search &__left {
+    opacity: 0;
+    transform: translateX(-12px);
+    pointer-events: none;
   }
 
   &__title-pill {
@@ -330,51 +282,85 @@ onBeforeUnmount(() => {
   &__actions {
     display: flex;
     align-items: center;
+    gap: $Space2;
     flex-shrink: 0;
   }
 
-  &__slot {
-    display: grid;
-    grid-template-columns: 40px;
-    min-width: 0;
-    margin-left: 0;
-    opacity: 1;
+  // Bar-scoped so these beat .pill-icon-btn's own position/transition further down
+  &__actions .pill-icon-btn,
+  &__bar &__close {
     transition:
-      grid-template-columns $DurBase $EaseOut,
-      margin-left $DurBase $EaseOut,
-      opacity $DurFast $EaseOut;
-
-    &:not(.is-hidden) + &:not(.is-hidden) {
-      margin-left: $Space2;
-    }
-
-    &.is-hidden {
-      grid-template-columns: 0px;
-      margin-left: 0;
-      opacity: 0;
-      pointer-events: none;
-    }
+      opacity $DurFast $EaseOut,
+      transform $DurFast $EaseOut,
+      background-color $DurFast $EaseOut,
+      border-color $DurFast $EaseOut,
+      color $DurFast $EaseOut;
   }
 
-  &__slot-inner {
-    display: flex;
-    justify-content: center;
-    min-width: 0;
-
-    .pill-icon-btn {
-      width: 100%;
-      max-width: 40px;
-      overflow: hidden;
-    }
+  // Closing: the search button reappears as the field shrinks back onto it
+  &__actions &__action--search {
+    transition-delay: calc(#{$DurSheet} - #{$DurFast});
   }
 
-  &__slot.is-hidden &__slot-inner {
-    overflow: hidden;
+  &__bar--search &__actions .pill-icon-btn {
+    opacity: 0;
+    transform: scale(0.85);
+    pointer-events: none;
+    transition-delay: calc(#{$DurFast} * 0.3);
+  }
+
+  &__bar--search &__actions &__action--search {
+    transition-delay: 0ms;
+  }
+
+  // Sits over the filter button's spot; shown only while searching
+  &__bar &__close {
+    position: absolute;
+    top: 50%;
+    right: 0;
+    margin-top: -20px;
+    opacity: 0;
+    transform: scale(0.85);
+    pointer-events: none;
+  }
+
+  &__bar--search &__close {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+    transition-delay: calc(#{$DurFast} * 0.3);
   }
 
   &__search {
+    // Collapsed clip = a 40px pill exactly over the search button. The overlay ends one
+    // button + gap from the bar's right edge (room for the close button), so the search
+    // button (3rd from the right) spans [btn + gap, 2 * btn + gap] from the overlay's right.
+    --search-btn: 40px;
+    --search-origin-right: calc(var(--search-btn) + #{$Space2});
+    --search-origin-left: calc(100% - (2 * var(--search-btn) + #{$Space2}));
+
+    position: absolute;
+    top: 50%;
+    left: 0;
+    right: var(--search-origin-right);
+    height: var(--search-btn);
+    margin-top: calc(var(--search-btn) / -2);
+    z-index: 1;
     min-width: 0;
-    overflow: hidden;
+    opacity: 0;
+    pointer-events: none;
+    clip-path: inset(0 var(--search-origin-right) 0 var(--search-origin-left) round 20px);
+    // Closing: shrink back onto the icon first, then fade out
+    transition:
+      clip-path $DurSheet $EaseOut,
+      opacity $DurFast linear calc(#{$DurSheet} - #{$DurFast});
+
+    :deep(.el-input__prefix),
+    :deep(.el-input__inner),
+    :deep(.el-input__suffix) {
+      opacity: 0;
+      transition: opacity $DurFast $EaseOut;
+    }
 
     :deep(.el-input),
     :deep(.el-input__wrapper) {
@@ -412,6 +398,23 @@ onBeforeUnmount(() => {
       color: $InkMuted;
     }
   }
+
+  // Open: negative inset so the focus ring and card shadow aren't clipped
+  &__bar--search &__search {
+    opacity: 1;
+    pointer-events: auto;
+    clip-path: inset(-12px round 32px);
+    transition:
+      clip-path $DurSheet $EaseOut,
+      opacity $DurFast $EaseOut;
+
+    :deep(.el-input__prefix),
+    :deep(.el-input__inner),
+    :deep(.el-input__suffix) {
+      opacity: 1;
+      transition-delay: calc(#{$DurSheet} * 0.4);
+    }
+  }
 }
 
 .pill-icon-btn {
@@ -427,18 +430,11 @@ onBeforeUnmount(() => {
   @include pressable;
   @include focus-ring;
 
-  &.is-active {
+  // In use (search query or filters applied): same soft red as the selected chips in the Filters sheet
+  &--on {
+    background-color: $AccentSoft;
+    border-color: $AccentInk;
     color: $AccentInk;
-  }
-
-  &__dot {
-    position: absolute;
-    top: 7px;
-    right: 7px;
-    width: 7px;
-    height: 7px;
-    border-radius: $RadiusPill;
-    background-color: $Accent;
   }
 
   &:active {
