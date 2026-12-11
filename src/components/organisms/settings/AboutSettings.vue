@@ -2,7 +2,7 @@
   <SettingsSection title="About">
     <div class="about-row">
       <span class="about-row__label">App version</span>
-      <span class="about-row__value about-row__value--mono">v{{ APP_VERSION }} ({{ BUILD_DATE }})</span>
+      <span class="about-row__value about-row__value--mono">v{{ APP_VERSION }}</span>
     </div>
     <div class="about-row">
       <span class="about-row__label">Storage</span>
@@ -16,7 +16,7 @@
 </template>
 
 <script setup lang="ts">
-import { APP_VERSION, BUILD_DATE } from '@/config/version'
+import { APP_VERSION } from '@/config/version'
 import SettingsSection from '@/components/molecules/settings/SettingsSection.vue'
 </script>
 

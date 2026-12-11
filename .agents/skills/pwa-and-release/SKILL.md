@@ -11,7 +11,7 @@ description: >-
 > **Guardrail**: Do not modify `src/config/version.ts` or `vite.config.ts` unless the user explicitly requests it.
 
 ## Key Files
-- `src/config/version.ts` — Exports `APP_VERSION` (injected from `package.json` via Vite `define` as `__APP_VERSION__`) and `BUILD_DATE`.
+- `src/config/version.ts` — Exports `APP_VERSION` (injected from `package.json` via Vite `define` as `__APP_VERSION__`).
 - `vite.config.ts` — Configures `VitePWA`, path alias (`@`), global SCSS `additionalData`, and local `server` settings.
 - `public/launcherIcon/` — PWA icons (`192-192.png`, `512-512.png`).
 
@@ -27,7 +27,7 @@ description: >-
 
 ## Release & Production Verification Steps
 
-1. **Bump version** (only if requested): update `version` in `package.json` (and keep `package-lock.json` in sync) as the single source of truth for `APP_VERSION`, and update `BUILD_DATE` in `src/config/version.ts`.
+1. **Bump version** (only if requested): update `version` in `package.json` (and keep `package-lock.json` in sync) as the single source of truth for `APP_VERSION`.
 2. **Run full automated checks**:
    ```bash
    npm run type-check
