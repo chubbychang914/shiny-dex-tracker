@@ -89,6 +89,8 @@ watch(
 
   &::backdrop {
     background-color: $Scrim;
+    backdrop-filter: blur(1.5px);
+    -webkit-backdrop-filter: blur(1.5px);
   }
 
   &__panel {

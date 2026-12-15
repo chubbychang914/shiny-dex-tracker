@@ -16,6 +16,7 @@ import {
   loadSpriteTexture,
   readToken
 } from '@/utils/meadowScene'
+import { addHd2dLights, castShadows, createHd2dPipeline, type Hd2dPipeline } from '@/utils/hd2dScene'
 import type { SpriteType, ThemeMode } from '@/types'
 
 // ******************************
@@ -23,11 +24,11 @@ import type { SpriteType, ThemeMode } from '@/types'
 // ******************************
 export const ISLAND_RADIUS = 5
 /** Roamers keep out of the badge pedestal in the middle and off the island's edge */
-export const ROAM_MIN_RADIUS = 1.5
+export const ROAM_MIN_RADIUS = 1.8
 export const ROAM_MAX_RADIUS = ISLAND_RADIUS - 0.9
-const ROAMER_SIZE = 1.15
+const ROAMER_SIZE = 1.55
 const ROAM_SPEED = 0.55
-const MIN_DIST = 10
+const MIN_DIST = 9
 const MAX_DIST = 19
 const PITCH = 0.48
 
@@ -84,14 +85,15 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
   let centerTextures: PokemonCenterTextureSet | null = null
   let rim: THREE.Mesh<THREE.TorusGeometry, THREE.MeshToonMaterial> | null = null
   let badge: THREE.Group | null = null
+  let hd2d: Hd2dPipeline | null = null
   let isDisposed = false
   let isOnScreen = true
   const roamers: Roamer[] = []
 
   let yaw = 0.5
   let targetYaw = 0.5
-  let dist = 14
-  let targetDist = 14
+  let dist = 13
+  let targetDist = 13
   const pointers = new Map<number, { x: number; y: number }>()
   let pinchStartDistance = 0
   let pinchStartDist = 0
@@ -173,9 +175,10 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
       toonOf(gradientMap, { color: readToken('meadow-wall-shade', '#acc2bb') })
     )
     medal.add(track)
+    const shiny = readToken('shiny', '#f5c451')
     rim = new THREE.Mesh(
       new THREE.TorusGeometry(1.02, 0.09, 8, 64, Math.max(0.001, badgeArc(options.progress.value))),
-      toonOf(gradientMap, { color: readToken('shiny', '#f5c451') })
+      toonOf(gradientMap, { color: shiny, emissive: shiny, emissiveIntensity: 0.45 })
     )
     // Fill clockwise from the top
     rim.rotation.z = Math.PI / 2
@@ -201,13 +204,15 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
       opacity: 0.22,
       depthWrite: false
     })
-    const shadowGeometry = new THREE.CircleGeometry(0.4, 16)
+    const shadowGeometry = new THREE.CircleGeometry(ROAMER_SIZE * 0.36, 16)
 
     options.roamerIds.slice(0, GARDEN_MAX_ROAMERS).forEach((id, idx) => {
       const start = pickRoamPoint(Math.random(), Math.random())
       const goal = pickRoamPoint(Math.random(), Math.random())
       const material = new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.08 })
       const sprite = new THREE.Mesh(new THREE.PlaneGeometry(ROAMER_SIZE, ROAMER_SIZE), material)
+      // HD-2D: the pixel sprite casts a real sun shadow (alphaTest cuts it to the silhouette)
+      sprite.castShadow = true
       sprite.visible = false
       const shadow = new THREE.Mesh(shadowGeometry, shadowMaterial)
       shadow.rotation.x = -Math.PI / 2
@@ -263,16 +268,23 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
 
     scene = new THREE.Scene()
     camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 80)
-    const isDark = options.mode === 'dark'
-    scene.add(new THREE.AmbientLight(0xffffff, isDark ? 0.95 : 1.2))
-    const sun = new THREE.DirectionalLight(isDark ? 0xb4cbff : 0xfff8eb, isDark ? 1.1 : 1.4)
-    sun.position.set(5, 10, 6)
-    scene.add(sun)
+    // HD-2D (README): tilt-shift lens and warm grade; the canvas is see-through, so no bloom or vignette
+    hd2d = createHd2dPipeline(renderer, scene, camera, {
+      width,
+      height,
+      mode: options.mode,
+      isOpaque: false,
+      blurPx: 1.5
+    })
+    addHd2dLights(renderer, scene, options.mode, ISLAND_RADIUS + 1)
 
     const gradientMap = createToonGradientMap()
     centerTextures = createPokemonCenterTextureSet(options.mode)
-    scene.add(buildIsland(gradientMap))
-    scene.add(buildBadge(gradientMap))
+    const island = buildIsland(gradientMap)
+    const badgeStand = buildBadge(gradientMap)
+    castShadows(island)
+    castShadows(badgeStand)
+    scene.add(island, badgeStand)
 
     const treeSpots: [number, number, number][] = [
       [-3.4, -2.6, 0.75],
@@ -284,6 +296,7 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
       const tree = buildVoxelTree(gradientMap, centerTextures!)
       tree.position.set(x, 0, z)
       tree.scale.setScalar(scale)
+      castShadows(tree)
       scene!.add(tree)
     })
 
@@ -301,6 +314,7 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
         camera.aspect = w / h
         camera.updateProjectionMatrix()
         renderer.setSize(w, h)
+        hd2d?.setSize(w, h)
       })
       resizeObserver.observe(container)
     }
@@ -358,7 +372,13 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
     }
     roamers.forEach((roamer) => roamer.sprite.quaternion.copy(camera!.quaternion))
 
-    renderer.render(scene, camera)
+    if (hd2d) {
+      // The lens focuses on the island's middle; zooming in narrows the sharp band a touch
+      hd2d.setFocus(0.52, 0.75 + ((MAX_DIST - dist) / (MAX_DIST - MIN_DIST)) * 0.25)
+      hd2d.render()
+    } else {
+      renderer.render(scene, camera)
+    }
   }
 
   /** Render only while the garden is on screen and the tab is visible */
@@ -419,6 +439,8 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
     intersectionObserver?.disconnect()
     timer?.dispose()
     if (scene) disposeObjectTree(scene)
+    hd2d?.dispose()
+    hd2d = null
     centerTextures?.dispose()
     if (renderer) {
       renderer.domElement.removeEventListener('webglcontextlost', handleContextLost)

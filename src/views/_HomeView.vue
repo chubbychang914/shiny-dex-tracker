@@ -96,7 +96,7 @@ import { usePokeApiDataStore } from '@/stores/pokeApiData'
 import { useThemeStore } from '@/stores/userPreferences/theme'
 import { useUserPreferencesStore } from '@/stores/userPreferences/settings'
 import { useGameProgress } from '@/composables/useGameProgress'
-import { getRecentCaughtIds, toPercent } from '@/utils/helpers'
+import { getRandomCaughtIds, toPercent } from '@/utils/helpers'
 import AppIcon from '@/components/atoms/AppIcon.vue'
 
 // three.js stays out of the main bundle: the garden loads after Home renders
@@ -113,7 +113,8 @@ const nationalTotal = computed(() => pokeApiStore.nationalTotal)
 const nationalPercent = computed(() => toPercent(nationalCaught.value, nationalTotal.value))
 const isNationalComplete = computed(() => nationalTotal.value > 0 && nationalCaught.value >= nationalTotal.value)
 
-const roamerIds = computed(() => getRecentCaughtIds(caughtStore.caughtByGroup, GARDEN_MAX_ROAMERS))
+// A fresh random handful of your shinies each time Home opens (the garden's cast is fixed while it is shown)
+const roamerIds = getRandomCaughtIds(caughtStore.caughtByGroup, GARDEN_MAX_ROAMERS)
 </script>
 
 <style lang="scss" scoped>

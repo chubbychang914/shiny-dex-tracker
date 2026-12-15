@@ -278,7 +278,7 @@ onBeforeUnmount(() => {
   color: $Ink;
   scroll-snap-align: center;
   @include card-frame;
-  background-image: linear-gradient(165deg, $AccentSoft 0%, transparent 55%);
+  background-image: $HdKeyLight, linear-gradient(165deg, $AccentSoft 0%, transparent 55%);
   opacity: 0.72;
   transform: scale(0.92);
   transition:

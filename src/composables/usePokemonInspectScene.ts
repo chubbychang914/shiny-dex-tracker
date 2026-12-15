@@ -5,7 +5,6 @@ import {
   createPokemonCenterTextureSet,
   createToonGradientMap,
   getPokemonCenterPalette,
-  toPixelTexture,
   type PokemonCenterTextureSet
 } from '@/utils/pokemonCenterTexture'
 import {
@@ -19,6 +18,13 @@ import {
   MEADOW_TILE_PX,
   readToken
 } from '@/utils/meadowScene'
+import {
+  addHd2dLights,
+  castShadows,
+  createHd2dPipeline,
+  createShadowCatcher,
+  type Hd2dPipeline
+} from '@/utils/hd2dScene'
 import type { InspectOriginRect } from '@/stores/pokemonInspect'
 import type { SpriteType, ThemeMode } from '@/types'
 
@@ -120,6 +126,7 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
   let resizeObserver: ResizeObserver | null = null
   let centerTextures: PokemonCenterTextureSet | null = null
   let floorTexture: THREE.CanvasTexture | null = null
+  let hd2d: Hd2dPipeline | null = null
   let isDisposed = false
 
   let viewW = 390
@@ -162,33 +169,6 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
     const repeat = FLOOR_SIZE / tileWorld
     texture.repeat.set(repeat, repeat)
     texture.offset.set((anchorPx.x / MEADOW_TILE_PX - repeat / 2) % 1, (-anchorPx.y / MEADOW_TILE_PX - repeat / 2) % 1)
-    return texture
-  }
-
-  /** A PC Box wallpaper: an accent band over rows of box slots */
-  const createWallpaper = (): THREE.CanvasTexture => {
-    const canvas = document.createElement('canvas')
-    canvas.width = 32
-    canvas.height = 16
-    const ctx = canvas.getContext('2d')
-    if (ctx) {
-      const accent = readToken('accent', '#dc1f28')
-      ctx.fillStyle = readToken('surface-1', '#1d3a31')
-      ctx.fillRect(0, 0, 32, 16)
-      ctx.fillStyle = accent
-      ctx.fillRect(0, 0, 32, 3)
-      ctx.globalAlpha = 0.3
-      for (let col = 0; col < 4; col++) {
-        for (let row = 0; row < 2; row++) {
-          ctx.fillRect(2 + col * 8, 5 + row * 5, 5, 3)
-        }
-      }
-      ctx.globalAlpha = 1
-      ctx.fillStyle = readToken('meadow-outline', '#0b1a16')
-      ctx.fillRect(0, 15, 32, 1)
-    }
-    const texture = toPixelTexture(canvas)
-    texture.wrapS = THREE.RepeatWrapping
     return texture
   }
 
@@ -284,11 +264,15 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
     updateCaughtRings()
   }
 
+  // A caught ring glows gold (HD-2D bloom picks it up); an uncaught one is plain stone
   const updateCaughtRings = () => {
     const shiny = readToken('shiny', '#f5c451')
     const plain = readToken('meadow-wall-shade', '#acc2bb')
     members.forEach((member) => {
-      member.ringMaterial.color.set(options.caughtIds.value.has(member.id) ? shiny : plain)
+      const isCaught = options.caughtIds.value.has(member.id)
+      member.ringMaterial.color.set(isCaught ? shiny : plain)
+      member.ringMaterial.emissive.set(isCaught ? shiny : 0x000000)
+      member.ringMaterial.emissiveIntensity = isCaught ? 0.7 : 0
     })
   }
 
@@ -319,12 +303,16 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
     const surface = readToken('surface-0', isDark ? '#122922' : '#e3f2e8')
     scene = new THREE.Scene()
     scene.background = new THREE.Color(surface)
+    // Depth haze: things far behind the focus fade into the page colour (distances follow the camera)
+    scene.fog = new THREE.Fog(surface, 30, 60)
     camera = new THREE.PerspectiveCamera(FOV, viewW / viewH, 0.1, 220)
-
-    scene.add(new THREE.AmbientLight(0xffffff, isDark ? 0.95 : 1.2))
-    const sun = new THREE.DirectionalLight(isDark ? 0xb4cbff : 0xfff8eb, isDark ? 1 : 1.35)
-    sun.position.set(6, 11, 7)
-    scene.add(sun)
+    hd2d = createHd2dPipeline(renderer, scene, camera, {
+      width: viewW,
+      height: viewH,
+      mode: options.mode,
+      isOpaque: true
+    })
+    const sun = addHd2dLights(renderer, scene, options.mode, 13)
 
     const gradientMap = createToonGradientMap()
     centerTextures = createPokemonCenterTextureSet(options.mode)
@@ -335,11 +323,11 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
       new THREE.MeshBasicMaterial({ map: floorTexture })
     )
     floor.rotation.x = -Math.PI / 2
-    scene.add(floor)
+    scene.add(floor, createShadowCatcher(FLOOR_SIZE, options.mode))
 
     buildFamily(gradientMap)
 
-    // The box room: three low PC Box walls around the family
+    // The family's footprint: the Pokémon Center stands behind it, trees at its corners
     const xs = members.map((m) => m.position.x)
     const zs = members.map((m) => m.position.z)
     const minX = Math.min(...xs) - 2
@@ -347,36 +335,13 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
     const backZ = Math.min(...zs) - 2.4
     const frontZ = Math.max(...zs) + 2.2
     const midX = (minX + maxX) / 2
-    const roomW = maxX - minX
-    const roomD = frontZ - backZ
-
-    const wallpaper = createWallpaper()
-    wallpaper.repeat.set(roomW / 2, 1)
-    const sideWallpaper = wallpaper.clone()
-    sideWallpaper.repeat.set(roomD / 2, 1)
-    const toonOf = (params: THREE.MeshToonMaterialParameters) => new THREE.MeshToonMaterial({ gradientMap, ...params })
-    const wallCap = toonOf({ color: readToken('accent', '#dc1f28') })
-    const wallFace = toonOf({ map: wallpaper })
-    const sideFace = toonOf({ map: sideWallpaper })
-    const walls = new THREE.Group()
-    addBox(walls, [roomW, 1.1, 0.24], [midX, 0.55, backZ], [wallFace, wallFace, wallCap, wallCap, wallFace, wallFace])
-    addBox(
-      walls,
-      [0.24, 1.1, roomD],
-      [minX, 0.55, backZ + roomD / 2],
-      [sideFace, sideFace, wallCap, wallCap, sideFace, sideFace]
-    )
-    addBox(
-      walls,
-      [0.24, 1.1, roomD],
-      [maxX, 0.55, backZ + roomD / 2],
-      [sideFace, sideFace, wallCap, wallCap, sideFace, sideFace]
-    )
-    scene.add(walls)
-    risers.push({ object: walls, delay: 0.18 })
+    sun.position.set(midX + 6, 11, 7)
+    sun.target.position.set(midX, 0, backZ / 2)
+    members.forEach((member) => castShadows(member.group))
 
     const center = buildPokemonCenter(gradientMap, centerTextures)
     center.position.set(midX, 0, backZ - 3.6)
+    castShadows(center)
     scene.add(center)
     risers.push({ object: center, delay: 0.32 })
 
@@ -389,6 +354,7 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
     treeSpots.forEach(([x, z], idx) => {
       const tree = buildVoxelTree(gradientMap, centerTextures!)
       tree.position.set(x, 0, z)
+      castShadows(tree)
       scene!.add(tree)
       risers.push({ object: tree, delay: 0.26 + idx * 0.05 })
     })
@@ -418,6 +384,7 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
         viewW = width
         viewH = height
         renderer.setSize(width, height)
+        hd2d?.setSize(width, height)
       })
       resizeObserver.observe(container)
     }
@@ -446,6 +413,8 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
     const elapsed = timer.getElapsed()
     const rest = restPx()
     let viewCenter = rest
+    // How much of the HD-2D lens shows: none on the flat tile, all of it once tilted into the meadow
+    let lens = 1
 
     if (phase === 'in') {
       phaseMs += delta * 1000
@@ -455,6 +424,7 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
       yaw = lerp(0, targetYaw, eased)
       dist = lerp(introDist, INSPECT_REST_DIST, eased)
       viewCenter = { x: lerp(introPx.x, rest.x, eased), y: lerp(introPx.y, rest.y, eased) }
+      lens = eased
       applyRise(progress, false)
       if (progress >= 1) phase = 'idle'
     } else if (phase === 'out') {
@@ -466,6 +436,7 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
       dist = lerp(outStart.dist, introDist, eased)
       lookAt.lerpVectors(outStart.lookAt, lookAtGoal.set(0, FOCUS_HEIGHT, 0), eased)
       viewCenter = { x: lerp(rest.x, introPx.x, eased), y: lerp(rest.y, introPx.y, eased) }
+      lens = 1 - eased
       applyRise(progress, true)
       if (progress >= 1) {
         const done = onOutDone
@@ -497,7 +468,16 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
       member.sprite.position.y = FOCUS_HEIGHT + bob
     })
 
-    renderer.render(scene, camera)
+    if (scene.fog instanceof THREE.Fog) {
+      scene.fog.near = dist + 5
+      scene.fog.far = dist + 38
+    }
+    if (hd2d) {
+      hd2d.setFocus(viewCenter.y / viewH, lens)
+      hd2d.render()
+    } else {
+      renderer.render(scene, camera)
+    }
   }
 
   const focusOn = (id: number) => {
@@ -593,6 +573,8 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
     renderer?.setAnimationLoop(null)
 
     if (scene) disposeObjectTree(scene)
+    hd2d?.dispose()
+    hd2d = null
     centerTextures?.dispose()
     floorTexture?.dispose()
     if (renderer) {

@@ -64,6 +64,14 @@ $MeadowWallDeep: var(--meadow-wall-deep);
 $MeadowWindow: var(--meadow-window);
 $MeadowDoorHi: var(--meadow-door-hi);
 
+// HD-2D atmosphere (README: HD-2D)
+$HdLight: var(--hd-light);
+$HdVignette: var(--hd-vignette);
+$HdGlow: var(--hd-glow);
+$HdContact: var(--hd-contact);
+// The warm key light falling across a panel from its top-left
+$HdKeyLight: linear-gradient(168deg, var(--hd-light) 0%, transparent 44%);
+
 // Spacing
 $Space1: var(--space-1);
 $Space2: var(--space-2);
@@ -180,11 +188,12 @@ $DurSheet: var(--dur-sheet);
   }
 }
 
-// Trading-card panel (README: Shape): a rounded card with an accent-tinted frame, a light inner edge and a toy
-// drop shadow. For panels, game cards and the inspect card; never on PC Box tiles.
+// Trading-card panel (README: Shape): a rounded card with an accent-tinted frame, a light inner edge, the HD-2D
+// key light across its top and a toy drop shadow. For panels, game cards and the inspect card; never on PC Box tiles.
 @mixin card-frame {
   border-radius: $RadiusCard;
   background-color: $Surface1;
+  background-image: $HdKeyLight;
   border: 2px solid color-mix(in srgb, $Accent 38%, $MeadowBorder);
   box-shadow:
     inset 0 1px 0 $GlassHighlight,

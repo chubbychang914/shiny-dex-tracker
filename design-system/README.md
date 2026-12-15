@@ -65,15 +65,29 @@ Each game group has a colour set: `game-<group>` (fill), `game-<group>-pressed`,
 - Controls change in 150ms (`dur-fast`); the caught slide and the TabBar droplet take 220ms (`dur-base`); sheets rise in 260ms (`dur-sheet`).
 - Easings: `ease-out` for state changes; `ease-bounce` (`cubic-bezier(0.34, 1.56, 0.64, 1)`) for one overshoot on things that land; `ease-spring` (`cubic-bezier(0.22, 1.28, 0.36, 1)`) for sheets, pages and cards arriving.
 - **Bouncy presses:** everything pressable squishes to 94% while held and springs back on release.
+- **Box switching never waits:** a swipe or step during a box transition lands that box at once and starts the next.
 - **Things that land bounce once:** tiles entering a box, a pull snapping back, the catch pop. In GSAP use `back.out` / `elastic.out`.
 - **Catch burst:** marking a Pokémon caught sends six gold pixel stars out from the sprite (about 440ms), then it rests.
 - **Sheets and pages spring:** bottom sheets, game cards and page moves overshoot a touch as they arrive.
 - UI chrome never loops: an animation always ends. Loading placeholders may pulse.
 - With `prefers-reduced-motion`, states change instantly and nothing bounces, bursts or springs.
 
+## HD-2D
+
+The whole app is a pixel diorama seen through a lens: pixel sprites and pixel scenery with real depth, light and air around them. The `hd-*` tokens carry it.
+
+- **Light:** a warm key light falls from the top-left. On 2D screens it shows as two soft `hd-light` shafts over the meadow and as a light wash across the top of every card panel (`card-frame`). In 3D it is a sun that casts soft shadows, sprites included.
+- **Lens:** a tilt-shift focus. 2D screens soften the meadow at the top and bottom of the screen; 3D views blur away from the focused Pokémon. The edges darken in an `hd-vignette`. Text and controls are never blurred.
+- **Depth behind layers:** sheets and dialogs blur what sits behind their scrim.
+- **Glow:** only light sources bloom: night windows and the shiny gold. A caught sprite in the PC Box has a faint `hd-glow` halo behind it; every sprite stands on a soft `hd-contact` shadow.
+- Atmosphere sits between the meadow ground and the content and never takes a tap.
+
 ## 3D views
 
-three.js is used where depth adds something, and only there: the long-press **inspect** view (a Pokémon in a pop-up PC Box diorama, with its evolution chain, level-up moves and Pokédex entry) and the **shiny garden** island on Home.
+three.js is used where depth adds something, and only there: the long-press **inspect** view (a Pokémon on a pedestal in the meadow in front of the Pokémon Center, with its evolution chain, level-up moves and Pokédex entry) and the **shiny garden** island on Home (up to 10 of your shinies, picked at random each visit).
+
+- Both use the HD-2D lens: tilt-shift, soft sun shadows, depth haze and a warm grade (bloom and vignette only where the scene is opaque). Inspect starts with the lens off, so its first frame matches the flat tile, and brings it in as it tilts.
+- Holding a PC Box tile fills a thin, faint gold ring around the sprite; inspect opens when the ring closes.
 
 - 3D scenes are lazy-loaded, so the dex pages never pay for them.
 - They use the same pixel meadow: `NearestFilter` canvas textures, the toon-shaded Pokémon Center, trees and tufts, with colours read from the live tokens, so they follow the mode and game colour.

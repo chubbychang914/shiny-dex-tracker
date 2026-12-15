@@ -129,6 +129,10 @@ let wheelCooldownUntil = 0
 let activeExitTween: gsap.core.Tween | null = null
 let activeEnterTween: gsap.core.Tween | null = null
 let activePullTween: gsap.core.Tween | null = null
+// The box a running transition is heading to, committed when its exit ends (or when it is fast-forwarded)
+let pendingBoxIndex: number | null = null
+// Bumped by every transition and fast-forward, so a superseded exit never starts its entrance
+let transitionToken = 0
 
 // ******************************
 // COMPUTED
@@ -219,6 +223,22 @@ const killActiveAnimations = (clearStyles = true) => {
   }
 }
 
+/**
+ * Jump a running box transition to its end: commit its target box and clear every tween, so a new drag or
+ * step can start at once instead of waiting for the animation.
+ */
+const finishTransition = () => {
+  if (!isTransitioning.value) return
+  transitionToken++
+  killActiveAnimations(true)
+  if (pendingBoxIndex !== null) {
+    dexBoxStore.setBoxIndex(props.pokedexName, pendingBoxIndex, totalBoxes.value)
+    if (stageRef.value) stageRef.value.scrollTop = 0
+  }
+  pendingBoxIndex = null
+  isTransitioning.value = false
+}
+
 const resetPullState = (animateBounceBack: boolean) => {
   pullDirection.value = null
   armedDirection.value = null
@@ -247,6 +267,7 @@ const resetPullState = (animateBounceBack: boolean) => {
 }
 
 const transitionToBox = (targetIndex: number, direction: BoxTransitionDirection) => {
+  finishTransition()
   const clampedTarget = Math.min(Math.max(0, Math.floor(targetIndex)), totalBoxes.value - 1)
   if (clampedTarget === boxIndex.value) {
     resetPullState(true)
@@ -261,10 +282,6 @@ const transitionToBox = (targetIndex: number, direction: BoxTransitionDirection)
     wheelSettleTimer = null
   }
 
-  if (isTransitioning.value) {
-    killActiveAnimations(true)
-  }
-
   if (prefersReducedMotion() || !gridRef.value) {
     isTransitioning.value = false
     dexBoxStore.setBoxIndex(props.pokedexName, clampedTarget, totalBoxes.value)
@@ -274,6 +291,8 @@ const transitionToBox = (targetIndex: number, direction: BoxTransitionDirection)
   }
 
   isTransitioning.value = true
+  pendingBoxIndex = clampedTarget
+  const token = ++transitionToken
   const currentTiles = Array.from(gridRef.value.querySelectorAll<HTMLElement>('.pokemon-cards-container__inner'))
   const [rows, cols] = getBoxGridShape(currentTiles.length, layoutType.value)
   const exitY = direction === 'next' ? -18 : 18
@@ -303,9 +322,12 @@ const transitionToBox = (targetIndex: number, direction: BoxTransitionDirection)
     },
     onComplete: async () => {
       activeExitTween = null
+      pendingBoxIndex = null
       dexBoxStore.setBoxIndex(props.pokedexName, clampedTarget, totalBoxes.value)
       if (stageRef.value) stageRef.value.scrollTop = 0
       await nextTick()
+      // A drag or another step fast-forwarded this transition meanwhile
+      if (token !== transitionToken) return
 
       if (!gridRef.value) {
         isTransitioning.value = false
@@ -351,12 +373,14 @@ const transitionToBox = (targetIndex: number, direction: BoxTransitionDirection)
 // NAVIGATION & ACTIONS
 // ******************************
 const goToPreviousBox = () => {
+  finishTransition()
   if (hasPrevBox.value) {
     transitionToBox(boxIndex.value - 1, 'prev')
   }
 }
 
 const goToNextBox = () => {
+  finishTransition()
   if (hasNextBox.value) {
     transitionToBox(boxIndex.value + 1, 'next')
   }
@@ -404,7 +428,6 @@ const isAtBottomEdge = (): boolean => {
 
 const handlePointerDown = (event: PointerEvent) => {
   if (event.button && event.button !== 0) return
-  if (isTransitioning.value) return
 
   activePointerId = event.pointerId
   pointerStartX = event.clientX
@@ -413,7 +436,7 @@ const handlePointerDown = (event: PointerEvent) => {
 }
 
 const handlePointerMove = (event: PointerEvent) => {
-  if (activePointerId !== event.pointerId || isTransitioning.value) return
+  if (activePointerId !== event.pointerId) return
   const dx = event.clientX - pointerStartX
   const dy = event.clientY - pointerStartY
 
@@ -422,6 +445,8 @@ const handlePointerMove = (event: PointerEvent) => {
     if (dy < 0 && !isAtBottomEdge()) return
     if (dy > 0 && !isAtTopEdge()) return
 
+    // A swipe right after the last one: land that box now and drag on from it (no wait for the animation)
+    finishTransition()
     isDraggingVertical = true
     suppressNextClick = true
     ;(event.currentTarget as HTMLElement | null)?.setPointerCapture?.(event.pointerId)
@@ -552,6 +577,7 @@ watch(
     const req = dexBoxStore.pendingJump
     if (!req || req.dexName !== props.pokedexName) return
     dexBoxStore.clearPendingJump()
+    finishTransition()
     if (req.index === boxIndex.value) return
     const dir: BoxTransitionDirection = req.index > boxIndex.value ? 'next' : 'prev'
     transitionToBox(req.index, dir)
@@ -570,6 +596,8 @@ watch(
       filterQueriesStore.selectedTypes.join(',')
     ] as const,
   () => {
+    transitionToken++
+    pendingBoxIndex = null
     killActiveAnimations(true)
     isTransitioning.value = false
     resetPullState(false)
@@ -595,8 +623,8 @@ onMounted(() => {
 
 onDeactivated(() => {
   clearTimers()
-  killActiveAnimations(true)
-  isTransitioning.value = false
+  // Leaving mid-transition still lands on the box it was heading to
+  finishTransition()
   activePointerId = null
   isDraggingVertical = false
   suppressNextClick = false

@@ -140,17 +140,18 @@ export const debounce = <T extends (...args: never[]) => void>(fn: T, delay: num
   return debounced
 }
 
-/** The most recently caught Pokémon across every group, each once, newest first */
-export const getRecentCaughtIds = (caughtByGroup: Partial<CaughtByGroup>, limit: number): number[] => {
-  const latest = new Map<number, number>()
-  Object.values(caughtByGroup).forEach((group) => {
-    Object.entries(group ?? {}).forEach(([id, entry]) => {
-      const pokemonId = Number(id)
-      latest.set(pokemonId, Math.max(latest.get(pokemonId) ?? 0, entry.timestamp))
-    })
-  })
-  return [...latest.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, limit)
-    .map(([id]) => id)
+/** Up to `limit` different caught Pokémon from every group, picked at random (each Pokémon once) */
+export const getRandomCaughtIds = (
+  caughtByGroup: Partial<CaughtByGroup>,
+  limit: number,
+  random: () => number = Math.random
+): number[] => {
+  const ids = [...new Set(Object.values(caughtByGroup).flatMap((group) => Object.keys(group ?? {}).map(Number)))]
+  // Partial Fisher-Yates: only the first `limit` slots need shuffling
+  const count = Math.min(Math.max(0, limit), ids.length)
+  for (let i = 0; i < count; i++) {
+    const j = i + Math.floor(random() * (ids.length - i))
+    ;[ids[i], ids[j]] = [ids[j]!, ids[i]!]
+  }
+  return ids.slice(0, count)
 }

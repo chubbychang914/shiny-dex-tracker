@@ -30,7 +30,7 @@ describe('useShinyGardenScene helpers', () => {
   })
 
   it('limits pinch zoom', () => {
-    expect(clampGardenDistance(2)).toBe(10)
+    expect(clampGardenDistance(2)).toBe(9)
     expect(clampGardenDistance(40)).toBe(19)
     expect(clampGardenDistance(14)).toBe(14)
   })

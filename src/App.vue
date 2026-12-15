@@ -1,5 +1,6 @@
 <template>
   <div class="app-layout">
+    <HdAtmosphere />
     <NavbarLayout />
     <main
       class="main-content"
@@ -41,6 +42,7 @@ import { getDexGroupByPokedexName } from '@/constants/referenceData'
 import NavbarLayout from '@/components/organisms/layouts/NavbarLayout.vue'
 import FooterLayout from '@/components/organisms/layouts/FooterLayout.vue'
 import ConfirmDialog from '@/components/organisms/modals/ConfirmDialog.vue'
+import HdAtmosphere from '@/components/atoms/HdAtmosphere.vue'
 
 const bottomDrawerStore = useBottomDrawerStore()
 const themeStore = useThemeStore()
@@ -80,6 +82,8 @@ const drawerComponents = {
   height: 100dvh;
   @include meadow-ground;
   overflow: hidden;
+  // Own stacking context: HdAtmosphere (z-index -1) paints over the meadow ground and under every view
+  isolation: isolate;
 }
 
 .main-content {
@@ -98,6 +102,9 @@ const drawerComponents = {
 :deep(.el-overlay) {
   z-index: 9999 !important;
   background-color: $Scrim;
+  // HD-2D depth: whatever sits behind a sheet drops out of focus
+  backdrop-filter: blur(1.5px);
+  -webkit-backdrop-filter: blur(1.5px);
 }
 
 :deep(.el-drawer) {

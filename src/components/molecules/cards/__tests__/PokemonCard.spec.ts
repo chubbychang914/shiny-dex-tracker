@@ -137,6 +137,10 @@ describe('PokemonCard', () => {
     pointer(tile.element, 'pointerdown', 10, 10)
     await wrapper.vm.$nextTick()
     expect(tile.classes()).toContain('is-holding')
+    // The hold ring fills over exactly the hold time
+    const ring = wrapper.find('.pokemon-tile__hold-ring')
+    expect(ring.exists()).toBe(true)
+    expect(ring.attributes('style')).toContain('--hold-ms: 450ms')
     vi.advanceTimersByTime(449)
     expect(inspectStore.isOpen).toBe(false)
     vi.advanceTimersByTime(1)
@@ -167,6 +171,7 @@ describe('PokemonCard', () => {
     await wrapper.vm.$nextTick()
     expect(inspectStore.isOpen).toBe(false)
     expect(tile.classes()).not.toContain('is-holding')
+    expect(wrapper.find('.pokemon-tile__hold-ring').exists()).toBe(false)
 
     await tile.trigger('click')
     await flushPromises()

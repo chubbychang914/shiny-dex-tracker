@@ -86,6 +86,38 @@ describe('DexLayout', () => {
     expect(wrapper.find('.diorama-caption').text()).toBe('#0017–#0032 · 0 / 16')
   })
 
+  it('lets a new swipe or step start mid-transition, landing the box it was heading to first', async () => {
+    const wrapper = mount(DexLayout, {
+      props: {
+        pokemonList: makePokemonList(60),
+        pokedexName: 'national'
+      }
+    })
+    const label = () => wrapper.find('.box-pager__label').text()
+
+    // Two quick steps without waiting for the first animation: both count
+    await wrapper.find('.dex-layout').trigger('keydown.down')
+    await wrapper.find('.dex-layout').trigger('keydown.down')
+    await flushGsapTransition()
+    expect(label()).toBe('Box 3 / 4')
+
+    // A drag mid-transition is not ignored: the running step lands, the drag goes on from there
+    await wrapper.find('.dex-layout').trigger('keydown.up')
+    const stage = wrapper.find('.meadow-box-stage').element
+    const fire = (type: string, clientY: number) =>
+      stage.dispatchEvent(
+        Object.assign(new MouseEvent(type, { clientX: 50, clientY, bubbles: true }), { pointerId: 1 })
+      )
+    fire('pointerdown', 300)
+    fire('pointermove', 200)
+    await flushPromises()
+    expect(useDexBoxStore().getBoxIndex('national')).toBe(1)
+    expect(label()).toBe('Release for Box 3')
+    fire('pointerup', 200)
+    await flushGsapTransition()
+    expect(label()).toBe('Box 3 / 4')
+  })
+
   it('switches 1 box on wheel detent with cooldown, ignores light wheel nudges, and handles BoxJumpDrawer', async () => {
     const layoutStore = useLayoutStore()
     const bottomDrawerStore = useBottomDrawerStore()

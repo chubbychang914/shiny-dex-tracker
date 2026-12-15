@@ -83,6 +83,29 @@
         />
       </span>
 
+      <!-- Hold ring: fills while a long-press builds up, so the user knows how long to hold for inspect -->
+      <svg
+        v-if="isHolding"
+        class="pokemon-tile__hold-ring"
+        viewBox="0 0 40 40"
+        aria-hidden="true"
+        :style="{ '--hold-ms': `${HOLD_DURATION_MS}ms` }"
+      >
+        <circle
+          class="pokemon-tile__hold-track"
+          cx="20"
+          cy="20"
+          r="18"
+        />
+        <circle
+          class="pokemon-tile__hold-fill"
+          cx="20"
+          cy="20"
+          r="18"
+          pathLength="100"
+        />
+      </svg>
+
       <PixelSparkle
         v-if="isCaught"
         class="pokemon-tile__sparkle"
@@ -339,6 +362,18 @@ onBeforeUnmount(() => {
   }
 }
 
+@keyframes hold-ring-in {
+  to {
+    opacity: 0.7;
+  }
+}
+
+@keyframes hold-ring-fill {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
 @keyframes sprite-placeholder-pulse {
   0%,
   100% {
@@ -383,6 +418,37 @@ onBeforeUnmount(() => {
     align-items: center;
     justify-content: center;
     transition: transform $DurBase $EaseBounce;
+
+    // HD-2D: a soft contact shadow under every sprite, as if it stands on the meadow
+    &::after {
+      content: '';
+      position: absolute;
+      left: 23%;
+      right: 23%;
+      bottom: 6%;
+      height: 11%;
+      border-radius: 50%;
+      background: radial-gradient(closest-side, $HdContact, transparent);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    // HD-2D bloom: a caught sprite glows shiny gold from behind
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 18%;
+      border-radius: 50%;
+      background: radial-gradient(closest-side, $HdGlow, transparent);
+      opacity: 0;
+      transition: opacity $DurBase $EaseOut;
+      pointer-events: none;
+      z-index: 0;
+    }
+  }
+
+  &.is-caught &__stage::before {
+    opacity: 1;
   }
 
   &__placeholder {
@@ -441,7 +507,40 @@ onBeforeUnmount(() => {
   // Charging squish while a long-press builds up; it springs back if released early
   &.is-holding .pokemon-tile__stage {
     transform: scale(0.88);
-    transition: transform 450ms $EaseOut;
+    transition: transform var(--hold-ms, 450ms) $EaseOut;
+  }
+
+  // The ring fades in after a short beat (a quick tap never shows it), then fills clockwise from the top
+  &__hold-ring {
+    position: absolute;
+    inset: 2%;
+    width: 96%;
+    height: 96%;
+    margin: auto;
+    z-index: 4;
+    pointer-events: none;
+    transform: rotate(-90deg);
+    opacity: 0;
+    animation: hold-ring-in 120ms $EaseOut 90ms forwards;
+  }
+
+  // A thin, quiet ring: enough to show progress without covering the sprite
+  &__hold-track,
+  &__hold-fill {
+    fill: none;
+    stroke-width: 1.75;
+  }
+
+  &__hold-track {
+    stroke: $MeadowBorder;
+  }
+
+  &__hold-fill {
+    stroke: $Shiny;
+    stroke-linecap: round;
+    stroke-dasharray: 100;
+    stroke-dashoffset: 100;
+    animation: hold-ring-fill var(--hold-ms, 450ms) linear forwards;
   }
 
   // Six gold pixel stars fly out from the sprite and fade; ends with the pop (nothing loops)
