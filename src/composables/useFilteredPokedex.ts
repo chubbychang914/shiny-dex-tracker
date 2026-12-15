@@ -23,19 +23,16 @@ export const useFilteredPokedex = (pokedexNameSource: MaybeRefOrGetter<string>) 
     // Starts without the Pokémon HOME-excluded entries when the strict HOME setting is on
     let result = pokeApiDataStore.getCountedDexEntries(dexKey)
 
-    // 1. Filter by origin regions
     if (filterQueriesStore.selectedRegions.length > 0) {
       const selectedRegions = filterQueriesStore.selectedRegions
       result = result.filter((pokemon) => selectedRegions.includes(pokemon.originRegion))
     }
 
-    // 2. Filter by types
     if (filterQueriesStore.selectedTypes.length > 0) {
       const selectedTypes = filterQueriesStore.selectedTypes
       result = result.filter((pokemon) => pokemon.types.some((type) => selectedTypes.includes(type)))
     }
 
-    // 3. Filter by search query (matches displayName, slug, regional dex #, or national species #)
     if (filterQueriesStore.searchQuery) {
       const normalizedQuery = normalizeSearchText(filterQueriesStore.searchQuery)
 

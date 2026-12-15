@@ -12,7 +12,6 @@
       </RouterView>
     </main>
     <FooterLayout />
-    <!-- GLOBAL DRAWER -->
     <el-drawer
       v-model="bottomDrawerStore.isOpen"
       direction="btt"
@@ -28,7 +27,6 @@
     </el-drawer>
     <!-- LONG-PRESS 3D INSPECT (three.js loads on the first long-press) -->
     <PokemonInspect v-if="inspectStore.isOpen" />
-    <!-- GLOBAL CONFIRM DIALOG -->
     <ConfirmDialog />
   </div>
 </template>

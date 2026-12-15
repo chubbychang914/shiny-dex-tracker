@@ -23,7 +23,6 @@ const SPECIAL_DISPLAY_NAMES: Record<string, string> = {
 
 const SPRITE_BASE_URL = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon'
 
-/** Capitalize first letter */
 export const capitalizeFirstLetter = (value: string): string => {
   if (!value) return ''
   return value.charAt(0).toUpperCase() + value.slice(1)

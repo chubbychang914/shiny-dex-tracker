@@ -5,7 +5,6 @@
     :aria-label="`${game.displayName} shiny stats`"
   >
     <div class="game-dex-stats__inner">
-      <!-- Hero Summary Card -->
       <div class="game-stats__hero">
         <div class="game-stats__header">
           <div class="game-stats__meta">
@@ -110,7 +109,6 @@
         </div>
       </div>
 
-      <!-- Base & DLC Pokédexes -->
       <div class="game-stats__section">
         <h3 class="game-stats__section-title">Pokédexes</h3>
         <div class="game-stats__dex-list">

@@ -32,19 +32,16 @@ export const getSingleDexFilter = (dexName: string): DexFiltersType | undefined 
   return allFilters[dexName] ?? (dexName === 'national' ? allFilters[LEGACY_NATIONAL_KEY] : undefined)
 }
 
-/** Clear single dex filter from storage */
 export const clearSingleDexFilter = (dexName: string) => {
   const allFilters = loadDexFiltersFromStorage()
   delete allFilters[dexName]
   persistDexFilters(allFilters, dexName)
 }
 
-/** Clear all saved dex filters from storage */
 export const clearAllDexFilters = () => {
   localStorage.removeItem(STORAGE_KEY)
 }
 
-/** Save dex filter to storage */
 export const saveDexFiltersToStorage = (dexName: string, filters: DexFiltersType) => {
   const allFilters = loadDexFiltersFromStorage()
   allFilters[dexName] = filters

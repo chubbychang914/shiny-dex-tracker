@@ -1,7 +1,6 @@
 <template>
   <div class="settings-view">
     <div class="settings-container">
-      <!-- Feedback Banner -->
       <div
         v-if="statusBanner"
         class="status-banner"

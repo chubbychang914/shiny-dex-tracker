@@ -67,7 +67,7 @@ export const useGameProgress = () => {
           game,
           visual: GAME_CARD_VISUALS[game.group],
           dexList,
-          groupProgress: { caught, total, percent: toPercent(caught, total), dexCount: dexList.length },
+          groupProgress: { caught, total, percent: toPercent(caught, total) },
           dexProgressMap
         }
       })

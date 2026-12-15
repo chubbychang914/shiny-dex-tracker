@@ -75,7 +75,6 @@ export type GameProgressSnapshot = {
   caught: number
   total: number
   percent: number
-  dexCount: number
 }
 
 // ******************************

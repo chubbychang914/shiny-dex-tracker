@@ -129,7 +129,6 @@
         role="tabpanel"
         :aria-labelledby="`inspect-tab-${activeTab}`"
       >
-        <!-- EVOLUTION -->
         <ol
           v-if="activeTab === 'evolution'"
           class="evo-list"
@@ -169,7 +168,6 @@
           </li>
         </ol>
 
-        <!-- MOVES -->
         <template v-else-if="activeTab === 'moves'">
           <p
             v-if="detailState === 'loading'"
@@ -204,7 +202,6 @@
           </ul>
         </template>
 
-        <!-- POKÉDEX -->
         <template v-else>
           <p
             v-if="detailState === 'loading'"

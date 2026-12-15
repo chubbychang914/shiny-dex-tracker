@@ -169,7 +169,6 @@ describe('useCaughtPokemonStore', () => {
     expect(backup.preferences?.themeMode).toBe('dark')
     expect(backup.caughtData.groups.sv[25]?.isShiny).toBe(true)
 
-    // Reset single group
     caughtStore.resetGroup('sv')
     expect(caughtStore.isCaught('sv', 25)).toBe(false)
     expect(caughtStore.isCaught('pla', 1)).toBe(true)
@@ -196,11 +195,9 @@ describe('useCaughtPokemonStore', () => {
     expect(caughtStore.isCaught('sv', 25)).toBe(true)
     expect(caughtStore.totalUniqueCaught).toBe(2)
 
-    // Reset all
     caughtStore.resetAllCaught()
     expect(caughtStore.totalUniqueCaught).toBe(0)
 
-    // Rejects malformed payload
     expect(() => caughtStore.importBackupPayload({ invalid: true }, 'merge')).toThrow()
   })
 })
