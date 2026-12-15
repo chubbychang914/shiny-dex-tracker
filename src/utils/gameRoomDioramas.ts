@@ -9,7 +9,7 @@ import { ROOM_SIZE, SLAB_HEIGHT, WALL_HEIGHT, WALL_THICKNESS } from '@/utils/gam
 import type { DexGroup, ThemeMode } from '@/types'
 
 // The Games tab's rooms: one open corner-room diorama per game (README: HD-2D). A floor slab, a back wall in the
-// game's colour with its number and name painted on, a left wall with a window onto the game's world, set pieces
+// game's colour with its name painted on, a left wall with a window onto the game's world, set pieces
 // along the walls and ink outlines on every edge. Room space as in gameRoomRow.ts. Colours come from live tokens
 // (game-<group> for each set), so Dark/Light apply.
 
@@ -605,7 +605,7 @@ const DIORAMAS: Record<RoomGameGroup, { floor: FloorKind; build: DioramaBuilder 
 }
 
 // ******************************
-// WALL SIGN: the game's number and name, painted on the back wall at device resolution
+// WALL SIGN: the game's name, painted on the back wall at device resolution
 // ******************************
 const SIGN_PX_W = 1024
 const SIGN_WIDTH = ROOM_SIZE - WALL_THICKNESS
@@ -613,8 +613,8 @@ const SIGN_PX_H = Math.round((SIGN_PX_W * WALL_HEIGHT) / SIGN_WIDTH)
 
 export type WallSign = {
   mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshToonMaterial>
-  /** Paint `number` (1-based, shown as 2 digits) and `label`; call again once the display font has loaded */
-  draw: (number: number, label: string) => void
+  /** Paint `label`; call again once the display font has loaded */
+  draw: (label: string) => void
 }
 
 const createWallSign = (ctx: DioramaContext, anisotropy: number): WallSign => {
@@ -629,7 +629,7 @@ const createWallSign = (ctx: DioramaContext, anisotropy: number): WallSign => {
   mesh.position.set(WALL_THICKNESS / 2, WALL_HEIGHT / 2, BACK + PAINT_LIFT)
   mesh.userData[NO_OUTLINE] = true
 
-  const draw = (number: number, label: string) => {
+  const draw = (label: string) => {
     const c = canvas.getContext('2d')
     if (!c) return
     const w = SIGN_PX_W
@@ -640,21 +640,15 @@ const createWallSign = (ctx: DioramaContext, anisotropy: number): WallSign => {
     c.fillStyle = fillColor
     c.fillRect(0, 0, SIGN_PX_W, SIGN_PX_H)
 
+    // Upper right: the tall set pieces stand in the back-left corner
     const left = w * 0.4
     const maxWidth = w - left - w * 0.07
+    const top = SIGN_PX_H * 0.12
     c.textBaseline = 'alphabetic'
     c.textAlign = 'left'
-    const numberText = String(number).padStart(2, '0')
-    c.font = `800 250px ${font}`
-    const numberY = SIGN_PX_H * 0.38
-    // A solid drop shade, like a painted sign
-    c.fillStyle = shade
-    c.fillText(numberText, left + 10, numberY + 10, maxWidth)
-    c.fillStyle = ink
-    c.fillText(numberText, left, numberY, maxWidth)
 
-    // Name: up to two lines, shrinking to fit
-    let size = 76
+    // Up to three lines, shrinking to fit
+    let size = 150
     let lines: string[] = []
     const wrap = () => {
       c.font = `800 ${size}px ${font}`
@@ -672,16 +666,18 @@ const createWallSign = (ctx: DioramaContext, anisotropy: number): WallSign => {
       if (line) lines.push(line)
     }
     wrap()
-    while (size > 40 && (lines.length > 2 || lines.some((l) => c.measureText(l).width > maxWidth))) {
+    while (size > 56 && (lines.length > 3 || lines.some((l) => c.measureText(l).width > maxWidth))) {
       size -= 4
       wrap()
     }
-    lines.slice(0, 2).forEach((line, idx) => {
-      const y = numberY + 30 + size * (idx + 1)
+    // A solid drop shade, like a painted sign
+    const drop = Math.round(size / 16)
+    lines.slice(0, 3).forEach((line, idx) => {
+      const y = top + size * (idx + 0.85) * 1.04
       c.fillStyle = shade
-      c.fillText(line, left + 5, y + 5)
+      c.fillText(line, left + drop, y + drop, maxWidth)
       c.fillStyle = ink
-      c.fillText(line, left, y)
+      c.fillText(line, left, y, maxWidth)
     })
     texture.needsUpdate = true
   }

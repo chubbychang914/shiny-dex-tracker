@@ -153,6 +153,9 @@ const rectInset = (box: DOMRect): string => {
   return `inset(${top}px ${right}px ${bottom}px ${left}px round 16px)`
 }
 
+// Set on unmount: a dive still settling must not push the stats route onto another tab
+let isUnmounted = false
+
 const killFlip = () => {
   flipTimeline?.kill()
   flipTimeline = null
@@ -214,7 +217,8 @@ const openFromRoom = async (layer: HTMLElement | null) => {
   }
   gsap.set(layer, { autoAlpha: 0 })
   const rect = await roomsRef.value?.dive()
-  if (flipState.value !== 'opening') return
+  // The dive was cut short: closed, or the tab was left (the view is gone, so there is nothing to push)
+  if (flipState.value !== 'opening' || isUnmounted) return
   if (!rect) {
     enterStatsView()
     return
@@ -331,6 +335,7 @@ watch(
 )
 
 onBeforeUnmount(() => {
+  isUnmounted = true
   flipTimeline?.kill()
 })
 </script>

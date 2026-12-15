@@ -22,8 +22,8 @@
       <button
         type="button"
         class="room-arrow room-arrow--prev"
-        :class="{ 'room-arrow--hidden': activeIndex <= 0 }"
-        :disabled="activeIndex <= 0"
+        :class="{ 'room-arrow--hidden': chapters.length < 2 }"
+        :disabled="chapters.length < 2"
         aria-label="Previous game"
         @click="goBy(-1)"
       >
@@ -35,8 +35,8 @@
       <button
         type="button"
         class="room-arrow room-arrow--next"
-        :class="{ 'room-arrow--hidden': activeIndex >= chapters.length - 1 }"
-        :disabled="activeIndex >= chapters.length - 1"
+        :class="{ 'room-arrow--hidden': chapters.length < 2 }"
+        :disabled="chapters.length < 2"
         aria-label="Next game"
         @click="goBy(1)"
       >
@@ -63,9 +63,10 @@
           v-for="dex in activeChapter.dexList"
           :key="dex.pokedexName"
           class="room-info__dex"
+          :title="dex.displayName"
+          :aria-label="`${dex.dexTag ?? 'Base'} ${dex.displayName}, ${dexPercent(activeChapter, dex.pokedexName)}%`"
         >
           <span class="room-info__dex-tag">{{ dex.dexTag ?? 'Base' }}</span>
-          <span class="room-info__dex-name">{{ dex.displayName }}</span>
           <span class="room-info__dex-pct">{{ dexPercent(activeChapter, dex.pokedexName) }}%</span>
         </span>
       </span>
@@ -209,10 +210,6 @@ watch(toRef(props, 'active'), (active) => setActive(active), { immediate: true }
 </script>
 
 <style lang="scss" scoped>
-// Three dex rows (12px captions on a 16px line) and the gaps between them: the card keeps one height for every
-// game, so the stage above it never resizes (a resize refits the camera, which reads as a stutter)
-$dexRowsHeight: calc(3 * 16px + 2 * #{$Space1});
-
 .game-rooms {
   position: relative;
   width: 100%;
@@ -308,40 +305,36 @@ $dexRowsHeight: calc(3 * 16px + 2 * #{$Space1});
   border-radius: $RadiusCard;
   @include meadow-card;
 
+  // One line of dex chips (tag + percent) whatever the game's dex count: the card keeps one height for every
+  // game, so the stage above it never resizes (a resize refits the camera, which reads as a stutter)
   &__dexes {
     display: flex;
-    flex-direction: column;
-    gap: $Space1;
-    height: $dexRowsHeight;
+    gap: $Space2;
   }
 
   &__dex {
+    flex: 1;
+    min-width: 0;
     display: flex;
     align-items: center;
-    gap: $Space2;
+    justify-content: space-between;
+    gap: $Space1;
+    padding: 2px $Space1 2px $Space2;
+    border-radius: $RadiusPill;
+    background-color: $AccentSoft;
+    white-space: nowrap;
     @include text-caption;
   }
 
   &__dex-tag {
-    flex-shrink: 0;
-    padding: 0 $Space2;
-    border-radius: $RadiusPill;
-    background-color: $AccentSoft;
     color: $AccentInk;
     font-weight: 700;
   }
 
-  &__dex-name {
-    flex: 1;
-    min-width: 0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
   &__dex-pct {
+    padding: 0 $Space1;
     font-variant-numeric: tabular-nums;
-    color: $InkMuted;
+    color: $Ink;
   }
 
   &__bar {

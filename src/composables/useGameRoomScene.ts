@@ -35,16 +35,19 @@ import {
 import {
   isRoomVisible,
   isSpringAtRest,
+  nearestSlot,
   pickRoomPoint,
-  pullPosition,
   ROOM_PITCH,
   ROOM_SIZE,
   ROOM_YAW,
   roomCentre,
+  roomSpacing,
+  ROW_VISIBLE_RANGE,
   SLAB_HEIGHT,
-  snapIndex,
+  snapSlot,
   springStep,
-  WALL_HEIGHT
+  WALL_HEIGHT,
+  wrapIndex
 } from '@/utils/gameRoomRow'
 import type { SpriteType, ThemeMode } from '@/types'
 
@@ -61,6 +64,8 @@ const FIT_Y = 0.9
 const DIVE_DISTANCE = 0.5
 const MSAA_SAMPLES = 4
 const SHADOW_MAP_WIDTH = 2048
+/** How far the sun stands from what it lights */
+const SUN_DISTANCE = 24
 
 // ******************************
 // TYPES
@@ -78,7 +83,7 @@ export type GameRoomSceneOptions = {
   initialIndex: number
   spriteStyle: SpriteType
   mode: ThemeMode
-  /** The row committed to a game: on release or an arrow, while it is still sliding there */
+  /** The row committed to a game (an index into `faces`): on release or an arrow, while it is still sliding there */
   onSelect: (index: number) => void
   /** The front room was tapped */
   onOpen: () => void
@@ -118,6 +123,8 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
   let centerTextures: PokemonCenterTextureSet | null = null
   let outlineMaterial: LineMaterial | null = null
   let lamp: THREE.PointLight | null = null
+  let sun: THREE.DirectionalLight | null = null
+  let catcher: THREE.Mesh | null = null
   let resizeObserver: ResizeObserver | null = null
   let intersectionObserver: IntersectionObserver | null = null
   let isDisposed = false
@@ -126,7 +133,7 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
   let pendingFrame = 0
   const rooms: Room[] = []
 
-  // Row motion: position is the scroll in rooms; the spring pulls it to `target` once released
+  // Row motion: position is the scroll in slots (unbounded: the row loops); the spring pulls it to the `target` slot
   let position = Math.min(Math.max(0, options.initialIndex), Math.max(0, count - 1))
   let velocity = 0
   let target = position
@@ -148,7 +155,7 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
   let pointerId: number | null = null
   let startX = 0
   let startPosition = 0
-  let startIndex = 0
+  let startSlot = 0
   let lastX = 0
   let lastTime = 0
   let isDragging = false
@@ -158,6 +165,13 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
   const lookAt = new THREE.Vector3()
   const projected = new THREE.Vector3()
   const viewDir = new THREE.Vector3()
+  // The sun keeps one direction and follows the front room; its shadow box moves in whole shadow-map texels, so
+  // shadows hold still while the row slides
+  const sunDirection = new THREE.Vector3()
+  const sunRight = new THREE.Vector3()
+  const sunUp = new THREE.Vector3()
+  const sunTexel = { x: 0.02, y: 0.02 }
+  const sunCentre = new THREE.Vector3()
   /**
    * A room's silhouette points (room space): the slab's eight corners and the tops of the two walls. The empty
    * front-right air above the floor isn't part of it, so the framing and the tap box hug what is drawn.
@@ -195,9 +209,8 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
       )
       castShadows(diorama.group)
       const outlines = buildOutlines(diorama.group, outlineMaterial!)
+      // Placed each frame in the slot nearest the scroll position (the row loops)
       const root = new THREE.Group()
-      const { x, z } = roomCentre(i)
-      root.position.set(x, 0, z)
       root.add(diorama.group, outlines)
       scene!.add(root)
 
@@ -222,32 +235,35 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
   }
 
   const drawSigns = () => {
-    options.faces.value.forEach((face, idx) => rooms[idx]?.sign.draw(idx + 1, face.label))
+    options.faces.value.forEach((face, idx) => rooms[idx]?.sign.draw(face.label))
     invalidate()
   }
 
-  /** The sun lights the row from the camera's side; its shadow box is fitted round the whole row once */
-  const placeSun = (sun: THREE.DirectionalLight) => {
-    const first = roomCentre(0)
-    const last = roomCentre(Math.max(0, count - 1))
-    const middle = new THREE.Vector3((first.x + last.x) / 2, 0, (first.z + last.z) / 2)
+  /**
+   * The sun lights the rooms from the camera's side. Its shadow box covers every room that can be on screen around
+   * the front one (ROW_VISIBLE_RANGE each way) and moves with it (followSun).
+   */
+  const setUpSun = (light: THREE.DirectionalLight) => {
+    sun = light
     const azimuth = ROOM_YAW + 0.55
-    const direction = new THREE.Vector3(Math.sin(azimuth), 1.3, Math.cos(azimuth)).normalize()
-    sun.position.copy(middle).addScaledVector(direction, 24)
-    sun.target.position.copy(middle)
-    sun.target.updateMatrixWorld()
+    sunDirection.set(Math.sin(azimuth), 1.3, Math.cos(azimuth)).normalize()
 
-    // The light's view of every room's box gives the shadow camera's bounds
-    const view = new THREE.Matrix4().lookAt(sun.position, middle, new THREE.Vector3(0, 1, 0))
-    view.setPosition(sun.position).invert()
+    // The light's view, standing SUN_DISTANCE out from the origin: its axes snap the box, its bounds size it
+    const origin = new THREE.Vector3()
+    const eye = sunDirection.clone().multiplyScalar(SUN_DISTANCE)
+    const orientation = new THREE.Matrix4().lookAt(eye, origin, new THREE.Vector3(0, 1, 0))
+    sunRight.setFromMatrixColumn(orientation, 0)
+    sunUp.setFromMatrixColumn(orientation, 1)
+    const view = orientation.clone().setPosition(eye).invert()
     const box = new THREE.Box3()
     const point = new THREE.Vector3()
-    for (let i = 0; i < count; i += 1) {
-      const { x, z } = roomCentre(i)
+    for (const slot of [-ROW_VISIBLE_RANGE, 0, ROW_VISIBLE_RANGE]) {
+      const { x, z } = roomCentre(slot)
       corners.forEach((corner) => box.expandByPoint(point.set(corner.x + x, corner.y, corner.z + z).applyMatrix4(view)))
     }
-    const margin = 1
-    const shadowCamera = sun.shadow.camera
+    // The tallest set pieces rise above the walls
+    const margin = 1.2
+    const shadowCamera = light.shadow.camera
     shadowCamera.left = box.min.x - margin
     shadowCamera.right = box.max.x + margin
     shadowCamera.bottom = box.min.y - margin
@@ -255,8 +271,27 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
     shadowCamera.near = Math.max(0.1, -box.max.z - margin)
     shadowCamera.far = -box.min.z + margin
     shadowCamera.updateProjectionMatrix()
-    const aspect = (box.max.y - box.min.y + margin * 2) / (box.max.x - box.min.x + margin * 2)
-    sun.shadow.mapSize.set(SHADOW_MAP_WIDTH, THREE.MathUtils.clamp(Math.round(SHADOW_MAP_WIDTH * aspect), 512, 2048))
+    const width = shadowCamera.right - shadowCamera.left
+    const height = shadowCamera.top - shadowCamera.bottom
+    const mapHeight = THREE.MathUtils.clamp(Math.round((SHADOW_MAP_WIDTH * height) / width), 512, 2048)
+    light.shadow.mapSize.set(SHADOW_MAP_WIDTH, mapHeight)
+    sunTexel.x = width / SHADOW_MAP_WIDTH
+    sunTexel.y = height / mapHeight
+  }
+
+  /** Moves the sun (and the shadow catcher) with the front room, in whole shadow-map texels */
+  const followSun = () => {
+    if (!sun) return
+    const across = centre.dot(sunRight)
+    const up = centre.dot(sunUp)
+    sunCentre
+      .copy(centre)
+      .addScaledVector(sunRight, Math.round(across / sunTexel.x) * sunTexel.x - across)
+      .addScaledVector(sunUp, Math.round(up / sunTexel.y) * sunTexel.y - up)
+    sun.target.position.copy(sunCentre)
+    sun.target.updateMatrixWorld()
+    sun.position.copy(sunCentre).addScaledVector(sunDirection, SUN_DISTANCE)
+    catcher?.position.set(sunCentre.x, -SLAB_HEIGHT + 0.005, sunCentre.z)
   }
 
   const buildScene = () => {
@@ -290,7 +325,7 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
       blurPx: 1,
       samples: MSAA_SAMPLES
     })
-    placeSun(addHd2dLights(renderer, scene, options.mode, ROOM_SIZE))
+    setUpSun(addHd2dLights(renderer, scene, options.mode, ROOM_SIZE))
     // A warm lamp in the front room's corner: the selected game is the brightest room
     lamp = new THREE.PointLight(
       options.mode === 'dark' ? 0xffd9a0 : 0xfff1d6,
@@ -308,10 +343,8 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
     outlineMaterial = createOutlineMaterial()
     buildRooms(gradientMap)
 
-    // One shadow catcher under the whole row
-    const last = roomCentre(Math.max(0, count - 1))
-    const catcher = createShadowCatcher(Math.hypot(last.x, last.z) + ROOM_SIZE * 4, options.mode)
-    catcher.position.set(last.x / 2, -SLAB_HEIGHT + 0.005, last.z / 2)
+    // A shadow catcher under the rooms on screen; it travels with the sun
+    catcher = createShadowCatcher(roomSpacing() * (ROW_VISIBLE_RANGE * 2 + 1), options.mode)
     scene.add(catcher)
 
     resize(width, height)
@@ -471,13 +504,17 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
       if (isSpringAtRest(next, target)) settle()
     }
     placeCamera()
+    followSun()
     lamp?.position.set(centre.x - ROOM_SIZE * 0.15, WALL_HEIGHT * 0.85, centre.z - ROOM_SIZE * 0.1)
 
     rooms.forEach((room, idx) => {
-      // Rooms off screen aren't drawn
-      room.root.visible = isRoomVisible(idx, position)
+      // Each game stands in its slot nearest the scroll position, so the row loops; rooms off screen aren't drawn
+      const slot = nearestSlot(idx, position, count)
+      const { x, z } = roomCentre(slot)
+      room.root.position.set(x, 0, z)
+      room.root.visible = isRoomVisible(slot, position)
       if (!room.root.visible) return
-      const walks = !isReducedMotion && Math.abs(idx - position) < 1.1
+      const walks = !isReducedMotion && Math.abs(slot - position) < 1.1
       room.roamers.forEach((roamer) => {
         if (walks) stepRoamer(roamer, delta, elapsed, ROAM_SPEED, () => pickRoomPoint(Math.random(), Math.random()))
         roamer.sprite.quaternion.copy(camera!.quaternion)
@@ -527,9 +564,10 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
   // ******************************
   // SLIDE
   // ******************************
-  const springTo = (index: number) => {
-    target = index
-    commit(index)
+  /** Spring the row to `slot`; the game it shows is selected straight away */
+  const springTo = (slot: number) => {
+    target = slot
+    commit(wrapIndex(slot, count))
     if (isReducedMotion) {
       settle()
       invalidate()
@@ -538,15 +576,19 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
     isSpringing = true
   }
 
-  /** Slide to game `index` */
+  /** Slide to game `index`, the short way round the loop */
   const goTo = (index: number) => {
     if (index < 0 || index >= count) return
-    if (!isSpringing && index === selectedIndex && Math.abs(position - index) < 1e-6) return
-    springTo(index)
+    const slot = nearestSlot(index, target, count)
+    if (!isSpringing && slot === target && Math.abs(position - slot) < 1e-6) return
+    springTo(slot)
   }
 
-  /** One game left (-1) or right (+1); the row doesn't wrap */
-  const goBy = (direction: 1 | -1) => goTo(Math.min(count - 1, Math.max(0, target + direction)))
+  /** One game left (-1) or right (+1); past the last game comes the first */
+  const goBy = (direction: 1 | -1) => {
+    if (count < 2) return
+    springTo(Math.round(target) + direction)
+  }
 
   // ******************************
   // POINTER: drag sideways to slide the row, tap the front room to open it, a neighbour to go to it
@@ -575,11 +617,12 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
       isDragging = true
       isSpringing = false
       startPosition = position
-      startIndex = Math.round(target)
+      startSlot = Math.round(target)
       startX = event.clientX
     }
     // Finger left = the next room comes in from the right
-    const next = pullPosition(startPosition - (event.clientX - startX) / pxPerRoom, count)
+    // A single game has nowhere to slide to
+    const next = count < 2 ? startPosition : startPosition - (event.clientX - startX) / pxPerRoom
     const dt = Math.max(1, event.timeStamp - lastTime) / 1000
     // Smoothed release velocity (rooms/s)
     velocity = velocity * 0.4 + ((-(event.clientX - lastX) / pxPerRoom) * 0.6) / dt
@@ -596,7 +639,7 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
       isDragging = false
       // A finger that stopped before lifting doesn't flick
       if (event.timeStamp - lastTime > 90) velocity = 0
-      springTo(snapIndex(position, velocity, startIndex, count))
+      springTo(count < 2 ? startSlot : snapSlot(position, velocity, startSlot))
       return
     }
     velocity = 0

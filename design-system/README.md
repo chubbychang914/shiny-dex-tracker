@@ -85,7 +85,7 @@ The whole app is a pixel diorama seen through a lens: pixel sprites and pixel sc
 ## 3D views
 
 three.js is used where depth adds something, and only there: the long-press **inspect** view (a Pokémon on a pedestal in the meadow in front of the Pokémon Center, with its evolution chain, level-up moves and Pokédex entry) the **shiny garden** island on Home (up to 10 of your shinies, picked at random each visit), and the **Games rooms**: a row of open corner-room dioramas, one per game, its box legendaries wandering inside, that slides to the next game as you swipe or tap the arrows.
-- Each room's back wall is its `game-*` colour with the game's number and name painted on in Nunito; the left wall is a lighter tint with a window onto a pixel backdrop of that game's world. Every edge gets a thin `meadow-outline` ink line, and the tilt-shift stays light so the room reads sharp. The front room gets a warm lamp. Tapping it dives in and the stats page springs out of it.
+- Each room's back wall is its `game-*` colour with the game's name painted on in Nunito; the left wall is a lighter tint with a window onto a pixel backdrop of that game's world. Every edge gets a thin `meadow-outline` ink line, and the tilt-shift stays light so the room reads sharp. The front room gets a warm lamp. Tapping it dives in and the stats page springs out of it.
 
 - All use the HD-2D lens: tilt-shift, soft sun shadows, depth haze and a warm grade (bloom and vignette only where the scene is opaque). Inspect starts with the lens off, so its first frame matches the flat tile, and brings it in as it tilts.
 - Holding a PC Box tile fills a thin, faint gold ring around the sprite; inspect opens when the ring closes.

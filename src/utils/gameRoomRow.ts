@@ -1,8 +1,10 @@
 // Pure maths for the Games tab's row of rooms: one open corner-room diorama per game, standing side by side along
-// the camera's right axis, so a swipe slides the row sideways on screen.
+// the camera's right axis, so a swipe slides the row sideways on screen. The row loops: past the last game comes
+// the first again.
 // Room space: origin at the floor's centre, x to the right, z towards the front, y up. The two walls stand on the
-// back (z = -ROOM_SIZE / 2) and left (x = -ROOM_SIZE / 2) edges; the camera looks in from the front right.
-// `position` is the row's scroll in rooms: 0 puts the first game in front, fractional while dragging.
+// back (z = -ROOM_SIZE / 2) and left (x = -ROOM_SIZE / 2) edges; the camera looks in at the front corner.
+// `position` is the row's scroll in room slots, unbounded so the loop never jumps: slot k shows game
+// wrapIndex(k, count). It is fractional while dragging.
 
 // ******************************
 // ROOM SHAPE (scene units)
@@ -13,12 +15,12 @@ export const WALL_HEIGHT = 3.2
 export const WALL_THICKNESS = 0.24
 /** The floor slab under each room */
 export const SLAB_HEIGHT = 0.42
-/** Camera azimuth from the room's front (+z) round to its right (+x): under 45°, so the back wall faces it more */
-export const ROOM_YAW = 0.62
+/** Camera azimuth from the room's front (+z) round to its right (+x): 45°, so the front corner points at you */
+export const ROOM_YAW = Math.PI / 4
 /** Camera tilt down: a three-quarter diorama view */
 export const ROOM_PITCH = 0.42
-/** Space between neighbouring rooms' footprints along the row: the next room's corner peeks in at the edge */
-export const ROOM_GAP = 0.25
+/** Open meadow between neighbouring rooms' footprints along the row */
+export const ROOM_GAP = 1.4
 
 // ******************************
 // ROW MOTION
@@ -27,8 +29,6 @@ export const ROOM_GAP = 0.25
 export const ROW_MAX_FLICK = 1
 /** How far ahead (seconds of the release velocity) a flick projects the row before snapping */
 export const ROW_FLICK_SECONDS = 0.22
-/** How far past the first or last room a drag can stretch, in rooms */
-export const ROW_PULL_MAX = 0.18
 /** Rooms further than this from the scroll position are off screen and aren't drawn */
 export const ROW_VISIBLE_RANGE = 1.6
 
@@ -41,35 +41,34 @@ export const roomSpan = (yaw = ROOM_YAW): number => ROOM_SIZE * (Math.abs(Math.c
 /** Distance between neighbouring rooms' centres */
 export const roomSpacing = (yaw = ROOM_YAW): number => roomSpan(yaw) + ROOM_GAP
 
-/** Where room `index` stands */
-export const roomCentre = (index: number, yaw = ROOM_YAW): { x: number; z: number } => {
+/** Where slot `slot` stands (any number: slots run on for ever both ways) */
+export const roomCentre = (slot: number, yaw = ROOM_YAW): { x: number; z: number } => {
   const axis = rowAxis(yaw)
-  const distance = index * roomSpacing(yaw)
+  const distance = slot * roomSpacing(yaw)
   return { x: axis.x * distance, z: axis.z * distance }
 }
 
-/** A drag's raw scroll, with rubber-band resistance past either end of the row */
-export const pullPosition = (raw: number, count: number): number => {
-  const last = Math.max(0, count - 1)
-  const past = raw < 0 ? raw : raw > last ? raw - last : 0
-  if (past === 0) return raw
-  const edge = raw < 0 ? 0 : last
-  return edge + Math.sign(past) * ROW_PULL_MAX * (1 - Math.exp(-Math.abs(past) / 0.5))
+export const wrapIndex = (index: number, count: number): number => {
+  if (count <= 0) return 0
+  return ((index % count) + count) % count
+}
+
+/** The slot nearest `from` that shows game `index`: the short way round the loop */
+export const nearestSlot = (index: number, from: number, count: number): number => {
+  if (count <= 0) return 0
+  return index + count * Math.round((from - index) / count)
 }
 
 /**
  * Where the row comes to rest after a release: the release velocity (rooms/s) projects it ahead, at most
- * ROW_MAX_FLICK rooms from where the drag started, then it snaps to the nearest room.
+ * ROW_MAX_FLICK rooms from the slot where the drag started, then it snaps to the nearest slot.
  */
-export const snapIndex = (position: number, velocity: number, startIndex: number, count: number): number => {
-  if (count <= 0) return 0
+export const snapSlot = (position: number, velocity: number, startSlot: number): number => {
   const projected = position + velocity * ROW_FLICK_SECONDS
-  const clamped = Math.min(startIndex + ROW_MAX_FLICK, Math.max(startIndex - ROW_MAX_FLICK, projected))
-  return Math.min(count - 1, Math.max(0, Math.round(clamped)))
+  return Math.round(Math.min(startSlot + ROW_MAX_FLICK, Math.max(startSlot - ROW_MAX_FLICK, projected)))
 }
 
-export const isRoomVisible = (index: number, position: number): boolean =>
-  Math.abs(index - position) < ROW_VISIBLE_RANGE
+export const isRoomVisible = (slot: number, position: number): boolean => Math.abs(slot - position) < ROW_VISIBLE_RANGE
 
 export type SpringState = { value: number; velocity: number }
 
