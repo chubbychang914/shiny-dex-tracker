@@ -96,7 +96,7 @@ const handleSelectBox = (index: number) => {
   flex-direction: column;
   gap: $Space1;
   padding: $Space3;
-  border-radius: $RadiusMd;
+  border-radius: $RadiusCard;
   background-color: $Surface1;
   border: 1px solid $Border;
   color: $Ink;

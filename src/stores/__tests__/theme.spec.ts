@@ -7,6 +7,7 @@ import { THEME_MODES } from '@/constants/referenceData'
 // Minimal stand-in for the generated tokens so the theme-color sync has a surface-0 to read.
 const TOKEN_STYLE = `
   :root, [data-theme='dark'] { --surface-0: #122922; }
+  [data-theme='light'] { --surface-0: #e3f2e8; }
 `
 
 const themeColor = () => document.querySelector('meta[name="theme-color"]')?.getAttribute('content')
@@ -15,6 +16,7 @@ describe('useThemeStore', () => {
   beforeEach(() => {
     localStorage.clear()
     document.documentElement.removeAttribute('data-theme')
+    document.documentElement.removeAttribute('data-game')
     document.head.innerHTML = `<meta name="theme-color" content="initial"><style>${TOKEN_STYLE}</style>`
     setActivePinia(createPinia())
   })
@@ -23,8 +25,8 @@ describe('useThemeStore', () => {
     document.head.innerHTML = ''
   })
 
-  it('offers dark as the only mode', () => {
-    expect(THEME_MODES.map((mode) => mode.id)).toEqual(['dark'])
+  it('offers dark and light modes, dark first', () => {
+    expect(THEME_MODES.map((mode) => mode.id)).toEqual(['dark', 'light'])
   })
 
   it('defaults to dark mode and applies it to <html>, storage and the theme-color meta', () => {
@@ -35,8 +37,11 @@ describe('useThemeStore', () => {
     expect(themeColor()).toBe('#122922')
   })
 
-  it('migrates the removed light and system modes and invalid values to dark', () => {
-    for (const stored of ['light', 'system', 'sepia']) {
+  it('restores a saved light mode and migrates unknown values to dark', () => {
+    localStorage.setItem(THEME_MODE_STORAGE_KEY, 'light')
+    expect(useThemeStore().themeMode).toBe('light')
+
+    for (const stored of ['system', 'sepia']) {
       localStorage.setItem(THEME_MODE_STORAGE_KEY, stored)
       setActivePinia(createPinia())
       const store = useThemeStore()
@@ -45,13 +50,36 @@ describe('useThemeStore', () => {
     }
   })
 
-  it('ignores invalid mode changes and never sets data-ball', async () => {
+  it('switches to light, updating <html> and the theme-color meta, and ignores invalid modes', async () => {
     const store = useThemeStore()
-    // @ts-expect-error 'light' is no longer a ThemeMode
     store.setThemeMode('light')
     await nextTick()
-    expect(store.themeMode).toBe('dark')
-    expect(document.documentElement.getAttribute('data-theme')).toBe('dark')
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light')
+    expect(themeColor()).toBe('#e3f2e8')
+
+    // @ts-expect-error 'sepia' is not a ThemeMode
+    store.setThemeMode('sepia')
+    await nextTick()
+    expect(store.themeMode).toBe('light')
     expect(document.documentElement.hasAttribute('data-ball')).toBe(false)
+  })
+
+  it('sets data-game for a game group and clears it for national or null', async () => {
+    const store = useThemeStore()
+    expect(document.documentElement.hasAttribute('data-game')).toBe(false)
+
+    store.setGameAccent('sv')
+    await nextTick()
+    expect(document.documentElement.getAttribute('data-game')).toBe('sv')
+
+    store.setGameAccent('national')
+    await nextTick()
+    expect(document.documentElement.hasAttribute('data-game')).toBe(false)
+
+    store.setGameAccent('pla')
+    await nextTick()
+    store.setGameAccent(null)
+    await nextTick()
+    expect(document.documentElement.hasAttribute('data-game')).toBe(false)
   })
 })

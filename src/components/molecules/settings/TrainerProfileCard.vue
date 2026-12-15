@@ -222,7 +222,7 @@ watch(
 
   &__avatar-option {
     aspect-ratio: 1 / 1;
-    border-radius: $RadiusMd;
+    border-radius: $RadiusCard;
     overflow: hidden;
     box-shadow: inset 0 0 0 1px $Border;
     opacity: 0.6;
@@ -256,7 +256,7 @@ watch(
     flex-direction: column;
     gap: 2px;
     padding: $Space3;
-    border-radius: $RadiusMd;
+    border-radius: $RadiusCard;
     background-color: $Surface2;
   }
 

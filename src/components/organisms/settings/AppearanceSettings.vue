@@ -124,7 +124,7 @@ const handleToggleDimUncaught = (dimmed: boolean) => {
   align-items: flex-start;
   gap: 2px;
   padding: $Space3;
-  border-radius: $RadiusMd;
+  border-radius: $RadiusCard;
   border: 1px solid $Border;
   background-color: $Surface0;
   color: $Ink;

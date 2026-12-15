@@ -89,7 +89,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: $Space2;
   padding: $Space3 $Space4;
-  border-radius: $RadiusMd;
+  border-radius: $RadiusCard;
   @include text-body;
 
   &__text {

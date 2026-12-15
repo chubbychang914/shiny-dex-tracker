@@ -37,11 +37,10 @@ Then make the smallest edit that captures that benefit. Do not rewrite a compone
   - `url` on `ALL_POKEDEX_GROUPS` entries. `add-game-dex` requires it.
   - Legacy fields on `StructuredPokemonData` and the `caught-pokemon-data` → `pokedex/caught-data-v2` and `national-dex` → `national` migrations.
   - `defineOptions({ name })` for `NationalDexView` and `GameDexDetailView`. `App.vue` keep-alive matches those names. Do not merge the two views; one uses `onActivated`, the other watches the route param.
-  - The empty Home meadow placeholder in `_HomeView.vue`.
   - `height: 100vh` before `height: 100dvh` in `App.vue`. The first is the fallback.
   - One-line preference setters on the user-preferences stores. They are the public API.
-  - Separate canvas painters in `switchCaseTexture.ts` and `pokemonCenterTexture.ts`. Do not unify them.
-  - Unused art assets kept on purpose: `pokemonCenterTexture.ts` (and its spec) and the `hero` variant of `PixelDioramaHeader.vue`. They outlived the removed hold-to-inspect diorama for reuse.
+  - The pixel-art painters in `pokemonCenterTexture.ts` and the shared three.js pieces in `meadowScene.ts`. Do not merge them: one paints art, the other builds scenes.
+  - Unused art assets kept on purpose: the `hero` variant of `PixelDioramaHeader.vue`.
 - Generated data (`public/raw-pokemon-data.json`, `public/data/`), `src/config/version.ts`, and `vite.config.ts`, unless the user asked.
 
 ## Examples

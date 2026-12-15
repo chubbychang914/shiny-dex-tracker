@@ -5,6 +5,7 @@ import PokemonCard from '@/components/molecules/cards/PokemonCard.vue'
 import { useCaughtPokemonStore } from '@/stores/caughtPokemon'
 import { useUserPreferencesStore } from '@/stores/userPreferences/settings'
 import { useConfirmDialogStore } from '@/stores/confirmDialog'
+import { usePokemonInspectStore } from '@/stores/pokemonInspect'
 import type { PokemonEntry } from '@/types'
 
 const pikachu: PokemonEntry = {
@@ -16,6 +17,11 @@ const pikachu: PokemonEntry = {
   originRegion: 'kanto',
   isRegionalVariant: false,
   dexMap: { national: 25 }
+}
+
+// jsdom has no PointerEvent; a MouseEvent with the pointer type name carries clientX/Y to the handler
+const pointer = (el: Element, type: string, clientX: number, clientY: number) => {
+  el.dispatchEvent(new MouseEvent(type, { clientX, clientY, bubbles: true }))
 }
 
 describe('PokemonCard', () => {
@@ -117,5 +123,53 @@ describe('PokemonCard', () => {
     await wrapper.find('.pokemon-tile__sprite').trigger('load')
     expect(wrapper.find('.pokemon-tile__placeholder').exists()).toBe(false)
     expect(wrapper.find('.pokemon-tile__sprite').classes()).not.toContain('is-loading')
+  })
+
+  it('opens inspect on a 450ms long-press without toggling caught, and on the I key', async () => {
+    vi.useFakeTimers()
+    const caughtStore = useCaughtPokemonStore()
+    const inspectStore = usePokemonInspectStore()
+    const wrapper = mount(PokemonCard, {
+      props: { singlePokemonData: pikachu, layoutType: 'default', pokedexName: 'paldea', dexGroup: 'sv' }
+    })
+    const tile = wrapper.find('.pokemon-tile')
+
+    pointer(tile.element, 'pointerdown', 10, 10)
+    await wrapper.vm.$nextTick()
+    expect(tile.classes()).toContain('is-holding')
+    vi.advanceTimersByTime(449)
+    expect(inspectStore.isOpen).toBe(false)
+    vi.advanceTimersByTime(1)
+    expect(inspectStore.target?.entry.id).toBe(25)
+    expect(inspectStore.target?.dexGroup).toBe('sv')
+
+    await tile.trigger('pointerup')
+    await tile.trigger('click')
+    expect(caughtStore.isCaught('sv', 25)).toBe(false)
+
+    inspectStore.close()
+    await tile.trigger('keydown', { key: 'i' })
+    expect(inspectStore.isOpen).toBe(true)
+  })
+
+  it('cancels the long-press when the pointer moves (a box swipe), so a later tap still catches', async () => {
+    vi.useFakeTimers()
+    const caughtStore = useCaughtPokemonStore()
+    const inspectStore = usePokemonInspectStore()
+    const wrapper = mount(PokemonCard, {
+      props: { singlePokemonData: pikachu, layoutType: 'default', pokedexName: 'national', dexGroup: 'national' }
+    })
+    const tile = wrapper.find('.pokemon-tile')
+
+    pointer(tile.element, 'pointerdown', 10, 10)
+    pointer(tile.element, 'pointermove', 10, 22)
+    vi.advanceTimersByTime(600)
+    await wrapper.vm.$nextTick()
+    expect(inspectStore.isOpen).toBe(false)
+    expect(tile.classes()).not.toContain('is-holding')
+
+    await tile.trigger('click')
+    await flushPromises()
+    expect(caughtStore.isCaught('national', 25)).toBe(true)
   })
 })

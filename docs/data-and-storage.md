@@ -52,8 +52,8 @@ export type StructuredPokemonData = {
 
 `normalizePokemonEntry()` accepts both shapes (pre-normalized entries are detected by `speciesId` + `displayName`) and freezes the entry, `types`, and `dexMap`.
 
-### Detail data (`public/data/`, generated; not used by the UI yet)
-Written by the same generator for the upcoming Pokémon detail UI (Entry / Evolution / Moves). All files are minified JSON, keyed by catalog `id` (as strings), and precached by the existing Workbox `**/*.json` glob. Load them lazily: they total ~0.9 MB raw.
+### Detail data (`public/data/`, generated; read by the inspect view)
+Written by the same generator for the long-press inspect view (Evolution / Moves / Pokédex tabs), which loads it through `src/utils/inspectData.ts` (one cached fetch per file). All files are minified JSON, keyed by catalog `id` (as strings), and precached by the existing Workbox `**/*.json` glob. Load them lazily: they total ~0.9 MB raw.
 
 | File | Content |
 | :--- | :--- |
@@ -177,7 +177,7 @@ Managed by `src/stores/userPreferences/settings.ts`:
 }
 ```
 
-- When `homeStrictDex` is enabled, `usePokeApiDataStore().getCountedDexEntries()` (used by game dex lists, `getDexProgress()`, and the game case totals) excludes entries listed in `homeExcludedIds` in `src/constants/referenceData.ts` (`letsgo-kanto` -> 150, `original-sinnoh` -> 150, `isle-of-armor` -> 210, `blueberry` -> 240; `hisui` remains 242).
+- When `homeStrictDex` is enabled, `usePokeApiDataStore().getCountedDexEntries()` (used by game dex lists, `getDexProgress()`, and the game card totals) excludes entries listed in `homeExcludedIds` in `src/constants/referenceData.ts` (`letsgo-kanto` -> 150, `original-sinnoh` -> 150, `isle-of-armor` -> 210, `blueberry` -> 240; `hisui` remains 242).
 - Backup export/import (`AppBackupPayload`, `backupVersion: 1`) bundles `caughtData` (`version: 2`) and optional `preferences` (including `themeMode` and `gridLayoutType`) with `merge` or `replace` restore modes.
 
 ---

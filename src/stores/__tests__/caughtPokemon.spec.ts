@@ -176,11 +176,16 @@ describe('useCaughtPokemonStore', () => {
 
     // Add a new entry then import backup in merge mode
     caughtStore.toggleCaught('swsh', 10103)
-    // Backups from before light mode was removed still import; their 'light' mode is ignored
-    const legacyBackup = { ...backup, preferences: { ...backup.preferences, themeMode: 'light' } }
-    const mergeResult = caughtStore.importBackupPayload(legacyBackup, 'merge')
+    // A backup's light mode is restored; an unknown mode (e.g. from an old build) is ignored
+    const lightBackup = { ...backup, preferences: { ...backup.preferences, themeMode: 'light' as const } }
+    const mergeResult = caughtStore.importBackupPayload(lightBackup, 'merge')
     expect(mergeResult.importedEntries).toBe(1)
-    expect(themeStore.themeMode).toBe('dark')
+    expect(themeStore.themeMode).toBe('light')
+    caughtStore.importBackupPayload(
+      { ...backup, preferences: { ...backup.preferences, themeMode: 'sepia' as never } },
+      'merge'
+    )
+    expect(themeStore.themeMode).toBe('light')
     expect(caughtStore.isCaught('sv', 25)).toBe(true)
     expect(caughtStore.isCaught('swsh', 10103)).toBe(true)
 

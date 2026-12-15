@@ -7,3 +7,6 @@ Markup: `.sd-card` containing two `.sd-card__half` (`--top`, `--bottom`), `.sd-c
 - The card is a toggle: `role="button"`, `aria-pressed` mirrors caught, Enter/Space toggle.
 - Un-catching goes through ConfirmDialog when the user has "Confirm before un-catching" on.
 - Long names shrink to the caption size, then ellipsize. Never wrap to two lines.
+- Catching plays the catch burst: six gold pixel stars fly out from the sprite (about 440ms) as it pops in with `ease-bounce`. Nothing in the grid loops.
+- The tile stays frameless on the meadow: no trading-card frame and no holo in the grid.
+- Long-press (450ms, cancelled by a drag) or `I` opens the 3D inspect view instead of toggling caught.

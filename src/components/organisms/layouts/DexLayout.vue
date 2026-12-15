@@ -184,7 +184,7 @@ const dioramaCaption = computed(() => {
     return `Search · ${props.pokemonList.length} found`
   }
   const range = getRangeLabel(currentBoxPokemon.value)
-  const count = `${boxCaughtCount.value}/${currentBoxPokemon.value.length}`
+  const count = `${boxCaughtCount.value} / ${currentBoxPokemon.value.length}`
   return range ? `${range} · ${count}` : count
 })
 

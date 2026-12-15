@@ -1,33 +1,51 @@
-Shiny Dex is a mobile-first tracker for shiny Pokémon collections. The interface is a cozy pixel-art meadow (a starry forest-emerald twilight meadow) framing colourful sprites, frosted meadow-glass cards, and one Poké Ball red accent. The accent never changes: it marks the active tab, primary buttons, selection, the active box dot and caught badges in every mode, while layout, type and spacing stay the same.
+Shiny Dex is a mobile-first tracker for shiny Pokémon collections, styled like a **playful collectible**: a pixel-art meadow (a starry night meadow in Dark, a flowery daytime meadow in Light) framing colourful sprites, rounded friendly type, pill-shaped controls and trading-card panels. Poké Ball red is the accent app-wide; each game's screens take on that game's colour. Things bounce a little when they land, and caught shinies get a burst of gold.
 
 ## Principles
 
-- **The sprites are the colour.** Pokémon sit framelessly on the tufted meadow; frosted cards stay neutral and translucent. Never add noisy decorative colour to grids or lists.
-- **One accent, used for state.** `accent` marks what is active, selected or caught. If everything is accented, nothing is.
-- **Caught = shiny pops on the meadow.** Uncaught Pokémon rest softly dimmed on the grass; caught shinies pop in full colour with a golden pixel sparkle.
-- **Shiny is earned.** `shiny` gold is only for shiny marks and completed dexes/boxes, never for general highlights.
+- **The sprites are the colour.** In the PC Box, Pokémon sit framelessly on the tufted meadow: no frames, no holo, no decorative colour in grids or lists. The box stays clean so a full box reads at a glance.
+- **Panels are collectibles.** Cards around the grid (game cards, stats, settings groups, the inspect card) are trading cards: a rounded rectangle with an accent-tinted frame, a light inner edge and a short toy drop shadow (`card-frame`).
+- **One accent, used for state.** `accent` marks what is active, selected or caught. If everything is accented, nothing is. On a game's screens the accent *is* that game's colour.
+- **Caught = shiny pops on the meadow.** Uncaught Pokémon rest softly dimmed on the grass; catching one pops it into full colour with a burst of gold pixel stars and a golden sparkle.
+- **Shiny is earned.** `shiny` gold is only for shiny marks and completed dexes/boxes, never for general highlights, and no game colour is gold.
 - **Thumb-first.** Controls are at least `size-tap`, primary actions sit low on the screen, and overlays are bottom sheets.
 
-## Themes: dark
+## Themes: dark and light
 
-There is one appearance setting, the mode, set as `data-theme` on `<html>`. Dark is currently the only mode, and the default. It sets surfaces, ink, borders and semantic colours. With no `data-theme`, tokens fall back to the first mode in `tokens.json` (dark).
+The mode is set as `data-theme` on `<html>`: **Dark** (the default and the fallback when `data-theme` is missing) or **Light**. It sets surfaces, ink, borders, semantic colours and the meadow scenery. Settings shows the mode picker.
 
-The structure stays ready for more modes: add an entry to `color.themes` (`id`, `name`, `colorScheme`) and give every themed token a value for it. Settings shows a mode picker once there are two or more.
+To add a mode, add an entry to `color.themes` (`id`, `name`, `colorScheme`) and give every themed token a value for it, then add its meadow block in the app.
 
-The accent is always Poké Ball red (`accent`, `accent-pressed`, `on-accent`, `accent-ink`, `accent-soft`, `ball-trim`). Only `accent-ink` and `accent-soft` are per-mode values.
+## Game colours
+
+Each game group has a colour set: `game-<group>` (fill), `game-<group>-pressed`, `on-game-<group>` (text on the fill), `game-<group>-ink` (text on surfaces, per mode) and `game-<group>-soft`.
+
+| Group | Game | Colour |
+| --- | --- | --- |
+| `plza` | Legends: Z-A | Lumiose teal |
+| `sv` | Scarlet / Violet | Violet |
+| `pla` | Legends: Arceus | Hisui indigo |
+| `swsh` | Sword / Shield | Galar blue |
+| `bdsp` | Brilliant Diamond / Shining Pearl | Pearl pink |
+| `lgpe` | Let's Go | Eevee orange |
+
+- `data-game="<group>"` on `<html>` swaps the whole accent family (`accent`, `accent-pressed`, `on-accent`, `accent-ink`, `accent-soft`) for the game's set. It is on for that game's screens: the selected card on the Games tab, its stats, and its Pokédex pages. Sheets and the TabBar follow it.
+- To colour one element instead of the page (a game card in a deck, a game row on Home), put `data-game-scope="<group>"` on it.
+- `ball-trim` is never swapped: a Poké Ball is always red.
+- Game colours are never gold, so they can't be mistaken for shiny.
 
 ## Colour
 
 - Page background is `surface-0`; cards, rows and groups are `surface-1`; sheets, dialogs and input tracks are `surface-2`. Don't skip a level, and don't put a surface on the same surface.
-- Body text is `ink`; secondary text, dex numbers and hints are `ink-muted`. Both hold 4.5:1 on every surface in every theme.
-- Fill with `accent` and put `on-accent` on it. When the accent is the text or icon itself (selected chip, active tab, ghost button), use `accent-ink`. `accent-soft` is only a background behind `accent-ink` or `ink`.
+- Body text is `ink`; secondary text, dex numbers and hints are `ink-muted`. Both hold 4.5:1 on every surface in every mode.
+- Fill with `accent` and put `on-accent` on it. When the accent is the text or icon itself (selected chip, active tab, ghost button), use `accent-ink`. `accent-soft` is only a background behind `accent-ink` or `ink`. The same rules hold for every game colour.
 - Destructive actions use `danger` text or a `danger-fill` button with `on-danger`, and always a word. Danger and accent are both red, so the word does the work.
 - `success`, `danger` and `shiny` notices always carry an icon.
 - Control outlines (inputs, chips, toggles off) use `border-strong` (3:1 in both modes). Dividers and resting card edges use `border`, which is decorative.
+- `npm run ds:tokens` checks every text and control pair, game colours included, in both modes.
 
 ## Type
 
-- `display`, `title` and `stat` use the display family (Outfit, from Google Fonts, falling back to Avenir Next and system-ui). Everything else uses the system sans, so the app feels native and loads fast.
+- Everything uses **Nunito** (rounded, friendly; Google Fonts), falling back to `ui-rounded` / SF Pro Rounded and system-ui. Weights run heavy: 800 for `display` and `stat`, 700 for `title`, `heading` and `label`.
 - Use `title` for app bar, sheet and dialog titles; `heading` for section and card titles; `body` for copy and rows; `label` for buttons, chips, tabs and card names; `caption` for hints.
 - Dex numbers are `dex-number`: mono, tabular, always four digits (`#0025`).
 - Use sentence case everywhere ("Export backup", not "Export Backup"). Pokémon, game and ball names keep their own capitals and accent: Pokémon, Pokédex, Poké Ball.
@@ -35,17 +53,33 @@ The accent is always Poké Ball red (`accent`, `accent-pressed`, `on-accent`, `a
 ## Spacing, shape, depth
 
 - Use the 4px scale: `space-2` between grid cards and chips, `space-3` inside cards, `space-4` for screen gutters and sheet padding, `space-5` between sections.
-- Grids are 4 columns (`4×4`, 16/box) or 5/6 columns (`Box`, 30/box) inside swipeable PC Box pages.
-- Use `radius-md` for cards, buttons and inputs; `radius-lg` for settings groups and dialogs; `radius-sheet` for the top of sheets; `radius-pill` for segmented controls, toggles, progress bars and balls. Chips use `radius-sm`, so they read as filters, not buttons.
-- Depth comes from surface steps. `shadow-raised` is only for toggle thumbs and the selected segment; `shadow-overlay` is only for sheets and dialogs.
-- The TabBar is the one piece of meadow glass that floats: a frosted `meadow-dock` pill (blur, `meadow-border`, a 1px `glass-highlight` top line, `meadow-shadow` below) over the content. Keep it calm: no glossy sheen, no bounce.
+- Grids are 4 columns (`4×4`, 16/box) or 6 columns (`6×5`, 30/box) inside swipeable PC Box pages.
+- **Pill everything you press:** buttons, inputs, chips (`radius-sm`, `radius-md` and `radius-pill` are all pills), segmented controls, toggles, progress bars.
+- **Cards stay rounded rectangles:** `radius-card` (16px) for cards, tiles and framed panels; `radius-lg` for settings groups and dialogs; `radius-sheet` for the top of sheets.
+- Depth comes from surface steps. `shadow-card` is the trading-card drop under framed panels; `shadow-raised` is for toggle thumbs and the selected segment; `shadow-overlay` is for sheets and dialogs.
+- The TabBar is the one piece of meadow glass that floats: a frosted `meadow-dock` pill (blur, `meadow-border`, a 1px `glass-highlight` top line, `meadow-shadow` below) over the content.
 - Layout fills `100dvh`: AppBar, then scrolling content with the TabBar floating over its bottom edge. Content pads its bottom by the dock's height plus its gaps, so nothing ends up hidden under it. Respect `env(safe-area-inset-top/bottom)`.
 
 ## Motion
 
-- Controls change in 150ms; the caught slide and the TabBar droplet take 220ms, both on `cubic-bezier(0.2, 0.8, 0.2, 1)`. Sheets rise in 260ms.
-- With `prefers-reduced-motion`, states change instantly.
-- Nothing loops or bounces. The caught slide and the TabBar droplet are the only flourishes.
+- Controls change in 150ms (`dur-fast`); the caught slide and the TabBar droplet take 220ms (`dur-base`); sheets rise in 260ms (`dur-sheet`).
+- Easings: `ease-out` for state changes; `ease-bounce` (`cubic-bezier(0.34, 1.56, 0.64, 1)`) for one overshoot on things that land; `ease-spring` (`cubic-bezier(0.22, 1.28, 0.36, 1)`) for sheets, pages and cards arriving.
+- **Bouncy presses:** everything pressable squishes to 94% while held and springs back on release.
+- **Things that land bounce once:** tiles entering a box, a pull snapping back, the catch pop. In GSAP use `back.out` / `elastic.out`.
+- **Catch burst:** marking a Pokémon caught sends six gold pixel stars out from the sprite (about 440ms), then it rests.
+- **Sheets and pages spring:** bottom sheets, game cards and page moves overshoot a touch as they arrive.
+- UI chrome never loops: an animation always ends. Loading placeholders may pulse.
+- With `prefers-reduced-motion`, states change instantly and nothing bounces, bursts or springs.
+
+## 3D views
+
+three.js is used where depth adds something, and only there: the long-press **inspect** view (a Pokémon in a pop-up PC Box diorama, with its evolution chain, level-up moves and Pokédex entry) and the **shiny garden** island on Home.
+
+- 3D scenes are lazy-loaded, so the dex pages never pay for them.
+- They use the same pixel meadow: `NearestFilter` canvas textures, the toon-shaded Pokémon Center, trees and tufts, with colours read from the live tokens, so they follow the mode and game colour.
+- Camera moves use the same easings as the UI. Opening inspect "tilts into the meadow": the camera starts straight down over the tile and swoops to eye level as the scenery pops up.
+- 3D scenes may have ambient life (shinies wandering the garden) only while visible; rendering stops off-screen. Under reduced motion the camera cuts instead of moving and nothing wanders.
+- Holo foil is for the 3D views and the inspect card only, never the PC Box grid.
 
 ## Focus and accessibility
 

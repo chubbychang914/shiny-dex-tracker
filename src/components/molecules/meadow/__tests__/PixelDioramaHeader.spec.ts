@@ -21,6 +21,15 @@ describe('PixelDioramaHeader', () => {
     await wrapper.setProps({ total: 0 })
     expect(wrapper.find('.diorama-progress').exists()).toBe(false)
   })
+
+  it('marks the progress bar complete only when every entry in the box is caught', async () => {
+    const wrapper = mount(PixelDioramaHeader, { props: { title: 'Box', caught: 11, total: 12 } })
+    expect(wrapper.find('.diorama-progress').classes()).not.toContain('diorama-progress--complete')
+
+    await wrapper.setProps({ caught: 12 })
+    expect(wrapper.find('.diorama-progress').classes()).toContain('diorama-progress--complete')
+  })
+
   it('renders the static hero caption for variant="hero" while interactive still defaults to true', () => {
     const wrapper = mount(PixelDioramaHeader, {
       props: { variant: 'hero', title: 'Bulbasaur', subtitle: '#0001 · Kanto' }

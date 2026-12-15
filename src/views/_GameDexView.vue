@@ -1,20 +1,19 @@
 <template>
-  <div class="game-dex-view">
+  <div
+    ref="rootRef"
+    class="game-dex-view"
+  >
     <div
       v-if="visibleGameChapters.length && activeChapter"
       class="game-dex-shell"
     >
-      <SwitchCaseStage
-        ref="stageRef"
+      <GameCardDeck
+        ref="deckRef"
         v-model:active-index="activeIndex"
-        :items="stageItems"
-        :flip-state="flipState"
-        :paused="flipState === 'back'"
-        :on-flip-progress="applyMorphFrame"
-        :inert="flipState === 'back'"
+        :chapters="visibleGameChapters"
+        :inert="flipState !== 'front'"
         :aria-hidden="flipState === 'back'"
-        @open-active="handleOpenActiveCase"
-        @flip-complete="handleFlipComplete"
+        @open="handleOpenCard"
       />
 
       <div
@@ -31,17 +30,10 @@
           :group-progress="activeChapter.groupProgress"
           :dex-progress-map="activeChapter.dexProgressMap"
           :active="flipState === 'back'"
-          @back="handleCloseStats"
+          @back="leaveStats"
           @select-dex="navigateToGameDex"
         />
       </div>
-
-      <div
-        v-if="isMorphing"
-        ref="morphRimRef"
-        class="game-dex-morph-rim"
-        aria-hidden="true"
-      />
     </div>
 
     <div
@@ -63,38 +55,26 @@
 </template>
 
 <script setup lang="ts">
-import BallMark from '@/components/atoms/BallMark.vue'
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ALL_POKEDEX_GROUPS, GAME_CASE_VISUALS, GAME_GROUP_LIST } from '@/constants/referenceData'
-import { useCaughtPokemonStore } from '@/stores/caughtPokemon'
-import { usePokeApiDataStore } from '@/stores/pokeApiData'
-import { useUserPreferencesStore } from '@/stores/userPreferences/settings'
-import type { AllPokedexGroupsItem, GameCaseVisualMeta, GameGroupMeta } from '@/types'
-import { prefersReducedMotion, toPercent } from '@/utils/helpers'
-import { getCaseAccent, getCaseGlow, type CaseProgressSnapshot } from '@/utils/switchCaseTexture'
-import {
-  computeMorphFrame,
-  type CaseFlipState,
-  type CaseScreenRect,
-  type SwitchCaseItem
-} from '@/composables/useSwitchCaseCarousel'
-import SwitchCaseStage from '@/components/organisms/games/SwitchCaseStage.vue'
+import gsap from 'gsap'
+import { useThemeStore } from '@/stores/userPreferences/theme'
+import { useGameProgress } from '@/composables/useGameProgress'
+import { prefersReducedMotion } from '@/utils/helpers'
+import BallMark from '@/components/atoms/BallMark.vue'
+import GameCardDeck from '@/components/organisms/games/GameCardDeck.vue'
 import GameDexStats from '@/components/organisms/games/GameDexStats.vue'
 
-type GameChapterEntry = {
-  game: GameGroupMeta
-  visual: GameCaseVisualMeta
-  dexList: readonly AllPokedexGroupsItem[]
-  groupProgress: CaseProgressSnapshot
-  dexProgressMap: Readonly<Record<string, { caught: number; total: number }>>
-}
+// front: the card deck · opening / closing: the card flips into (or out of) the stats view · back: stats
+type StatsFlipState = 'front' | 'opening' | 'back' | 'closing'
+
+const CARD_PERSPECTIVE = 1400
+const PAGE_PERSPECTIVE = 1400
 
 const route = useRoute()
 const router = useRouter()
-const caughtPokemonStore = useCaughtPokemonStore()
-const pokeApiDataStore = usePokeApiDataStore()
-const userPreferencesStore = useUserPreferencesStore()
+const themeStore = useThemeStore()
+const { visibleGameChapters } = useGameProgress()
 
 // ******************************
 // STATE
@@ -103,81 +83,15 @@ const userPreferencesStore = useUserPreferencesStore()
 // Mirrored to `?game=` so Back from a dex detail page restores the selection (this view is not keep-alive).
 // Read once on setup: reacting to the global route would reset the selection while navigating away.
 const activeGroup = ref<string | null>(typeof route.query.game === 'string' ? route.query.game : null)
-const flipState = ref<CaseFlipState>(route.query.view === 'stats' ? 'back' : 'front')
-const openedFromCarousel = ref(false)
-const stageRef = ref<InstanceType<typeof SwitchCaseStage> | null>(null)
+const flipState = ref<StatsFlipState>(route.query.view === 'stats' ? 'back' : 'front')
+const rootRef = ref<HTMLElement | null>(null)
+const deckRef = ref<InstanceType<typeof GameCardDeck> | null>(null)
 const statsLayerRef = ref<HTMLElement | null>(null)
-const morphRimRef = ref<HTMLElement | null>(null)
+let flipTimeline: gsap.core.Timeline | null = null
 
 // ******************************
 // COMPUTED
 // ******************************
-const visibleGameChapters = computed<GameChapterEntry[]>(() => {
-  const isLoaded = pokeApiDataStore.isLoaded
-  const useStrictHome = userPreferencesStore.homeStrictDex
-
-  return [...GAME_GROUP_LIST]
-    .filter((game) => !userPreferencesStore.isGameGroupHidden(game.group))
-    .sort((a, b) => a.order - b.order)
-    .map((game) => {
-      const visual = GAME_CASE_VISUALS[game.group]
-      const dexList = ALL_POKEDEX_GROUPS.filter((dex) => dex.group === game.group).sort((a, b) => a.order - b.order)
-
-      const dexProgressMap: Record<string, { caught: number; total: number }> = {}
-      const uniqueIds = new Set<number>()
-      let uniqueCaught = 0
-      let fallbackTotal = 0
-
-      for (const dex of dexList) {
-        if (isLoaded) {
-          dexProgressMap[dex.pokedexName] = caughtPokemonStore.getDexProgress(dex.pokedexName)
-          for (const entry of pokeApiDataStore.getCountedDexEntries(dex.pokedexName)) {
-            if (!uniqueIds.has(entry.id)) {
-              uniqueIds.add(entry.id)
-              if (caughtPokemonStore.isCaught(game.group, entry.id)) {
-                uniqueCaught += 1
-              }
-            }
-          }
-        } else {
-          const excludedCount = useStrictHome ? (dex.homeExcludedIds?.length ?? 0) : 0
-          const total = Math.max(0, dex.pokemonEntries - excludedCount)
-          dexProgressMap[dex.pokedexName] = { caught: 0, total }
-          fallbackTotal += total
-        }
-      }
-
-      const total = isLoaded ? uniqueIds.size : fallbackTotal
-      const caught = isLoaded ? uniqueCaught : Math.min(total, caughtPokemonStore.getGroupCaughtCount(game.group))
-      const percent = toPercent(caught, total)
-
-      return {
-        game,
-        visual,
-        dexList,
-        groupProgress: {
-          caught,
-          total,
-          percent,
-          dexCount: dexList.length
-        },
-        dexProgressMap
-      }
-    })
-})
-
-const stageItems = computed<SwitchCaseItem[]>(() => {
-  return visibleGameChapters.value.map((chapter) => ({
-    game: chapter.game,
-    visual: chapter.visual,
-    progress: chapter.groupProgress,
-    dexes: chapter.dexList.map((dex) => {
-      const { caught, total } = chapter.dexProgressMap[dex.pokedexName] ?? { caught: 0, total: 0 }
-      return { tag: dex.dexTag ?? 'Base', name: dex.displayName, percent: toPercent(caught, total) }
-    })
-  }))
-})
-
 const activeIndex = computed({
   get: () =>
     Math.max(
@@ -193,139 +107,103 @@ const activeIndex = computed({
 })
 
 const activeChapter = computed(() => visibleGameChapters.value[activeIndex.value])
-const isMorphing = computed(() => flipState.value === 'flipping-to-back' || flipState.value === 'flipping-to-front')
-
-const activeAccent = computed(() => getCaseAccent(stageItems.value[activeIndex.value]))
-const activeGlow = computed(() => getCaseGlow(stageItems.value[activeIndex.value]))
 
 // ******************************
-// METHODS
+// FLIP (README: Motion — cards spring as they arrive)
 // ******************************
-const getFallbackRect = (): CaseScreenRect => {
-  const stageWidth = statsLayerRef.value?.clientWidth || 390
-  const stageHeight = statsLayerRef.value?.clientHeight || 724
-  const width = Math.min(210, stageWidth * 0.65)
-  const height = Math.min(340, stageHeight * 0.55)
-  return {
-    left: (stageWidth - width) / 2,
-    top: (stageHeight - height) / 2,
-    width,
-    height,
-    stageWidth,
-    stageHeight
-  }
+const activeCard = () => deckRef.value?.getCardElement(activeIndex.value) ?? null
+
+// The active card's box inside this view, as a clip-path inset
+const cardInset = (card: HTMLElement): string => {
+  const root = rootRef.value?.getBoundingClientRect()
+  const box = card.getBoundingClientRect()
+  if (!root) return 'inset(0px round 16px)'
+  const top = box.top - root.top
+  const left = box.left - root.left
+  const right = root.right - box.right
+  const bottom = root.bottom - box.bottom
+  return `inset(${top}px ${right}px ${bottom}px ${left}px round 16px)`
 }
 
-// `rect` defaults to the active case's on-screen rect
-const applyMorphFrame = (progress: number, rect: CaseScreenRect | null = null) => {
-  const layer = statsLayerRef.value
-  const rim = morphRimRef.value
-  if (!layer) return
-
-  const targetRect = rect ?? stageRef.value?.getActiveCaseRect() ?? getFallbackRect()
-  const frame = computeMorphFrame(progress, targetRect)
-
-  if (!frame.visible) {
-    layer.style.visibility = 'hidden'
-    layer.style.opacity = '0'
-    layer.style.pointerEvents = 'none'
-    if (rim) {
-      rim.style.visibility = 'hidden'
-      rim.style.opacity = '0'
-    }
-    return
-  }
-
-  layer.style.visibility = 'visible'
-  layer.style.opacity = '1'
-  layer.style.pointerEvents = 'none'
-  layer.style.clipPath = `inset(${frame.top.toFixed(1)}px ${frame.right.toFixed(1)}px ${frame.bottom.toFixed(1)}px ${frame.left.toFixed(1)}px round ${frame.radius.toFixed(1)}px)`
-  layer.style.transformOrigin = `${frame.pivotX.toFixed(1)}px ${frame.pivotY.toFixed(1)}px`
-  layer.style.transform = `perspective(1100px) rotateY(${frame.rotateYDeg.toFixed(2)}deg)`
-  layer.style.setProperty('--morph-content-opacity', frame.contentOpacity.toFixed(3))
-
-  if (rim) {
-    rim.style.visibility = 'visible'
-    rim.style.top = `${frame.top.toFixed(1)}px`
-    rim.style.right = `${frame.right.toFixed(1)}px`
-    rim.style.bottom = `${frame.bottom.toFixed(1)}px`
-    rim.style.left = `${frame.left.toFixed(1)}px`
-    rim.style.borderRadius = `${frame.radius.toFixed(1)}px`
-    rim.style.borderColor = activeAccent.value
-    rim.style.boxShadow = `0 22px 48px rgba(0, 0, 0, 0.52), 0 0 24px ${activeGlow.value}`
-    rim.style.opacity = frame.rimOpacity.toFixed(3)
-    rim.style.transform = `perspective(1100px) rotateY(${frame.rotateYDeg.toFixed(2)}deg)`
-  }
-}
-
-const clearMorphStyles = () => {
-  const layer = statsLayerRef.value
-  if (!layer) return
-  layer.style.removeProperty('visibility')
-  layer.style.removeProperty('opacity')
-  layer.style.removeProperty('pointer-events')
-  layer.style.removeProperty('clip-path')
-  layer.style.removeProperty('transform-origin')
-  layer.style.removeProperty('transform')
-  layer.style.removeProperty('--morph-content-opacity')
+const killFlip = () => {
+  flipTimeline?.kill()
+  flipTimeline = null
+  const card = activeCard()
+  if (card) gsap.set(card, { clearProps: 'transform' })
+  if (statsLayerRef.value) gsap.set(statsLayerRef.value, { clearProps: 'all' })
 }
 
 const enterStatsView = () => {
   if (!activeChapter.value) return
+  killFlip()
   flipState.value = 'back'
-  clearMorphStyles()
-  openedFromCarousel.value = true
-  router.push({
-    query: { ...route.query, game: activeChapter.value.game.group, view: 'stats' }
-  })
+  router.push({ query: { ...route.query, game: activeChapter.value.game.group, view: 'stats' } })
 }
 
-const handleOpenActiveCase = () => {
+const handleOpenCard = async () => {
   if (flipState.value !== 'front' || !activeChapter.value) return
   if (prefersReducedMotion()) {
     enterStatsView()
     return
   }
-  flipState.value = 'flipping-to-back'
-  nextTick(() => {
-    applyMorphFrame(0)
-  })
-}
 
-const handleFlipComplete = (side: 'front' | 'back') => {
-  if (side === 'back' && flipState.value === 'flipping-to-back') {
+  flipState.value = 'opening'
+  await nextTick()
+  const card = activeCard()
+  const layer = statsLayerRef.value
+  if (!card || !layer) {
     enterStatsView()
-  } else if (side === 'front' && flipState.value === 'flipping-to-front') {
-    flipState.value = 'front'
-    clearMorphStyles()
-    nextTick(() => {
-      stageRef.value?.focusStage()
-    })
+    return
   }
+
+  // The card turns edge-on, then the stats page turns in from its spot and springs out to fill the screen.
+  // Perspective is set up front: tweening it from 0 would balloon the card mid-turn.
+  gsap.set(card, { transformPerspective: CARD_PERSPECTIVE })
+  flipTimeline = gsap
+    .timeline({ onComplete: enterStatsView })
+    .to(card, { rotateY: 90, duration: 0.16, ease: 'power2.in' })
+    .fromTo(
+      layer,
+      { clipPath: cardInset(card), rotateY: -70, transformPerspective: PAGE_PERSPECTIVE, autoAlpha: 1 },
+      { clipPath: 'inset(0px 0px 0px 0px round 0px)', rotateY: 0, duration: 0.46, ease: 'back.out(1.25)' }
+    )
 }
 
-// Flips the stats view back to the case front: animated, or instantly when reduced motion is on
-const startCloseFlip = () => {
+const startCloseFlip = async () => {
   if (prefersReducedMotion()) {
+    killFlip()
     flipState.value = 'front'
-    clearMorphStyles()
-    nextTick(() => {
-      stageRef.value?.focusStage()
-    })
-  } else {
-    flipState.value = 'flipping-to-front'
-    nextTick(() => {
-      applyMorphFrame(1)
-    })
+    return
   }
+
+  flipState.value = 'closing'
+  await nextTick()
+  const card = activeCard()
+  const layer = statsLayerRef.value
+  if (!card || !layer) {
+    flipState.value = 'front'
+    return
+  }
+  gsap.set(layer, { transformPerspective: PAGE_PERSPECTIVE })
+
+  gsap.set(card, { rotateY: 90, transformPerspective: CARD_PERSPECTIVE })
+  flipTimeline = gsap
+    .timeline({
+      onComplete: () => {
+        killFlip()
+        flipState.value = 'front'
+      }
+    })
+    .to(layer, { clipPath: cardInset(card), rotateY: -70, duration: 0.24, ease: 'power2.in' })
+    .set(layer, { autoAlpha: 0 })
+    .to(card, { rotateY: 0, duration: 0.32, ease: 'back.out(1.6)' })
 }
 
-const handleCloseStats = () => {
+// Back / Escape: return to the deck through history when the stats entry was pushed from it
+const leaveStats = () => {
   if (flipState.value !== 'back') return
-  startCloseFlip()
-
-  if (openedFromCarousel.value) {
-    openedFromCarousel.value = false
+  const back = router.options.history.state?.back
+  if (typeof back === 'string' && back.startsWith('/game-dex') && !back.includes('view=stats')) {
     router.back()
   } else {
     router.replace({ query: activeChapter.value ? { game: activeChapter.value.game.group } : {} })
@@ -339,18 +217,15 @@ const navigateToGameDex = (pokedexName: string) => {
 // ******************************
 // WATCHERS
 // ******************************
+// The route owns the stats view: leaving ?view=stats (Back, the navbar, Escape) flips back to the deck
 watch(
   () => route.query.view,
   (view) => {
     if (route.name !== 'GameDexList') return
     if (view !== 'stats' && flipState.value === 'back') {
-      openedFromCarousel.value = false
       startCloseFlip()
     } else if (view === 'stats' && flipState.value === 'front' && activeChapter.value) {
       flipState.value = 'back'
-      nextTick(() => {
-        clearMorphStyles()
-      })
     }
   }
 )
@@ -359,10 +234,24 @@ watch(
   () => visibleGameChapters.value.length,
   (count) => {
     if (count === 0) {
+      killFlip()
       flipState.value = 'front'
     }
   }
 )
+
+// The selected game's colour becomes the accent (README: Game colours)
+watch(
+  () => activeChapter.value?.game.group ?? null,
+  (group) => {
+    if (route.name === 'GameDexList') themeStore.setGameAccent(group)
+  },
+  { immediate: true }
+)
+
+onBeforeUnmount(() => {
+  flipTimeline?.kill()
+})
 </script>
 
 <style lang="scss" scoped>
@@ -383,16 +272,7 @@ watch(
   position: absolute;
   inset: 0;
   z-index: 10;
-  will-change: transform, clip-path, opacity;
-}
-
-.game-dex-morph-rim {
-  position: absolute;
-  z-index: 11;
-  pointer-events: none;
-  border-style: solid;
-  border-width: 1.5px;
-  will-change: transform, opacity;
+  will-change: transform, clip-path;
 }
 
 .empty-games {

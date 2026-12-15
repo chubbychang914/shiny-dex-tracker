@@ -39,7 +39,7 @@ withDefaults(
     position: absolute;
     inset: 0 0 50% 0;
     margin-bottom: calc(var(--ball-size) * -0.035);
-    background-color: $Accent;
+    background-color: $BallTrim; // a Poké Ball stays red on game screens
     border-bottom: calc(var(--ball-size) * 0.07) solid $Seam;
   }
 

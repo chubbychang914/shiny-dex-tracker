@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, watch } from 'vue'
 import { isThemeMode } from '@/constants/referenceData'
-import type { ThemeMode } from '@/types'
+import type { DexGroup, ThemeMode } from '@/types'
 
 export const THEME_MODE_STORAGE_KEY = 'theme-mode'
 export const DEFAULT_THEME_MODE: ThemeMode = 'dark'
@@ -24,12 +24,18 @@ export const useThemeStore = defineStore('theme', () => {
   // STATE
   // ******************************
   const themeMode = ref<ThemeMode>(readStoredMode())
+  // Game whose colour replaces the accent (data-game on <html>); null = Poké Ball red. Not persisted.
+  const gameAccent = ref<Exclude<DexGroup, 'national'> | null>(null)
 
   // ******************************
   // ACTIONS
   // ******************************
   const setThemeMode = (mode: ThemeMode) => {
     if (isThemeMode(mode)) themeMode.value = mode
+  }
+
+  const setGameAccent = (group: DexGroup | null) => {
+    gameAccent.value = group && group !== 'national' ? group : null
   }
 
   // ******************************
@@ -45,8 +51,19 @@ export const useThemeStore = defineStore('theme', () => {
     { immediate: true }
   )
 
+  watch(
+    gameAccent,
+    (group) => {
+      if (group) document.documentElement.setAttribute('data-game', group)
+      else document.documentElement.removeAttribute('data-game')
+    },
+    { immediate: true }
+  )
+
   return {
     themeMode,
-    setThemeMode
+    gameAccent,
+    setThemeMode,
+    setGameAccent
   }
 })

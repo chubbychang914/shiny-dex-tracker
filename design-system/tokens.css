@@ -10,6 +10,36 @@
   --accent: #dc1f28;
   --accent-pressed: #b5171f;
   --on-accent: #ffffff;
+  --game-plza: #2ec4b6;
+  --game-plza-pressed: #25a89b;
+  --on-game-plza: #04201d;
+  --game-plza-ink: #7fe6dc;
+  --game-plza-soft: rgba(46, 196, 182, 0.18);
+  --game-sv: #c06bf0;
+  --game-sv-pressed: #a955dc;
+  --on-game-sv: #1c0629;
+  --game-sv-ink: #dcaafa;
+  --game-sv-soft: rgba(192, 107, 240, 0.18);
+  --game-pla: #7c8cff;
+  --game-pla-pressed: #6676f0;
+  --on-game-pla: #0b1033;
+  --game-pla-ink: #b9c2ff;
+  --game-pla-soft: rgba(124, 140, 255, 0.18);
+  --game-swsh: #3aa0f2;
+  --game-swsh-pressed: #2a8ad8;
+  --on-game-swsh: #03182b;
+  --game-swsh-ink: #9dd2ff;
+  --game-swsh-soft: rgba(58, 160, 242, 0.18);
+  --game-bdsp: #f06aa8;
+  --game-bdsp-pressed: #de5493;
+  --on-game-bdsp: #2b0717;
+  --game-bdsp-ink: #ffb3d6;
+  --game-bdsp-soft: rgba(240, 106, 168, 0.18);
+  --game-lgpe: #f59a3c;
+  --game-lgpe-pressed: #e3862a;
+  --on-game-lgpe: #2a1400;
+  --game-lgpe-ink: #ffc890;
+  --game-lgpe-soft: rgba(245, 154, 60, 0.18);
   --accent-ink: #ff9494;
   --accent-soft: rgba(220, 31, 40, 0.16);
   --ball-trim: #dc1f28;
@@ -49,6 +79,62 @@
   --meadow-door-hi: #fff2b2;
   --shadow-raised: 0 2px 8px rgba(0, 0, 0, 0.35);
   --shadow-overlay: 0 -8px 32px rgba(0, 0, 0, 0.5);
+  --shadow-card: 0 3px 0 rgba(4, 14, 11, 0.55), 0 8px 18px rgba(4, 14, 11, 0.32);
+}
+[data-theme="light"] {
+  --surface-0: #e3f2e8;
+  --surface-1: #f8fcf9;
+  --surface-2: #d5eadd;
+  --border: #b4d4c2;
+  --border-strong: #4f7d6b;
+  --ink: #10302a;
+  --ink-muted: #3a5f53;
+  --game-plza-ink: #0b6b62;
+  --game-plza-soft: rgba(46, 196, 182, 0.16);
+  --game-sv-ink: #7d2fae;
+  --game-sv-soft: rgba(192, 107, 240, 0.16);
+  --game-pla-ink: #3c48c4;
+  --game-pla-soft: rgba(124, 140, 255, 0.16);
+  --game-swsh-ink: #155f9e;
+  --game-swsh-soft: rgba(58, 160, 242, 0.16);
+  --game-bdsp-ink: #a3285f;
+  --game-bdsp-soft: rgba(240, 106, 168, 0.16);
+  --game-lgpe-ink: #9a4d00;
+  --game-lgpe-soft: rgba(245, 154, 60, 0.16);
+  --accent-ink: #b5171f;
+  --accent-soft: rgba(220, 31, 40, 0.12);
+  --ball-band: #ffffff;
+  --seam: #10302a;
+  --shiny-ink: #875800;
+  --success: #17744a;
+  --success-soft: rgba(23, 116, 74, 0.12);
+  --danger: #b81f27;
+  --danger-soft: rgba(217, 48, 54, 0.1);
+  --scrim: rgba(16, 48, 42, 0.42);
+  --focus: #10302a;
+  --meadow-panel: rgba(255, 255, 255, 0.84);
+  --meadow-dock: rgba(248, 252, 249, 0.66);
+  --glass-highlight: rgba(255, 255, 255, 0.95);
+  --meadow-border: rgba(40, 110, 85, 0.22);
+  --meadow-shadow: rgba(30, 75, 58, 0.16);
+  --meadow-tree-light: #74b46a;
+  --meadow-tree-mid: #4f9354;
+  --meadow-tree-dark: #336e3d;
+  --meadow-trunk: #7a5236;
+  --meadow-roof: #c8384f;
+  --meadow-roof-hi: #eb9c78;
+  --meadow-roof-dk: #b8574a;
+  --meadow-canopy-dk: #8f2538;
+  --meadow-outline: #2c3b37;
+  --meadow-wall-hi: #ffffff;
+  --meadow-wall: #e6eeeb;
+  --meadow-wall-shade: #acc2bb;
+  --meadow-wall-deep: #86a299;
+  --meadow-window: #ffe79a;
+  --meadow-door-hi: #fff6cf;
+  --shadow-raised: 0 2px 8px rgba(30, 75, 58, 0.16);
+  --shadow-overlay: 0 -8px 32px rgba(30, 75, 58, 0.18);
+  --shadow-card: 0 3px 0 rgba(40, 95, 74, 0.16), 0 8px 18px rgba(40, 95, 74, 0.12);
 }
 :root {
   --space-1: 4px;
@@ -58,24 +144,79 @@
   --space-5: 24px;
   --space-6: 32px;
   --space-7: 48px;
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 16px;
-  --radius-sheet: 20px;
+  --radius-sm: 999px;
+  --radius-md: 999px;
+  --radius-card: 16px;
+  --radius-lg: 20px;
+  --radius-sheet: 24px;
   --radius-pill: 999px;
   --size-tap: 44px;
   --size-appbar: 56px;
   --size-tabbar: 64px;
   --size-seam: 3px;
-  --font-display: "Outfit", "Avenir Next", system-ui, sans-serif;
-  --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Nunito", ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+  --font-sans: "Nunito", ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
-.display { font-family: var(--font-display); font-size: 32px; line-height: 36px; font-weight: 700; letter-spacing: -0.5px; }
-.title { font-family: var(--font-display); font-size: 22px; line-height: 28px; font-weight: 600; }
-.stat { font-family: var(--font-display); font-size: 28px; line-height: 32px; font-weight: 700; }
-.heading { font-family: var(--font-sans); font-size: 17px; line-height: 22px; font-weight: 600; }
+
+html[data-game='plza'],
+[data-game-scope='plza'] {
+  --accent: var(--game-plza);
+  --accent-pressed: var(--game-plza-pressed);
+  --on-accent: var(--on-game-plza);
+  --accent-ink: var(--game-plza-ink);
+  --accent-soft: var(--game-plza-soft);
+}
+
+html[data-game='sv'],
+[data-game-scope='sv'] {
+  --accent: var(--game-sv);
+  --accent-pressed: var(--game-sv-pressed);
+  --on-accent: var(--on-game-sv);
+  --accent-ink: var(--game-sv-ink);
+  --accent-soft: var(--game-sv-soft);
+}
+
+html[data-game='pla'],
+[data-game-scope='pla'] {
+  --accent: var(--game-pla);
+  --accent-pressed: var(--game-pla-pressed);
+  --on-accent: var(--on-game-pla);
+  --accent-ink: var(--game-pla-ink);
+  --accent-soft: var(--game-pla-soft);
+}
+
+html[data-game='swsh'],
+[data-game-scope='swsh'] {
+  --accent: var(--game-swsh);
+  --accent-pressed: var(--game-swsh-pressed);
+  --on-accent: var(--on-game-swsh);
+  --accent-ink: var(--game-swsh-ink);
+  --accent-soft: var(--game-swsh-soft);
+}
+
+html[data-game='bdsp'],
+[data-game-scope='bdsp'] {
+  --accent: var(--game-bdsp);
+  --accent-pressed: var(--game-bdsp-pressed);
+  --on-accent: var(--on-game-bdsp);
+  --accent-ink: var(--game-bdsp-ink);
+  --accent-soft: var(--game-bdsp-soft);
+}
+
+html[data-game='lgpe'],
+[data-game-scope='lgpe'] {
+  --accent: var(--game-lgpe);
+  --accent-pressed: var(--game-lgpe-pressed);
+  --on-accent: var(--on-game-lgpe);
+  --accent-ink: var(--game-lgpe-ink);
+  --accent-soft: var(--game-lgpe-soft);
+}
+.display { font-family: var(--font-display); font-size: 32px; line-height: 36px; font-weight: 800; letter-spacing: -0.5px; }
+.title { font-family: var(--font-display); font-size: 22px; line-height: 28px; font-weight: 700; }
+.stat { font-family: var(--font-display); font-size: 28px; line-height: 32px; font-weight: 800; }
+.heading { font-family: var(--font-sans); font-size: 17px; line-height: 22px; font-weight: 700; }
 .body { font-family: var(--font-sans); font-size: 15px; line-height: 22px; font-weight: 400; }
-.label { font-family: var(--font-sans); font-size: 13px; line-height: 16px; font-weight: 600; }
-.caption { font-family: var(--font-sans); font-size: 12px; line-height: 16px; font-weight: 400; }
+.label { font-family: var(--font-sans); font-size: 13px; line-height: 16px; font-weight: 700; }
+.caption { font-family: var(--font-sans); font-size: 12px; line-height: 16px; font-weight: 600; }
 .dex-number { font-family: var(--font-mono); font-size: 11px; line-height: 14px; font-weight: 500; }

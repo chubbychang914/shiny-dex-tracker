@@ -40,6 +40,7 @@ $Focus: var(--focus);
 // Elevation
 $ShadowRaised: var(--shadow-raised);
 $ShadowOverlay: var(--shadow-overlay);
+$ShadowCard: var(--shadow-card);
 
 // Meadow atmosphere & pixel scenery
 $MeadowPanel: var(--meadow-panel);
@@ -75,6 +76,7 @@ $Space7: var(--space-7);
 // Radius
 $RadiusSm: var(--radius-sm);
 $RadiusMd: var(--radius-md);
+$RadiusCard: var(--radius-card);
 $RadiusLg: var(--radius-lg);
 $RadiusSheet: var(--radius-sheet);
 $RadiusPill: var(--radius-pill);
@@ -92,6 +94,8 @@ $FontMono: var(--font-mono);
 
 // Motion
 $EaseOut: var(--ease-out);
+$EaseBounce: var(--ease-bounce); // one overshoot for things landing in place (README: Motion)
+$EaseSpring: var(--ease-spring); // softer overshoot for sheets, pages and cards arriving
 $DurFast: var(--dur-fast);
 $DurBase: var(--dur-base);
 $DurSheet: var(--dur-sheet);
@@ -103,27 +107,27 @@ $DurSheet: var(--dur-sheet);
   font-family: $FontDisplay;
   font-size: 32px;
   line-height: 36px;
-  font-weight: 700;
+  font-weight: 800;
   letter-spacing: -0.5px;
 }
 @mixin text-title {
   font-family: $FontDisplay;
   font-size: 22px;
   line-height: 28px;
-  font-weight: 600;
+  font-weight: 700;
 }
 @mixin text-stat {
   font-family: $FontDisplay;
   font-size: 28px;
   line-height: 32px;
-  font-weight: 700;
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
 @mixin text-heading {
   font-family: $FontSans;
   font-size: 17px;
   line-height: 22px;
-  font-weight: 600;
+  font-weight: 700;
 }
 @mixin text-body {
   font-family: $FontSans;
@@ -135,13 +139,13 @@ $DurSheet: var(--dur-sheet);
   font-family: $FontSans;
   font-size: 13px;
   line-height: 16px;
-  font-weight: 600;
+  font-weight: 700;
 }
 @mixin text-caption {
   font-family: $FontSans;
   font-size: 12px;
   line-height: 16px;
-  font-weight: 400;
+  font-weight: 600;
 }
 @mixin text-dex-number {
   font-family: $FontMono;
@@ -165,12 +169,26 @@ $DurSheet: var(--dur-sheet);
   }
 }
 
+// Bouncy press (README: Motion): squish while held, spring back past full size on release
 @mixin pressable {
   -webkit-tap-highlight-color: transparent;
-  transition: transform $DurFast $EaseOut;
+  transition: transform $DurBase $EaseBounce;
   &:active {
-    transform: scale(0.97);
+    transform: scale(0.94);
+    transition-duration: $DurFast;
+    transition-timing-function: $EaseOut;
   }
+}
+
+// Trading-card panel (README: Shape): a rounded card with an accent-tinted frame, a light inner edge and a toy
+// drop shadow. For panels, game cards and the inspect card; never on PC Box tiles.
+@mixin card-frame {
+  border-radius: $RadiusCard;
+  background-color: $Surface1;
+  border: 2px solid color-mix(in srgb, $Accent 38%, $MeadowBorder);
+  box-shadow:
+    inset 0 1px 0 $GlassHighlight,
+    $ShadowCard;
 }
 
 @mixin meadow-ground {

@@ -1,5 +1,5 @@
 // Procedural pixel-art textures for a 3D Pokémon Center meadow (walls, canopy, dome, trees, stones).
-// Kept as an art asset: nothing renders it since the hold-to-inspect diorama was removed.
+// Rendered by the 3D inspect scenery; colours follow the active mode.
 // Palettes are keyed by ThemeMode, so a new mode needs one palette entry here.
 import * as THREE from 'three'
 import type { ThemeMode } from '@/types'
@@ -57,8 +57,35 @@ const DARK_PALETTE: PokemonCenterPalette = {
   windowGlow: true
 }
 
+const LIGHT_PALETTE: PokemonCenterPalette = {
+  outline: '#2c3b37',
+  roofHi: '#eb9c78',
+  roofDk: '#b8574a',
+  canopy: '#c8384f',
+  canopyDk: '#8f2538',
+  wallHi: '#ffffff',
+  wall: '#e6eeeb',
+  wallShade: '#acc2bb',
+  wallDeep: '#86a299',
+  window: '#bfe6f5',
+  doorHi: '#e8f7fd',
+  crestRed: '#dc1f28',
+  crestWhite: '#ffffff',
+  treeLight: '#74b46a',
+  treeMid: '#4f9354',
+  treeDark: '#336e3d',
+  trunk: '#7a5236',
+  trunkDark: '#583a25',
+  stone: '#b5cbbf',
+  stoneEdge: '#8da797',
+  emissiveWarm: '#ffbe45',
+  emissiveBright: '#ffe694',
+  windowGlow: false
+}
+
 const POKEMON_CENTER_PALETTES: Record<ThemeMode, PokemonCenterPalette> = {
-  dark: DARK_PALETTE
+  dark: DARK_PALETTE,
+  light: LIGHT_PALETTE
 }
 
 export const getPokemonCenterPalette = (mode: ThemeMode): PokemonCenterPalette => POKEMON_CENTER_PALETTES[mode]

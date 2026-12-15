@@ -5,15 +5,23 @@
     tabindex="0"
     :aria-pressed="isCaught"
     :aria-label="`${singlePokemonData.displayName}, #${displayDexNumber}`"
+    aria-keyshortcuts="I"
     :class="{
       'is-caught': isCaught,
       'is-dimmed-uncaught': isDimmedUncaught,
+      'is-holding': isHolding,
       'tile-layout-mini': layoutType === 'mini' || !showLabels
     }"
     @contextmenu.prevent
-    @click="handleToggleCaughtStatus"
+    @pointerdown="handlePointerDown"
+    @pointermove="handlePointerMove"
+    @pointerup="cancelHold"
+    @pointercancel="cancelHold"
+    @pointerleave="cancelHold"
+    @click="handleClick"
     @keydown.enter.prevent="handleToggleCaughtStatus"
     @keydown.space.prevent="handleToggleCaughtStatus"
+    @keydown.i.exact.prevent="openInspect"
   >
     <div class="pokemon-tile__stage">
       <div
@@ -62,6 +70,19 @@
         @error="handleImageError"
       />
 
+      <!-- Catch burst: one-shot ring of pixel stars (README: Motion) -->
+      <span
+        v-if="isJustCaught"
+        class="pokemon-tile__burst"
+        aria-hidden="true"
+      >
+        <i
+          v-for="n in CATCH_BURST_STARS"
+          :key="n"
+          :style="{ '--star-angle': `${(360 / CATCH_BURST_STARS) * n}deg` }"
+        />
+      </span>
+
       <PixelSparkle
         v-if="isCaught"
         class="pokemon-tile__sparkle"
@@ -89,6 +110,7 @@ import { formatDexNumber, getPokemonSpriteUrl } from '@/utils/helpers'
 import { useCaughtPokemonStore } from '@/stores/caughtPokemon'
 import { useUserPreferencesStore } from '@/stores/userPreferences/settings'
 import { useConfirmDialogStore } from '@/stores/confirmDialog'
+import { usePokemonInspectStore } from '@/stores/pokemonInspect'
 import PixelSparkle from '@/components/atoms/PixelSparkle.vue'
 import type { DexGroup, PokemonEntry } from '@/types'
 
@@ -111,6 +133,7 @@ const props = withDefaults(
 const caughtPokemonStore = useCaughtPokemonStore()
 const userPreferencesStore = useUserPreferencesStore()
 const confirmDialogStore = useConfirmDialogStore()
+const inspectStore = usePokemonInspectStore()
 
 // ******************************
 // STATE
@@ -119,9 +142,22 @@ const spriteImgRef = ref<HTMLImageElement | null>(null)
 const isImageLoaded = ref(false)
 const hasImageError = ref(false)
 const useFallbackArtwork = ref(false)
+const CATCH_BURST_STARS = 6
+const CATCH_BURST_MS = 460
+
 const isJustCaught = ref(false)
 
 let popTimer: ReturnType<typeof setTimeout> | null = null
+
+// Long-press to inspect (README: 3D views). Moving more than a few pixels cancels it, so a box swipe in
+// DexLayout never opens inspect; the click that ends a long-press doesn't toggle caught.
+const HOLD_DURATION_MS = 450
+const HOLD_MOVE_PX = 8
+const isHolding = ref(false)
+let holdTimer: ReturnType<typeof setTimeout> | null = null
+let holdTriggered = false
+let holdStartX = 0
+let holdStartY = 0
 
 const syncImageLoadedState = () => {
   const img = spriteImgRef.value
@@ -198,8 +234,56 @@ const handleToggleCaughtStatus = async () => {
     popTimer = setTimeout(() => {
       isJustCaught.value = false
       popTimer = null
-    }, 300)
+    }, CATCH_BURST_MS)
   }
+}
+
+const openInspect = () => {
+  const sprite = spriteImgRef.value
+  const rect = sprite?.getBoundingClientRect()
+  inspectStore.open({
+    entry: props.singlePokemonData,
+    dexGroup: props.dexGroup,
+    pokedexName: props.pokedexName,
+    originRect: rect && rect.width > 0 ? { x: rect.left, y: rect.top, width: rect.width, height: rect.height } : null,
+    returnFocus: (sprite?.closest('.pokemon-tile') as HTMLElement | null) ?? null
+  })
+}
+
+const cancelHold = () => {
+  if (holdTimer !== null) {
+    clearTimeout(holdTimer)
+    holdTimer = null
+  }
+  isHolding.value = false
+}
+
+const handlePointerDown = (event: PointerEvent) => {
+  if (event.button && event.button !== 0) return
+  cancelHold()
+  holdTriggered = false
+  holdStartX = event.clientX
+  holdStartY = event.clientY
+  isHolding.value = true
+  holdTimer = setTimeout(() => {
+    holdTimer = null
+    holdTriggered = true
+    isHolding.value = false
+    openInspect()
+  }, HOLD_DURATION_MS)
+}
+
+const handlePointerMove = (event: PointerEvent) => {
+  if (holdTimer === null) return
+  if (Math.hypot(event.clientX - holdStartX, event.clientY - holdStartY) > HOLD_MOVE_PX) cancelHold()
+}
+
+const handleClick = () => {
+  if (holdTriggered) {
+    holdTriggered = false
+    return
+  }
+  void handleToggleCaughtStatus()
 }
 
 const handleImageLoad = () => {
@@ -220,6 +304,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  cancelHold()
   if (popTimer !== null) {
     clearTimeout(popTimer)
     popTimer = null
@@ -237,6 +322,20 @@ onBeforeUnmount(() => {
   }
   100% {
     transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes catch-burst {
+  0% {
+    opacity: 1;
+    transform: rotate(var(--star-angle)) translateY(0) scale(0.4);
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--star-angle)) translateY(-34px) scale(0.9);
   }
 }
 
@@ -262,7 +361,7 @@ onBeforeUnmount(() => {
   justify-content: center;
   gap: 2px;
   padding: 2px;
-  border-radius: $RadiusMd;
+  border-radius: $RadiusCard;
   color: $Ink;
   cursor: pointer;
   user-select: none;
@@ -283,6 +382,7 @@ onBeforeUnmount(() => {
     display: flex;
     align-items: center;
     justify-content: center;
+    transition: transform $DurBase $EaseBounce;
   }
 
   &__placeholder {
@@ -334,7 +434,42 @@ onBeforeUnmount(() => {
     }
 
     &.is-catch-pop {
-      animation: catch-pop 260ms $EaseOut;
+      animation: catch-pop 260ms $EaseBounce;
+    }
+  }
+
+  // Charging squish while a long-press builds up; it springs back if released early
+  &.is-holding .pokemon-tile__stage {
+    transform: scale(0.88);
+    transition: transform 450ms $EaseOut;
+  }
+
+  // Six gold pixel stars fly out from the sprite and fade; ends with the pop (nothing loops)
+  &__burst {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+
+    i {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 4px;
+      height: 4px;
+      margin: -2px 0 0 -2px;
+      background-color: $Shiny;
+      box-shadow:
+        4px 0 0 $Shiny,
+        -4px 0 0 $Shiny,
+        0 4px 0 $Shiny,
+        0 -4px 0 $Shiny;
+      opacity: 0;
+      animation: catch-burst 440ms $EaseOut forwards;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      display: none;
     }
   }
 
@@ -408,6 +543,10 @@ onBeforeUnmount(() => {
 
   .pokemon-tile__sprite.is-catch-pop {
     animation: none;
+  }
+
+  .pokemon-tile.is-holding .pokemon-tile__stage {
+    transform: none;
   }
 }
 </style>

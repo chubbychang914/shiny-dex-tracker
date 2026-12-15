@@ -55,6 +55,7 @@
         <span
           v-if="total > 0"
           class="diorama-progress"
+          :class="{ 'diorama-progress--complete': caught >= total }"
           aria-hidden="true"
         >
           <span
@@ -165,7 +166,7 @@ const emit = defineEmits<{
   align-items: center;
   gap: 2px;
   padding: 0 $Space1;
-  border-radius: $RadiusMd;
+  border-radius: $RadiusCard;
   color: $Ink;
   @include pressable;
   @include focus-ring;
@@ -239,8 +240,13 @@ const emit = defineEmits<{
     display: block;
     height: 100%;
     border-radius: inherit;
-    background-color: $Shiny;
+    background-color: $Accent;
     transition: width $DurBase $EaseOut;
+  }
+
+  // Shiny gold is earned: only a completed box turns gold
+  &--complete &__fill {
+    background-color: $Shiny;
   }
 }
 

@@ -1,0 +1,107 @@
+<template>
+  <div
+    class="home-garden"
+    :class="{ 'is-empty': !roamerIds.length }"
+  >
+    <div
+      v-if="isWebGLSupported"
+      ref="containerRef"
+      class="home-garden__stage"
+      role="img"
+      :aria-label="stageLabel"
+      @pointerdown="handlePointerDown"
+      @pointermove="handlePointerMove"
+      @pointerup="handlePointerUp"
+      @pointercancel="handlePointerUp"
+      @pointerleave="handlePointerUp"
+    />
+    <!-- Without WebGL: the badge alone, in 2D -->
+    <div
+      v-else
+      class="home-garden__flat"
+    >
+      <BallMark :size="72" />
+    </div>
+
+    <p
+      v-if="!roamerIds.length"
+      class="home-garden__prompt"
+    >
+      Catch your first shiny and it moves onto your island.
+    </p>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, ref, toRef } from 'vue'
+import { useShinyGardenScene } from '@/composables/useShinyGardenScene'
+import BallMark from '@/components/atoms/BallMark.vue'
+import type { SpriteType, ThemeMode } from '@/types'
+
+const props = defineProps<{
+  roamerIds: readonly number[]
+  progress: number
+  spriteStyle: SpriteType
+  mode: ThemeMode
+}>()
+
+const containerRef = ref<HTMLElement | null>(null)
+
+const { isWebGLSupported, handlePointerDown, handlePointerMove, handlePointerUp } = useShinyGardenScene({
+  containerRef,
+  roamerIds: props.roamerIds,
+  progress: toRef(props, 'progress'),
+  spriteStyle: props.spriteStyle,
+  mode: props.mode
+})
+
+const stageLabel = computed(() => {
+  const count = props.roamerIds.length
+  const who = count ? `${count} of your shiny Pokémon roam` : 'An empty island waits'
+  return `${who} around a Poké Ball badge that is ${Math.round(props.progress * 100)}% filled`
+})
+</script>
+
+<style lang="scss" scoped>
+.home-garden {
+  position: relative;
+  width: 100%;
+  height: 100%;
+
+  &__stage {
+    position: absolute;
+    inset: 0;
+    // Sideways drags turn the island; vertical drags still scroll the page
+    touch-action: pan-y;
+    cursor: grab;
+
+    :deep(canvas) {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+  }
+
+  &__flat {
+    height: 100%;
+    display: grid;
+    place-items: center;
+  }
+
+  &__prompt {
+    position: absolute;
+    left: 50%;
+    bottom: $Space2;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: calc(100% - #{$Space6});
+    padding: $Space2 $Space3;
+    border-radius: $RadiusPill;
+    text-align: center;
+    @include text-caption;
+    color: $Ink;
+    @include meadow-card;
+    pointer-events: none;
+  }
+}
+</style>

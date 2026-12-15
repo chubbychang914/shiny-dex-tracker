@@ -34,7 +34,7 @@ defineProps<{
   }
 
   &__card {
-    @include meadow-card;
+    @include card-frame;
     border-radius: $RadiusLg;
     overflow: hidden;
 

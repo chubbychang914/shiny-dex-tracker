@@ -324,7 +324,7 @@ watch(
   display: grid;
   place-items: center;
   padding: $Space2;
-  border-radius: $RadiusMd;
+  border-radius: $RadiusCard;
   border: 1px solid transparent;
   @include pressable;
   @include focus-ring;

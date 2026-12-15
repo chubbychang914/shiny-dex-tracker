@@ -5,25 +5,6 @@
     :aria-label="`${game.displayName} shiny stats`"
   >
     <div class="game-dex-stats__inner">
-      <!-- Top Bar -->
-      <div class="game-stats__topbar">
-        <button
-          ref="backBtnRef"
-          type="button"
-          class="game-stats__back-btn"
-          aria-label="Back to game cases"
-          @click="emit('back')"
-        >
-          <AppIcon
-            name="back"
-            :size="20"
-          />
-          <span>All games</span>
-        </button>
-
-        <span class="game-stats__eyebrow">Switch · HOME group</span>
-      </div>
-
       <!-- Hero Summary Card -->
       <div class="game-stats__hero">
         <div class="game-stats__header">
@@ -36,7 +17,13 @@
                 :alt="game.displayName"
               />
             </div>
-            <h2 class="game-stats__title">{{ game.displayName }}</h2>
+            <h2
+              ref="titleRef"
+              class="game-stats__title"
+              tabindex="-1"
+            >
+              {{ game.displayName }}
+            </h2>
             <p class="game-stats__subtitle">{{ visual.subtitle }}</p>
           </div>
 
@@ -164,8 +151,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import type { AllPokedexGroupsItem, GameCaseVisualMeta, GameGroupMeta } from '@/types'
-import type { CaseProgressSnapshot } from '@/utils/switchCaseTexture'
+import type { AllPokedexGroupsItem, GameCardVisualMeta, GameGroupMeta, GameProgressSnapshot } from '@/types'
 import { GAME_ICONS } from '@/constants/referenceData'
 import { toPercent } from '@/utils/helpers'
 import AppIcon from '@/components/atoms/AppIcon.vue'
@@ -176,9 +162,9 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS
 const props = withDefaults(
   defineProps<{
     game: GameGroupMeta
-    visual: GameCaseVisualMeta
+    visual: GameCardVisualMeta
     dexList: readonly AllPokedexGroupsItem[]
-    groupProgress: CaseProgressSnapshot
+    groupProgress: GameProgressSnapshot
     dexProgressMap: Readonly<Record<string, { caught: number; total: number }>>
     active?: boolean
   }>(),
@@ -195,7 +181,8 @@ const emit = defineEmits<{
 // ******************************
 // STATE
 // ******************************
-const backBtnRef = ref<HTMLButtonElement | null>(null)
+// Back lives in the navbar; focus lands on the title so screen readers start at the game name
+const titleRef = ref<HTMLElement | null>(null)
 
 // ******************************
 // COMPUTED
@@ -240,7 +227,7 @@ watch(
     if (isActive) {
       window.addEventListener('keydown', handleKeydown)
       nextTick(() => {
-        backBtnRef.value?.focus()
+        titleRef.value?.focus({ preventScroll: true })
       })
     }
   },
@@ -296,40 +283,9 @@ onBeforeUnmount(() => {
 }
 
 .game-stats {
-  &__topbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: $Space2;
-  }
-
-  &__back-btn {
-    min-height: 38px;
-    padding: 0 $Space3 0 $Space2;
-    border-radius: $RadiusPill;
-    @include meadow-card;
-    display: inline-flex;
-    align-items: center;
-    gap: $Space1;
-    color: $Ink;
-    @include text-label;
-    font-size: 14px;
-    @include pressable;
-    @include focus-ring;
-  }
-
-  &__eyebrow {
-    padding: $Space1 $Space3;
-    border-radius: $RadiusPill;
-    @include meadow-card;
-    @include text-overline;
-    font-size: 11px;
-  }
-
   &__hero {
     padding: $Space4;
-    border-radius: $RadiusLg;
-    @include meadow-card;
+    @include card-frame;
     display: flex;
     flex-direction: column;
     gap: $Space4;
@@ -364,6 +320,7 @@ onBeforeUnmount(() => {
   &__title {
     @include text-title;
     color: $Ink;
+    outline: none;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -430,7 +387,7 @@ onBeforeUnmount(() => {
 
 .stat-tile {
   padding: $Space3 $Space2;
-  border-radius: $RadiusMd;
+  border-radius: $RadiusCard;
   background-color: $Surface2;
   display: flex;
   flex-direction: column;
@@ -496,8 +453,7 @@ onBeforeUnmount(() => {
 .dex-row {
   width: 100%;
   padding: $Space4;
-  border-radius: $RadiusLg;
-  @include meadow-card;
+  @include card-frame;
   display: flex;
   flex-direction: column;
   gap: $Space3;

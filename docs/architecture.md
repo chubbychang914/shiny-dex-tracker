@@ -7,7 +7,8 @@
 ```mermaid
 flowchart TD
   Gen["scripts/generate-pokemon-data.js (PokeAPI GraphQL, build time)"] --> JSON
-  Gen --> Details["public/data/* (moves, evolutions, per-game details; UI pending)"]
+  Gen --> Details["public/data/* (moves, evolutions, per-game details)"]
+  Details -->|lazy fetch| Inspect["PokemonInspect (long-press 3D view)"]
   JSON["public/raw-pokemon-data.json"] -->|fetch on boot| PokeStore["usePokeApiDataStore (shallowRef + frozen)"]
   RefData["src/constants/referenceData.ts"] --> PokeStore
   RefData --> CaughtStore["useCaughtPokemonStore"]
@@ -23,7 +24,8 @@ flowchart TD
   Views --> DexLayout["DexLayout (PC Box Pagination)"]
   DexLayout --> Card["PokemonCard (Meadow Tile)"]
   CaughtStore <--> Card
-  CaughtStore --> Home["HomeView (Placeholder)"]
+  CaughtStore --> Home["HomeView (shiny garden + game progress)"]
+  Card -->|long-press| Inspect
 ```
 
 ## App Bootstrap (`src/main.ts`)
@@ -61,7 +63,8 @@ flowchart TD
 | `useFilterQueriesStore` | `src/stores/filterQueries.ts` | Active search query, sort option, selected origin regions, and selected types | Synced per dex via `src/utils/localStorageDB/dexFilters.ts` |
 | `useBottomDrawerStore` | `src/stores/bottomDrawer.ts` | Controls global bottom drawer open state, height (`drawerSize`), and active component key | None |
 | `useConfirmDialogStore` | `src/stores/confirmDialog.ts` | Promise-based global confirmation modal state (`ConfirmDialog.vue`) | None |
-| `useThemeStore` | `src/stores/userPreferences/theme.ts` | Mode (`themeMode`, currently `dark` only → `<html data-theme>` and `<meta name="theme-color">` from `--surface-0`) | `localStorage` (`theme-mode`) |
+| `useThemeStore` | `src/stores/userPreferences/theme.ts` | Mode (`themeMode`: `dark` default or `light` → `<html data-theme>` and `<meta name="theme-color">` from `--surface-0`) and game colour (`gameAccent` → `<html data-game>`) | `localStorage` (`theme-mode`); game colour is not stored |
+| `usePokemonInspectStore` | `src/stores/pokemonInspect.ts` | The Pokémon open in the long-press inspect view, with its dex group, dex name, tile rect and the tile to refocus | None |
 | `useLayoutStore` | `src/stores/userPreferences/layout.ts` | PC Box density (`default` 4×4 / 16 vs. `mini` 30-Pokémon box) | `localStorage` (`pokedex/grid-layout`) |
 | `useDexBoxStore` | `src/stores/dexBox.ts` | Per-dex active PC Box index, and Quick Box Jump context | Session memory |
 | `useUserPreferencesStore` | `src/stores/userPreferences/settings.ts` | Appearance options, Pokémon HOME tracking rules, visible games, and trainer profile | `localStorage` (`pokedex/user-preferences-v1`) |
@@ -76,7 +79,9 @@ flowchart TD
 - `src/components/organisms/layouts/` — `NavbarLayout.vue`, `FooterLayout.vue`, `DexLayout.vue`, `NoDataLayout.vue`
 - `src/components/organisms/drawers/` — `AdvancedFilters.vue`, `BoxJumpDrawer.vue`
 - `src/components/organisms/modals/` — `ConfirmDialog.vue`
-- `src/components/organisms/games/` — `SwitchCaseStage.vue` (full-page three.js game-case carousel driven by `src/composables/useSwitchCaseCarousel.ts`, 3D CSS flip fallback when WebGL is unavailable) and `GameDexStats.vue` (full-view shiny stats and Base/DLC Pokédex picker revealed after spinning a case to its back)
+- `src/components/organisms/games/` — `GameCardDeck.vue` (horizontal scroll-snap deck of 2D game trading cards, each scoped to its game colour with `data-game-scope`, plus 44px jump pills; progress from `src/composables/useGameProgress.ts`) and `GameDexStats.vue` (full-view shiny stats and Base/DLC Pokédex picker; `_GameDexView.vue` flips the selected card into it with GSAP and owns the `?game=` / `?view=stats` URL contract; the navbar back button returns to the cards)
+- `src/components/organisms/inspect/` — `PokemonInspect.vue` (long-press / `I` key overlay, loaded async by `App.vue`: framed trading card with Evolution, Moves and Pokédex tabs, a game chip row on the National Dex, foil edge when caught, 2D fallback without WebGL) and `InspectStage.vue` (hosts `usePokemonInspectScene`: the camera starts straight above the tile's sprite and tilts down into a PC Box room while the walls, trees and Pokémon Center rise; closing reverses it)
+- `src/components/organisms/home/` — `HomeGarden.vue` (async in `_HomeView.vue`; `useShinyGardenScene`: a floating meadow island where up to 24 of your latest shinies roam around a Poké Ball badge whose gold rim fills with National Dex progress; renders only while on screen; frozen under reduced motion)
 - `src/components/organisms/settings/` — `AppearanceSettings.vue`, `HomeRulesSettings.vue`, `DataStorageSettings.vue`, `AboutSettings.vue` (sections composed by `_SettingsView.vue`; Data & Storage actions live in `src/composables/useSettingsActions.ts` and report back via a `status` event to the view's banner)
 
 ### `DexLayout.vue` PC Box Mechanics

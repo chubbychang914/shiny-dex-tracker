@@ -24,6 +24,8 @@ const colorSchemeOf = (theme) => tokens.color.themes.find((t) => t.id === theme)
 const [firstTheme] = themes
 const colors = tokens.color.tokens
 const byName = new Map(colors.map((t) => [t.name, t]))
+// Game groups that own a colour: every `game-<group>` fill token (README: Colour, game colours)
+const games = colors.map((t) => /^game-([a-z]+)$/.exec(t.name)?.[1]).filter(Boolean)
 
 // ******************************
 // VALUES
@@ -78,13 +80,33 @@ const APP_HEADER = `// ******************************
 // DESIGN TOKENS — GENERATED from design-system/tokens.json. Do not edit by hand:
 // change tokens.json, then run \`npm run ds:tokens\`.
 // Mode: data-theme="${themes.join('|')}" on <html>; ${firstTheme} is the fallback when it is missing.
+// Game screens: data-game="${games.join('|')}" on <html> swaps the accent family for that game's colour.
 // Imported once in main.ts; components read them through the SCSS aliases in variable.scss.
 // ******************************
 `
 
+// A game's screens remap the accent family, so every $Accent* use follows the game.
+// \`ball-trim\` is not remapped: a Poké Ball stays red.
+const GAME_ACCENTS = games
+  .map(
+    (game) => `
+html[data-game='${game}'],
+[data-game-scope='${game}'] {
+  --accent: var(--game-${game});
+  --accent-pressed: var(--game-${game}-pressed);
+  --on-accent: var(--on-game-${game});
+  --accent-ink: var(--game-${game}-ink);
+  --accent-soft: var(--game-${game}-soft);
+}
+`
+  )
+  .join('')
+
 const APP_MOTION = `
 :root {
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-spring: cubic-bezier(0.22, 1.28, 0.36, 1);
   --dur-fast: 150ms;
   --dur-base: 220ms;
   --dur-sheet: 260ms;
@@ -99,6 +121,8 @@ ${themes
     --dur-fast: 0ms;
     --dur-base: 0ms;
     --dur-sheet: 0ms;
+    --ease-bounce: var(--ease-out);
+    --ease-spring: var(--ease-out);
   }
 }
 `
@@ -129,7 +153,14 @@ const PAIRS = [
   ['border-strong', 'surface-1', 3],
   ['border-strong', 'surface-2', 3],
   ['focus', 'surface-1', 3],
-  ['seam', 'ball-band', 3]
+  ['seam', 'ball-band', 3],
+  ...games.flatMap((game) => [
+    [`on-game-${game}`, `game-${game}`, 4.5],
+    [`on-game-${game}`, `game-${game}-pressed`, 4.5],
+    [`game-${game}-ink`, 'surface-0', 4.5],
+    [`game-${game}-ink`, 'surface-1', 4.5],
+    [`game-${game}-ink`, 'surface-2', 4.5]
+  ])
 ]
 
 const resolveHex = (name, theme) => {
@@ -173,10 +204,13 @@ const format = async (source, filepath) => {
 const tokensCss = buildTokensCss()
 
 const outputs = [
-  ['design-system/tokens.css', tokensCss + buildTypeClasses()],
+  ['design-system/tokens.css', tokensCss + GAME_ACCENTS + buildTypeClasses()],
   [
     'src/styles/tokens.scss',
-    await format(APP_HEADER + tokensCss.replace(/^\/\*.*\*\/\n/, '') + APP_MOTION, path('src/styles/tokens.scss'))
+    await format(
+      APP_HEADER + tokensCss.replace(/^\/\*.*\*\/\n/, '') + GAME_ACCENTS + APP_MOTION,
+      path('src/styles/tokens.scss')
+    )
   ]
 ]
 

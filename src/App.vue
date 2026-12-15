@@ -26,21 +26,42 @@
         :is="drawerComponents[bottomDrawerStore.currentComponent]"
       />
     </el-drawer>
+    <!-- LONG-PRESS 3D INSPECT (three.js loads on the first long-press) -->
+    <PokemonInspect v-if="inspectStore.isOpen" />
     <!-- GLOBAL CONFIRM DIALOG -->
     <ConfirmDialog />
   </div>
 </template>
 
 <script setup lang="ts">
-import { defineAsyncComponent } from 'vue'
+import { defineAsyncComponent, watch } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
 import { useBottomDrawerStore } from './stores/bottomDrawer.ts'
+import { useThemeStore } from '@/stores/userPreferences/theme'
+import { usePokemonInspectStore } from '@/stores/pokemonInspect'
+import { getDexGroupByPokedexName } from '@/constants/referenceData'
 import NavbarLayout from '@/components/organisms/layouts/NavbarLayout.vue'
 import FooterLayout from '@/components/organisms/layouts/FooterLayout.vue'
 import ConfirmDialog from '@/components/organisms/modals/ConfirmDialog.vue'
 
 const bottomDrawerStore = useBottomDrawerStore()
+const themeStore = useThemeStore()
+const inspectStore = usePokemonInspectStore()
+const PokemonInspect = defineAsyncComponent(() => import('@/components/organisms/inspect/PokemonInspect.vue'))
 const route = useRoute()
+
+// Game colour (data-game on <html>): a game's Pokédex pages take its colour. The Games tab sets its own
+// from the selected game card, so it is left alone here; every other page is Poké Ball red.
+watch(
+  () => [route.name, route.params.pokedexName] as const,
+  ([name, pokedexName]) => {
+    if (name === 'GameDexList') return
+    themeStore.setGameAccent(
+      name === 'GameDexDetail' && typeof pokedexName === 'string' ? getDexGroupByPokedexName(pokedexName) : null
+    )
+  },
+  { immediate: true }
+)
 
 // 當有新的 drawer 樣式，需要在此處新增
 const drawerComponents = {
@@ -86,8 +107,21 @@ const drawerComponents = {
   background-color: $Surface2;
   border-radius: $RadiusSheet $RadiusSheet 0 0;
   border-top: 1px solid $MeadowBorder;
-  box-shadow: $ShadowOverlay;
+  // The second shadow fills in below the sheet while its spring overshoots upward
+  box-shadow:
+    $ShadowOverlay,
+    0 64px 0 0 $Surface2;
   overflow: hidden;
+}
+
+// Springy sheets (README: Motion): the sheet overshoots a touch as it lands
+:global(.el-drawer-fade-enter-active .el-drawer.btt),
+:global(.el-drawer-fade-leave-active .el-drawer.btt) {
+  transition-duration: $DurSheet;
+}
+
+:global(.el-drawer-fade-enter-active .el-drawer.btt) {
+  transition-timing-function: $EaseSpring;
 }
 
 :deep(.el-drawer__body) {

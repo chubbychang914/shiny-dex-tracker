@@ -19,17 +19,17 @@
     <!-- Browser / PWA status bar colour: the mode's surface-0 token (kept in sync by useThemeStore) -->
     <meta name="theme-color" content="#122922">
 
-    <!-- Display face (falls back to Avenir Next / system-ui when offline) -->
+    <!-- Rounded UI face (falls back to SF Rounded / system-ui when offline) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&display=swap">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap">
 
     <!-- Apply saved mode before first paint (mirrors useThemeStore). Hex values mirror surface-0 in design-system/tokens.json. -->
     <script>
       (function () {
         try {
           // One entry per mode: surface-0 hex. The first key is the default.
-          var surfaces = { dark: '#122922' }
+          var surfaces = { dark: '#122922', light: '#e3f2e8' }
           var stored = localStorage.getItem('theme-mode')
           var mode = Object.prototype.hasOwnProperty.call(surfaces, stored) ? stored : Object.keys(surfaces)[0]
           document.documentElement.setAttribute('data-theme', mode)

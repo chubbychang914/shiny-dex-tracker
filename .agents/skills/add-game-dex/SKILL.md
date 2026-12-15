@@ -36,7 +36,7 @@ See `docs/data-and-storage.md` for the current `DexGroup` -> `pokedexName` mappi
    - `gameIconList`: array of keys from `GAME_ICONS`.
    - `pokemonEntries`: expected entry count.
    - `url`: PokeAPI pokedex reference URL.
-3. If adding a new `DexGroup` (game title), also add it to `GAME_GROUP_LIST` (case order, `shortName` jump pill) and `GAME_CASE_VISUALS` (cover colors, subtitle, spine title, `mascotIds` = the box legendaries painted on the case front: two face off, one sits centered) in `src/constants/referenceData.ts`.
+3. If adding a new `DexGroup` (game title), also add it to `GAME_GROUP_LIST` (card order, `shortName` jump pill) and `GAME_CARD_VISUALS` (card `subtitle` and `mascotIds` = the box legendaries shown on the card: two face off, one sits centered) in `src/constants/referenceData.ts`. Give it a game colour in `design-system/tokens.json` — `game-<group>`, `game-<group>-pressed`, `on-game-<group>`, `game-<group>-ink` (dark and light) and `game-<group>-soft`, never gold and not meadow green — then run `npm run ds:tokens` (it emits the `data-game` / `data-game-scope` selectors and checks contrast) and `npm run ds:check`, and add the colour to the Game colours table in `design-system/README.md`.
 4. If introducing a new origin region or type, also update `REGIONS` / `TYPES` in `src/constants/referenceData.ts` (and `src/assets/images/typeIcons/` for types).
 
 ### 4. Update Data Generation Script

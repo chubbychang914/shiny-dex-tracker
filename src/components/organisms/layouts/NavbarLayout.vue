@@ -12,11 +12,11 @@
         :inert="(isDexRoute && isSearchOpen) || undefined"
       >
         <button
-          v-if="isDetailRoute"
+          v-if="isDetailRoute || isGameStatsRoute"
           type="button"
           class="pill-icon-btn"
-          aria-label="Back to games"
-          @click="navigateToGames"
+          :aria-label="isGameStatsRoute ? 'Back to all games' : 'Back to games'"
+          @click="isGameStatsRoute ? leaveGameStats() : navigateToGames()"
         >
           <AppIcon
             name="back"
@@ -146,6 +146,7 @@ const navbarTitle = computed(() => {
 })
 
 const isDetailRoute = computed(() => route.name === 'GameDexDetail')
+const isGameStatsRoute = computed(() => route.name === 'GameDexList' && route.query.view === 'stats')
 
 const isDexRoute = computed(() => {
   return route.name === 'NationalDex' || route.name === 'GameDexDetail'
@@ -199,6 +200,17 @@ const navigateToGames = () => {
     return
   }
   router.replace('/game-dex')
+}
+
+// Stats → game cards: step back through history when the stats entry was pushed from the cards
+const leaveGameStats = () => {
+  const back = router.options.history.state?.back
+  if (typeof back === 'string' && back.startsWith('/game-dex') && !back.includes('view=stats')) {
+    router.back()
+    return
+  }
+  const game = route.query.game
+  router.replace({ path: '/game-dex', query: typeof game === 'string' ? { game } : {} })
 }
 
 // Clear search query and collapse inline bar when switching between dex views

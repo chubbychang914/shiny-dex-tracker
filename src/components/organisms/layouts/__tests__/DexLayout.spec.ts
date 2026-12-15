@@ -58,7 +58,7 @@ describe('DexLayout', () => {
 
     // Box 1: 1..16, prev disabled
     expect(wrapper.findAll('.pokemon-tile')).toHaveLength(16)
-    expect(wrapper.find('.diorama-caption').text()).toBe('#0001–#0016 · 0/16')
+    expect(wrapper.find('.diorama-caption').text()).toBe('#0001–#0016 · 0 / 16')
     expect(wrapper.find('.box-pager__label').text()).toBe('Box 1 / 3')
     expect(prevButton().attributes('disabled')).toBeDefined()
     expect(nextButton().attributes('aria-label')).toBe('Next box, Box 2')
@@ -67,7 +67,7 @@ describe('DexLayout', () => {
     await nextButton().trigger('click')
     await flushGsapTransition()
 
-    expect(wrapper.find('.diorama-caption').text()).toBe('#0017–#0032 · 0/16')
+    expect(wrapper.find('.diorama-caption').text()).toBe('#0017–#0032 · 0 / 16')
     expect(wrapper.find('.box-pager__label').text()).toBe('Box 2 / 3')
     expect(prevButton().attributes('aria-label')).toBe('Previous box, Box 1')
     expect(nextButton().attributes('aria-label')).toBe('Next box, Box 3')
@@ -76,14 +76,14 @@ describe('DexLayout', () => {
     await wrapper.find('.dex-layout').trigger('keydown.down')
     await flushGsapTransition()
 
-    expect(wrapper.find('.diorama-caption').text()).toBe('#0033–#0035 · 0/3')
+    expect(wrapper.find('.diorama-caption').text()).toBe('#0033–#0035 · 0 / 3')
     expect(wrapper.findAll('.pokemon-tile')).toHaveLength(3)
     expect(nextButton().attributes('disabled')).toBeDefined()
 
     // Keyboard ArrowUp -> Box 2
     await wrapper.find('.dex-layout').trigger('keydown.up')
     await flushGsapTransition()
-    expect(wrapper.find('.diorama-caption').text()).toBe('#0017–#0032 · 0/16')
+    expect(wrapper.find('.diorama-caption').text()).toBe('#0017–#0032 · 0 / 16')
   })
 
   it('switches 1 box on wheel detent with cooldown, ignores light wheel nudges, and handles BoxJumpDrawer', async () => {
@@ -128,7 +128,7 @@ describe('DexLayout', () => {
     await flushPromises()
     await flushGsapTransition()
     expect(dexBoxStore.getBoxIndex('national')).toBe(3)
-    expect(wrapper.find('.diorama-caption').text()).toBe('#0091–#0095 · 0/5')
+    expect(wrapper.find('.diorama-caption').text()).toBe('#0091–#0095 · 0 / 5')
     expect(wrapper.find('.box-pager__label').text()).toBe('Box 4 / 4')
 
     // Pager label also opens the jump drawer

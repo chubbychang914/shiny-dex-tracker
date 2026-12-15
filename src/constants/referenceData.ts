@@ -1,4 +1,4 @@
-import type { AllPokedexGroupsItem, DexGroup, GameCaseVisualMeta, GameGroupMeta, ThemeMode } from '@/types'
+import type { AllPokedexGroupsItem, DexGroup, GameCardVisualMeta, GameGroupMeta, ThemeMode } from '@/types'
 import lgPikachu from '@/assets/images/gameIcons/lgPikachu.png'
 import lgEevee from '@/assets/images/gameIcons/lgEevee.png'
 import bDiamond from '@/assets/images/gameIcons/bDiamond.png'
@@ -9,8 +9,6 @@ import plArceus from '@/assets/images/gameIcons/plArceus.png'
 import scarlet from '@/assets/images/gameIcons/scarlet.png'
 import violet from '@/assets/images/gameIcons/violet.png'
 import plZA from '@/assets/images/gameIcons/plZA.png'
-import switchLogo from '@/assets/images/switchLogo.svg'
-import switchLogoMark from '@/assets/images/switchLogoMark.svg'
 
 export const GAME_ICONS: Record<string, string> = {
   lgPikachu: lgPikachu,
@@ -25,14 +23,13 @@ export const GAME_ICONS: Record<string, string> = {
   plZA: plZA
 }
 
-/** Full red Nintendo Switch badge (mark + wordmark) and the bare white Joy-Con mark */
-export const SWITCH_LOGO = switchLogo
-export const SWITCH_LOGO_MARK = switchLogoMark
-
 // ******************************
 // APPEARANCE (design system: light / dark mode)
 // ******************************
-export const THEME_MODES: readonly { id: ThemeMode; name: string }[] = [{ id: 'dark', name: 'Dark' }]
+export const THEME_MODES: readonly { id: ThemeMode; name: string }[] = [
+  { id: 'dark', name: 'Dark' },
+  { id: 'light', name: 'Light' }
+]
 
 export const isThemeMode = (value: unknown): value is ThemeMode => THEME_MODES.some((mode) => mode.id === value)
 
@@ -253,73 +250,16 @@ export const GAME_GROUP_LIST: readonly GameGroupMeta[] = [
   }
 ]
 
-export const GAME_CASE_VISUALS: Readonly<Record<Exclude<DexGroup, 'national'>, GameCaseVisualMeta>> = {
-  plza: {
-    subtitle: 'Kalos · Lumiose City',
-    spineTitle: 'POKÉMON LEGENDS Z-A',
-    regionWatermark: 'KALOS',
-    accentColor: '#34d399',
-    gradientStart: '#0d3a2f',
-    gradientMid: '#114c45',
-    gradientEnd: '#0f1b24',
-    glowColor: 'rgba(52, 211, 153, 0.34)',
-    mascotIds: [718]
-  },
-  sv: {
-    subtitle: 'Paldea · Area Zero',
-    spineTitle: 'SCARLET / VIOLET',
-    regionWatermark: 'PALDEA',
-    accentColor: '#fb7185',
-    gradientStart: '#521429',
-    gradientMid: '#34194a',
-    gradientEnd: '#151424',
-    glowColor: 'rgba(251, 113, 133, 0.32)',
-    mascotIds: [1007, 1008]
-  },
-  pla: {
-    subtitle: 'Ancient Hisui Region',
-    spineTitle: 'LEGENDS: ARCEUS',
-    regionWatermark: 'HISUI',
-    accentColor: '#f5c451',
-    gradientStart: '#3c2d12',
-    gradientMid: '#2d261a',
-    gradientEnd: '#141418',
-    glowColor: 'rgba(245, 196, 81, 0.36)',
-    mascotIds: [493]
-  },
-  swsh: {
-    subtitle: 'Galar · Crown & Armor',
-    spineTitle: 'SWORD / SHIELD',
-    regionWatermark: 'GALAR',
-    accentColor: '#38bdf8',
-    gradientStart: '#0d3652',
-    gradientMid: '#3a1839',
-    gradientEnd: '#131823',
-    glowColor: 'rgba(56, 189, 248, 0.32)',
-    mascotIds: [888, 889]
-  },
-  bdsp: {
-    subtitle: 'Sinnoh Underground',
-    spineTitle: 'BRILLIANT DIAMOND / PEARL',
-    regionWatermark: 'SINNOH',
-    accentColor: '#60a5fa',
-    gradientStart: '#17305c',
-    gradientMid: '#382147',
-    gradientEnd: '#151722',
-    glowColor: 'rgba(96, 165, 250, 0.32)',
-    mascotIds: [483, 484]
-  },
-  lgpe: {
-    subtitle: 'Kanto · Catch Combo',
-    spineTitle: "LET'S GO PIKACHU / EEVEE",
-    regionWatermark: 'KANTO',
-    accentColor: '#fbbf24',
-    gradientStart: '#4b380f',
-    gradientMid: '#3e2514',
-    gradientEnd: '#1b1713',
-    glowColor: 'rgba(251, 191, 36, 0.32)',
-    mascotIds: [25, 133]
-  }
+/** Home's shiny garden shows at most this many of your latest catches (more would crowd the island) */
+export const GARDEN_MAX_ROAMERS = 24
+
+export const GAME_CARD_VISUALS: Readonly<Record<Exclude<DexGroup, 'national'>, GameCardVisualMeta>> = {
+  plza: { subtitle: 'Kalos · Lumiose City', mascotIds: [718] },
+  sv: { subtitle: 'Paldea · Area Zero', mascotIds: [1007, 1008] },
+  pla: { subtitle: 'Ancient Hisui', mascotIds: [493] },
+  swsh: { subtitle: 'Galar · Crown & Armor', mascotIds: [888, 889] },
+  bdsp: { subtitle: 'Sinnoh Underground', mascotIds: [483, 484] },
+  lgpe: { subtitle: 'Kanto · Catch Combo', mascotIds: [25, 133] }
 }
 
 const POKEDEX_BY_NAME: Readonly<Record<string, AllPokedexGroupsItem>> = Object.fromEntries(

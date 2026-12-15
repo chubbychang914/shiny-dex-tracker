@@ -1,4 +1,4 @@
-import type { PokemonEntry, SpriteType, StructuredPokemonData } from '@/types'
+import type { CaughtByGroup, PokemonEntry, SpriteType, StructuredPokemonData } from '@/types'
 
 const SPECIAL_DISPLAY_NAMES: Record<string, string> = {
   'nidoran-f': 'Nidoran♀',
@@ -139,4 +139,19 @@ export const debounce = <T extends (...args: never[]) => void>(fn: T, delay: num
   }
 
   return debounced
+}
+
+/** The most recently caught Pokémon across every group, each once, newest first */
+export const getRecentCaughtIds = (caughtByGroup: Partial<CaughtByGroup>, limit: number): number[] => {
+  const latest = new Map<number, number>()
+  Object.values(caughtByGroup).forEach((group) => {
+    Object.entries(group ?? {}).forEach(([id, entry]) => {
+      const pokemonId = Number(id)
+      latest.set(pokemonId, Math.max(latest.get(pokemonId) ?? 0, entry.timestamp))
+    })
+  })
+  return [...latest.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, limit)
+    .map(([id]) => id)
 }

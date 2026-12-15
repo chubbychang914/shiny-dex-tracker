@@ -1,9 +1,9 @@
 // ******************************
 // THEME & PREFERENCE TYPES
 // ******************************
-// Mode = surface palette (data-theme on <html>). Dark is the only mode for now; to add one, extend this union,
-// THEME_MODES and design-system/tokens.json. The accent is always Poké Ball red.
-export type ThemeMode = 'dark'
+// Mode = surface palette (data-theme on <html>). To add one, extend this union, THEME_MODES and
+// design-system/tokens.json. The accent is Poké Ball red, except on a game's screens (data-game on <html>).
+export type ThemeMode = 'dark' | 'light'
 
 export type GridLayoutType = 'default' | 'mini'
 
@@ -63,16 +63,19 @@ export type GameGroupMeta = {
   order: number
 }
 
-export type GameCaseVisualMeta = {
+/** Art for a game's trading card on the Games tab. Its colour comes from the game-<group> tokens. */
+export type GameCardVisualMeta = {
   subtitle: string
-  spineTitle: string
-  regionWatermark: string
-  accentColor: string
-  gradientStart: string
-  gradientMid: string
-  gradientEnd: string
-  glowColor: string
+  /** Pokémon shown on the card art (the box legendaries) */
   mascotIds: readonly number[]
+}
+
+/** A game group's shiny progress (unique Pokémon across its Base + DLC dexes) */
+export type GameProgressSnapshot = {
+  caught: number
+  total: number
+  percent: number
+  dexCount: number
 }
 
 // ******************************
