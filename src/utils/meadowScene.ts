@@ -3,7 +3,7 @@ import { getPokemonSpriteUrl } from '@/utils/helpers'
 import { toPixelTexture, type PokemonCenterTextureSet } from '@/utils/pokemonCenterTexture'
 import type { SpriteType } from '@/types'
 
-// Shared building blocks for the three.js meadow scenes (long-press inspect, Home shiny garden).
+// Shared building blocks for the three.js meadow scenes (long-press inspect, Home shiny garden, Games rooms).
 // Colours come from the live CSS tokens, so Dark/Light and the game colour apply.
 
 /** The DOM meadow tile is 64 CSS px (meadow-ground mixin) */
@@ -13,15 +13,6 @@ export const MEADOW_TILE_PX = 64
 export const readToken = (name: string, fallback: string): string => {
   const value = getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim()
   return value || fallback
-}
-
-export const isWebGLAvailable = (): boolean => {
-  try {
-    const canvas = document.createElement('canvas')
-    return !!(window.WebGLRenderingContext && (canvas.getContext('webgl2') || canvas.getContext('webgl')))
-  } catch {
-    return false
-  }
 }
 
 export const addBox = (
@@ -126,4 +117,112 @@ export const disposeRenderer = (renderer: THREE.WebGLRenderer) => {
   renderer.dispose()
   renderer.forceContextLoss()
   renderer.domElement.remove()
+}
+
+// ******************************
+// ROAMERS: shiny sprites that wander, rest and hop (Home garden, Games rooms)
+// ******************************
+export type RoamPoint = { x: number; z: number }
+
+export type Roamer = {
+  sprite: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>
+  shadow: THREE.Mesh
+  position: THREE.Vector3
+  goal: THREE.Vector3
+  restSeconds: number
+  phase: number
+  size: number
+}
+
+/** A soft round blob shadow, shared by a scene's roamers */
+export const createRoamerShadowParts = (size: number) => ({
+  geometry: new THREE.CircleGeometry(size * 0.36, 16),
+  material: new THREE.MeshBasicMaterial({
+    color: readToken('meadow-outline', '#0b1a16'),
+    transparent: true,
+    opacity: 0.22,
+    depthWrite: false
+  })
+})
+
+export type CreateRoamerOptions = {
+  id: number
+  spriteStyle: SpriteType
+  size: number
+  phase: number
+  /** A random walkable point in the parent's space */
+  pickPoint: () => RoamPoint
+  shadowParts: ReturnType<typeof createRoamerShadowParts>
+  /** False once the scene is disposed, so a late texture is freed instead of used */
+  isAlive: () => boolean
+  onTextureLoaded?: () => void
+}
+
+export const placeRoamer = (roamer: Roamer, hop: number) => {
+  roamer.sprite.position.set(roamer.position.x, roamer.size * 0.45 + hop, roamer.position.z)
+  roamer.shadow.position.set(roamer.position.x, 0.01, roamer.position.z)
+}
+
+/** A shiny sprite plane and its blob shadow, added to `parent`; it shows once its texture loads */
+export const createRoamer = (parent: THREE.Object3D, options: CreateRoamerOptions): Roamer => {
+  const start = options.pickPoint()
+  const goal = options.pickPoint()
+  const material = new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.08 })
+  const sprite = new THREE.Mesh(new THREE.PlaneGeometry(options.size, options.size), material)
+  // HD-2D: the pixel sprite casts a real sun shadow (alphaTest cuts it to the silhouette)
+  sprite.castShadow = true
+  sprite.visible = false
+  const shadow = new THREE.Mesh(options.shadowParts.geometry, options.shadowParts.material)
+  shadow.rotation.x = -Math.PI / 2
+  parent.add(sprite, shadow)
+
+  const roamer: Roamer = {
+    sprite,
+    shadow,
+    position: new THREE.Vector3(start.x, 0, start.z),
+    goal: new THREE.Vector3(goal.x, 0, goal.z),
+    restSeconds: Math.random() * 2,
+    phase: options.phase,
+    size: options.size
+  }
+  placeRoamer(roamer, 0)
+
+  void loadSpriteTexture(options.id, options.spriteStyle).then((texture) => {
+    if (!options.isAlive() || !texture) {
+      texture?.dispose()
+      return
+    }
+    material.map = texture
+    material.needsUpdate = true
+    sprite.visible = true
+    options.onTextureLoaded?.()
+  })
+  return roamer
+}
+
+const toGoal = new THREE.Vector3()
+
+/** Walk towards the goal with little hops, rest a moment there, then pick a new goal */
+export const stepRoamer = (
+  roamer: Roamer,
+  delta: number,
+  elapsed: number,
+  speed: number,
+  pickPoint: () => RoamPoint
+) => {
+  if (roamer.restSeconds > 0) {
+    roamer.restSeconds -= delta
+    placeRoamer(roamer, 0)
+    return
+  }
+  toGoal.copy(roamer.goal).sub(roamer.position)
+  const distance = toGoal.length()
+  if (distance < 0.05) {
+    const next = pickPoint()
+    roamer.goal.set(next.x, 0, next.z)
+    roamer.restSeconds = 1 + Math.random() * 2.5
+    return
+  }
+  roamer.position.addScaledVector(toGoal.normalize(), Math.min(distance, speed * delta))
+  placeRoamer(roamer, Math.abs(Math.sin(elapsed * 9 + roamer.phase)) * 0.1)
 }

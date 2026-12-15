@@ -1,6 +1,6 @@
 # Game case covers
 
-Official Nintendo Switch box art. **Not used by the app**: the `/game-dex` trading cards are built in code (`src/components/organisms/games/GameCardDeck.vue`). The files are kept for reference.
+Official Nintendo Switch box art. **Not used by the app**: the `/game-dex` rooms and their fallback trading cards are built in code (`src/components/organisms/games/GameRooms.vue`, `GameCardDeck.vue`). The files are kept for reference.
 
 Name each file after its `GAME_ICONS` key (`.jpg`, `.png` or `.webp`), portrait front insert, ~512 px wide, under ~100 KB:
 

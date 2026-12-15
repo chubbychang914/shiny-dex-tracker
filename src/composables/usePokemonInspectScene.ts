@@ -1,6 +1,6 @@
 import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 import * as THREE from 'three'
-import { prefersReducedMotion } from '@/utils/helpers'
+import { isWebGLAvailable, prefersReducedMotion } from '@/utils/helpers'
 import {
   createPokemonCenterTextureSet,
   createToonGradientMap,
@@ -13,7 +13,6 @@ import {
   createMeadowTileTexture,
   disposeObjectTree,
   disposeRenderer,
-  isWebGLAvailable,
   loadSpriteTexture,
   MEADOW_TILE_PX,
   readToken

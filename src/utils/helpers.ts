@@ -116,6 +116,16 @@ export const prefersReducedMotion = (): boolean => {
   return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
 }
 
+/** Whether this browser can make a WebGL context (kept out of the three.js chunks so views can check cheaply) */
+export const isWebGLAvailable = (): boolean => {
+  try {
+    const canvas = document.createElement('canvas')
+    return !!(window.WebGLRenderingContext && (canvas.getContext('webgl2') || canvas.getContext('webgl')))
+  } catch {
+    return false
+  }
+}
+
 /** Lightweight typed debounce utility (replaces lodash/debounce) */
 export const debounce = <T extends (...args: never[]) => void>(fn: T, delay: number) => {
   let timeoutId: ReturnType<typeof setTimeout> | null = null

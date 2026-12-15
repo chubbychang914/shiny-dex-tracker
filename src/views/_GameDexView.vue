@@ -7,7 +7,22 @@
       v-if="visibleGameChapters.length && activeChapter"
       class="game-dex-shell"
     >
+      <GameRooms
+        v-if="isRoomsMode"
+        :key="roomsKey"
+        ref="roomsRef"
+        v-model:active-index="activeIndex"
+        :chapters="visibleGameChapters"
+        :active="flipState !== 'back'"
+        :sprite-style="userPreferencesStore.spriteStyle"
+        :mode="themeStore.themeMode"
+        :inert="flipState !== 'front'"
+        :aria-hidden="flipState === 'back'"
+        @open="handleOpenCard"
+        @fallback="isRoomsMode = false"
+      />
       <GameCardDeck
+        v-else
         ref="deckRef"
         v-model:active-index="activeIndex"
         :chapters="visibleGameChapters"
@@ -55,15 +70,20 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import gsap from 'gsap'
 import { useThemeStore } from '@/stores/userPreferences/theme'
+import { useUserPreferencesStore } from '@/stores/userPreferences/settings'
 import { useGameProgress } from '@/composables/useGameProgress'
-import { prefersReducedMotion } from '@/utils/helpers'
+import type { GameRoomsHandle } from '@/composables/useGameRoomScene'
+import { isWebGLAvailable, prefersReducedMotion } from '@/utils/helpers'
 import BallMark from '@/components/atoms/BallMark.vue'
 import GameCardDeck from '@/components/organisms/games/GameCardDeck.vue'
 import GameDexStats from '@/components/organisms/games/GameDexStats.vue'
+
+// The 3D row of game rooms (three.js) loads in its own chunk; the 2D card deck is the fallback without WebGL
+const GameRooms = defineAsyncComponent(() => import('@/components/organisms/games/GameRooms.vue'))
 
 // front: the card deck · opening / closing: the card flips into (or out of) the stats view · back: stats
 type StatsFlipState = 'front' | 'opening' | 'back' | 'closing'
@@ -74,6 +94,7 @@ const PAGE_PERSPECTIVE = 1400
 const route = useRoute()
 const router = useRouter()
 const themeStore = useThemeStore()
+const userPreferencesStore = useUserPreferencesStore()
 const { visibleGameChapters } = useGameProgress()
 
 // ******************************
@@ -86,6 +107,8 @@ const activeGroup = ref<string | null>(typeof route.query.game === 'string' ? ro
 const flipState = ref<StatsFlipState>(route.query.view === 'stats' ? 'back' : 'front')
 const rootRef = ref<HTMLElement | null>(null)
 const deckRef = ref<InstanceType<typeof GameCardDeck> | null>(null)
+const roomsRef = ref<GameRoomsHandle | null>(null)
+const isRoomsMode = ref(isWebGLAvailable())
 const statsLayerRef = ref<HTMLElement | null>(null)
 let flipTimeline: gsap.core.Timeline | null = null
 
@@ -108,15 +131,20 @@ const activeIndex = computed({
 
 const activeChapter = computed(() => visibleGameChapters.value[activeIndex.value])
 
+// The rooms read colours, sprites and their game list once, so they rebuild when any of them change
+const roomsKey = computed(
+  () =>
+    `${themeStore.themeMode}|${userPreferencesStore.spriteStyle}|${visibleGameChapters.value.map((c) => c.game.group).join(',')}`
+)
+
 // ******************************
 // FLIP (README: Motion — cards spring as they arrive)
 // ******************************
 const activeCard = () => deckRef.value?.getCardElement(activeIndex.value) ?? null
 
-// The active card's box inside this view, as a clip-path inset
-const cardInset = (card: HTMLElement): string => {
+// An on-screen box (the active card, or the front room) inside this view, as a clip-path inset
+const rectInset = (box: DOMRect): string => {
   const root = rootRef.value?.getBoundingClientRect()
-  const box = card.getBoundingClientRect()
   if (!root) return 'inset(0px round 16px)'
   const top = box.top - root.top
   const left = box.left - root.left
@@ -149,8 +177,12 @@ const handleOpenCard = async () => {
 
   flipState.value = 'opening'
   await nextTick()
-  const card = activeCard()
   const layer = statsLayerRef.value
+  if (isRoomsMode.value) {
+    openFromRoom(layer)
+    return
+  }
+  const card = activeCard()
   if (!card || !layer) {
     enterStatsView()
     return
@@ -164,9 +196,54 @@ const handleOpenCard = async () => {
     .to(card, { rotateY: 90, duration: 0.16, ease: 'power2.in' })
     .fromTo(
       layer,
-      { clipPath: cardInset(card), rotateY: -70, transformPerspective: PAGE_PERSPECTIVE, autoAlpha: 1 },
+      {
+        clipPath: rectInset(card.getBoundingClientRect()),
+        rotateY: -70,
+        transformPerspective: PAGE_PERSPECTIVE,
+        autoAlpha: 1
+      },
       { clipPath: 'inset(0px 0px 0px 0px round 0px)', rotateY: 0, duration: 0.46, ease: 'back.out(1.25)' }
     )
+}
+
+// The camera dives into the front room, then the stats page springs out of it
+const openFromRoom = async (layer: HTMLElement | null) => {
+  if (!layer) {
+    enterStatsView()
+    return
+  }
+  gsap.set(layer, { autoAlpha: 0 })
+  const rect = await roomsRef.value?.dive()
+  if (flipState.value !== 'opening') return
+  if (!rect) {
+    enterStatsView()
+    return
+  }
+  flipTimeline = gsap
+    .timeline({ onComplete: enterStatsView })
+    .fromTo(
+      layer,
+      { clipPath: rectInset(rect), scale: 0.96, autoAlpha: 1 },
+      { clipPath: 'inset(0px 0px 0px 0px round 0px)', scale: 1, duration: 0.42, ease: 'back.out(1.25)' }
+    )
+}
+
+// The stats page shrinks back into the room, then the camera pulls out of it
+const closeIntoRoom = (layer: HTMLElement) => {
+  const rect = roomsRef.value?.getOpenRect()
+  const finish = () => {
+    killFlip()
+    flipState.value = 'front'
+    roomsRef.value?.undive()
+  }
+  if (!rect) {
+    finish()
+    return
+  }
+  flipTimeline = gsap
+    .timeline({ onComplete: finish })
+    .to(layer, { clipPath: rectInset(rect), scale: 0.96, duration: 0.24, ease: 'power2.in' })
+    .set(layer, { autoAlpha: 0 })
 }
 
 const startCloseFlip = async () => {
@@ -178,8 +255,12 @@ const startCloseFlip = async () => {
 
   flipState.value = 'closing'
   await nextTick()
-  const card = activeCard()
   const layer = statsLayerRef.value
+  if (isRoomsMode.value && layer) {
+    closeIntoRoom(layer)
+    return
+  }
+  const card = activeCard()
   if (!card || !layer) {
     flipState.value = 'front'
     return
@@ -194,7 +275,7 @@ const startCloseFlip = async () => {
         flipState.value = 'front'
       }
     })
-    .to(layer, { clipPath: cardInset(card), rotateY: -70, duration: 0.24, ease: 'power2.in' })
+    .to(layer, { clipPath: rectInset(card.getBoundingClientRect()), rotateY: -70, duration: 0.24, ease: 'power2.in' })
     .set(layer, { autoAlpha: 0 })
     .to(card, { rotateY: 0, duration: 0.32, ease: 'back.out(1.6)' })
 }

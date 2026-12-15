@@ -75,6 +75,11 @@ export type Hd2dPipelineOptions = {
   isOpaque: boolean
   /** Tilt-shift blur half a view from the focus line, in CSS px (small canvases want less) */
   blurPx?: number
+  /**
+   * MSAA samples for the scene render. The composer renders into its own targets, so the canvas's `antialias`
+   * never applies: without this, edges crawl while the scene moves.
+   */
+  samples?: number
 }
 
 export type Hd2dPipeline = {
@@ -100,7 +105,12 @@ export const createHd2dPipeline = (
   let strength = 1
   const blurPx = options.blurPx ?? TILT_BLUR_PX
 
-  const composer = new EffectComposer(renderer)
+  const composer = new EffectComposer(
+    renderer,
+    options.samples
+      ? new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: options.samples })
+      : undefined
+  )
   composer.setPixelRatio(renderer.getPixelRatio())
   composer.setSize(width, height)
   composer.addPass(new RenderPass(scene, camera))

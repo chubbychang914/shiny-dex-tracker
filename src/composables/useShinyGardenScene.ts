@@ -1,7 +1,7 @@
 import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 import * as THREE from 'three'
 import { GARDEN_MAX_ROAMERS } from '@/constants/referenceData'
-import { prefersReducedMotion } from '@/utils/helpers'
+import { isWebGLAvailable, prefersReducedMotion } from '@/utils/helpers'
 import {
   createPokemonCenterTextureSet,
   createToonGradientMap,
@@ -10,11 +10,13 @@ import {
 import {
   buildVoxelTree,
   createMeadowTileTexture,
+  createRoamer,
+  createRoamerShadowParts,
   disposeObjectTree,
   disposeRenderer,
-  isWebGLAvailable,
-  loadSpriteTexture,
-  readToken
+  readToken,
+  stepRoamer,
+  type Roamer
 } from '@/utils/meadowScene'
 import { addHd2dLights, castShadows, createHd2dPipeline, type Hd2dPipeline } from '@/utils/hd2dScene'
 import type { SpriteType, ThemeMode } from '@/types'
@@ -58,15 +60,6 @@ export type ShinyGardenOptions = {
   progress: Ref<number>
   spriteStyle: SpriteType
   mode: ThemeMode
-}
-
-type Roamer = {
-  sprite: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>
-  shadow: THREE.Mesh
-  position: THREE.Vector3
-  goal: THREE.Vector3
-  restSeconds: number
-  phase: number
 }
 
 // ******************************
@@ -196,55 +189,27 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
     rim.geometry = new THREE.TorusGeometry(1.02, 0.09, 8, 64, Math.max(0.001, badgeArc(options.progress.value)))
   }
 
+  const pickGardenPoint = () => pickRoamPoint(Math.random(), Math.random())
+
   const buildRoamers = () => {
     if (!scene) return
-    const shadowMaterial = new THREE.MeshBasicMaterial({
-      color: readToken('meadow-outline', '#0b1a16'),
-      transparent: true,
-      opacity: 0.22,
-      depthWrite: false
-    })
-    const shadowGeometry = new THREE.CircleGeometry(ROAMER_SIZE * 0.36, 16)
-
+    const shadowParts = createRoamerShadowParts(ROAMER_SIZE)
     options.roamerIds.slice(0, GARDEN_MAX_ROAMERS).forEach((id, idx) => {
-      const start = pickRoamPoint(Math.random(), Math.random())
-      const goal = pickRoamPoint(Math.random(), Math.random())
-      const material = new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.08 })
-      const sprite = new THREE.Mesh(new THREE.PlaneGeometry(ROAMER_SIZE, ROAMER_SIZE), material)
-      // HD-2D: the pixel sprite casts a real sun shadow (alphaTest cuts it to the silhouette)
-      sprite.castShadow = true
-      sprite.visible = false
-      const shadow = new THREE.Mesh(shadowGeometry, shadowMaterial)
-      shadow.rotation.x = -Math.PI / 2
-      scene!.add(sprite, shadow)
-
-      const roamer: Roamer = {
-        sprite,
-        shadow,
-        position: new THREE.Vector3(start.x, 0, start.z),
-        goal: new THREE.Vector3(goal.x, 0, goal.z),
-        restSeconds: Math.random() * 2,
-        phase: idx * 1.7
-      }
-      roamers.push(roamer)
-      placeRoamer(roamer, 0)
-
-      void loadSpriteTexture(id, options.spriteStyle).then((texture) => {
-        if (isDisposed || !texture) {
-          texture?.dispose()
-          return
-        }
-        material.map = texture
-        material.needsUpdate = true
-        sprite.visible = true
-        if (isReducedMotion) renderFrame()
-      })
+      roamers.push(
+        createRoamer(scene!, {
+          id,
+          spriteStyle: options.spriteStyle,
+          size: ROAMER_SIZE,
+          phase: idx * 1.7,
+          pickPoint: pickGardenPoint,
+          shadowParts,
+          isAlive: () => !isDisposed,
+          onTextureLoaded: () => {
+            if (isReducedMotion) renderFrame()
+          }
+        })
+      )
     })
-  }
-
-  const placeRoamer = (roamer: Roamer, hop: number) => {
-    roamer.sprite.position.set(roamer.position.x, ROAMER_SIZE * 0.45 + hop, roamer.position.z)
-    roamer.shadow.position.set(roamer.position.x, 0.01, roamer.position.z)
   }
 
   const buildScene = () => {
@@ -331,25 +296,6 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
   // ******************************
   // FRAME
   // ******************************
-  const stepRoamer = (roamer: Roamer, delta: number, elapsed: number) => {
-    if (roamer.restSeconds > 0) {
-      roamer.restSeconds -= delta
-      placeRoamer(roamer, 0)
-      return
-    }
-    const toGoal = roamer.goal.clone().sub(roamer.position)
-    const distance = toGoal.length()
-    if (distance < 0.05) {
-      const next = pickRoamPoint(Math.random(), Math.random())
-      roamer.goal.set(next.x, 0, next.z)
-      roamer.restSeconds = 1 + Math.random() * 2.5
-      return
-    }
-    roamer.position.addScaledVector(toGoal.normalize(), Math.min(distance, ROAM_SPEED * delta))
-    // Little hops while walking
-    placeRoamer(roamer, Math.abs(Math.sin(elapsed * 9 + roamer.phase)) * 0.1)
-  }
-
   const renderFrame = () => {
     if (!renderer || !scene || !camera || !timer) return
     timer.update()
@@ -367,7 +313,7 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
     camera.lookAt(0, 0.6, 0)
 
     if (!isReducedMotion) {
-      roamers.forEach((roamer) => stepRoamer(roamer, delta, elapsed))
+      roamers.forEach((roamer) => stepRoamer(roamer, delta, elapsed, ROAM_SPEED, pickGardenPoint))
       if (badge) badge.rotation.y = Math.sin(elapsed * 0.6) * 0.5
     }
     roamers.forEach((roamer) => roamer.sprite.quaternion.copy(camera!.quaternion))
