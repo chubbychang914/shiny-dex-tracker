@@ -29,23 +29,6 @@ export const GAME_ICONS: Record<string, string> = {
 export const SWITCH_LOGO = switchLogo
 export const SWITCH_LOGO_MARK = switchLogoMark
 
-// Official box art, keyed like GAME_ICONS (e.g. `gameCovers/scarlet.jpg`).
-// Covers are optional: a game case only uses them when every version's cover exists, otherwise it is drawn in code.
-const gameCoverModules = import.meta.glob<string>('/src/assets/images/gameCovers/*.{jpg,png,webp}', {
-  eager: true,
-  import: 'default'
-})
-
-export const GAME_COVERS: Readonly<Record<string, string>> = Object.fromEntries(
-  Object.entries(gameCoverModules).map(([path, url]) => [path.replace(/^.*\/|\.\w+$/g, ''), url])
-)
-
-/** Cover URLs for every version of a game group, or `null` when any cover is missing */
-export const getGameCoverUrls = (game: GameGroupMeta, covers: Readonly<Record<string, string>> = GAME_COVERS) => {
-  const urls = game.gameIconList.map((key) => covers[key])
-  return urls.length > 0 && urls.every((url): url is string => Boolean(url)) ? urls : null
-}
-
 // ******************************
 // APPEARANCE (design system: light / dark mode)
 // ******************************

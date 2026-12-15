@@ -1,11 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import {
-  GAME_CASE_VISUALS,
-  GAME_GROUP_LIST,
-  SWITCH_LOGO,
-  SWITCH_LOGO_MARK,
-  getGameCoverUrls
-} from '@/constants/referenceData'
+import { GAME_CASE_VISUALS, GAME_GROUP_LIST, SWITCH_LOGO, SWITCH_LOGO_MARK } from '@/constants/referenceData'
+import type { DexGroup } from '@/types'
+import { getPokemonSpriteUrl } from '@/utils/helpers'
 import {
   COVER_CANVAS_HEIGHT,
   COVER_CANVAS_WIDTH,
@@ -13,7 +9,10 @@ import {
   SPINE_CANVAS_WIDTH,
   createBackCoverCanvas,
   createFrontCoverCanvas,
-  createSpineCanvas
+  createSpineCanvas,
+  type CaseCoverItem,
+  type CaseDexProgress,
+  type CaseProgressSnapshot
 } from '@/utils/switchCaseTexture'
 
 const createMock2dContext = () => {
@@ -38,6 +37,9 @@ const createMock2dContext = () => {
     restore: vi.fn(),
     translate: vi.fn(),
     rotate: vi.fn(),
+    scale: vi.fn(),
+    measureText: vi.fn((text: string) => ({ width: text.length * 10 })),
+    imageSmoothingEnabled: true,
     fillStyle: '',
     strokeStyle: '',
     lineWidth: 1,
@@ -51,19 +53,28 @@ const createMock2dContext = () => {
   } as unknown as CanvasRenderingContext2D
 }
 
+const makeItem = (
+  group: Exclude<DexGroup, 'national'>,
+  progress: CaseProgressSnapshot,
+  dexes: CaseDexProgress[] = []
+): CaseCoverItem => ({
+  game: GAME_GROUP_LIST.find((g) => g.group === group)!,
+  visual: GAME_CASE_VISUALS[group],
+  progress,
+  dexes
+})
+
 describe('switchCaseTexture', () => {
   afterEach(() => {
     vi.restoreAllMocks()
   })
 
   it('creates front, spine, and back canvases with expected Switch dimensions even when 2D context is null', () => {
-    const game = GAME_GROUP_LIST[0]!
-    const visual = GAME_CASE_VISUALS[game.group]
-    const progress = { caught: 12, total: 232, percent: 5, dexCount: 2 }
+    const item = makeItem(GAME_GROUP_LIST[0]!.group, { caught: 12, total: 232, percent: 5, dexCount: 2 })
 
-    const front = createFrontCoverCanvas(game, visual, progress)
-    const spine = createSpineCanvas(visual)
-    const back = createBackCoverCanvas(game, visual, progress)
+    const front = createFrontCoverCanvas(item, 'home')
+    const spine = createSpineCanvas(item.visual)
+    const back = createBackCoverCanvas(item.game, item.visual, item.progress)
 
     expect(front.width).toBe(COVER_CANVAS_WIDTH)
     expect(front.height).toBe(COVER_CANVAS_HEIGHT)
@@ -73,42 +84,36 @@ describe('switchCaseTexture', () => {
     expect(back.height).toBe(COVER_CANVAS_HEIGHT)
   })
 
-  it('paints title, spine title, completion badge, and back-cover shiny stats when 2D context is available', () => {
+  it('paints the region, spine title, dex chips, completion and back-cover shiny stats', () => {
     const mockCtx = createMock2dContext()
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(mockCtx)
 
-    const game = GAME_GROUP_LIST.find((g) => g.group === 'pla')!
-    const visual = GAME_CASE_VISUALS.pla
-    const completeProgress = { caught: 242, total: 242, percent: 100, dexCount: 1 }
+    const item = makeItem('pla', { caught: 242, total: 242, percent: 100, dexCount: 1 }, [
+      { tag: 'Base', name: 'Hisui', percent: 100 }
+    ])
 
-    createFrontCoverCanvas(game, visual, completeProgress)
-    createSpineCanvas(visual)
-    createBackCoverCanvas(game, visual, completeProgress)
+    createFrontCoverCanvas(item, 'home')
+    createSpineCanvas(item.visual)
+    createBackCoverCanvas(item.game, item.visual, item.progress)
 
     const drawnText = (mockCtx.fillText as ReturnType<typeof vi.fn>).mock.calls.map((call) => call[0])
 
-    expect(drawnText).toContain('Legends: Arceus')
+    expect(drawnText).toContain('Hisui')
+    expect(drawnText).toContain('Base')
+    expect(drawnText).toContain('★ 242 / 242 shiny')
     expect(drawnText).toContain('★ 100%')
-    expect(drawnText).toContain('100%')
-    expect(drawnText).toContain(visual.spineTitle)
+    expect(drawnText).toContain(item.visual.spineTitle)
     expect(drawnText).toContain('★ 242 / 242 Shiny')
     expect(drawnText).toContain('★ 100% Complete')
-  })
-
-  it('resolves cover URLs only when every version of a game has a cover', () => {
-    const sv = GAME_GROUP_LIST.find((g) => g.group === 'sv')!
-    expect(getGameCoverUrls(sv, { scarlet: '/s.jpg', violet: '/v.jpg' })).toEqual(['/s.jpg', '/v.jpg'])
-    expect(getGameCoverUrls(sv, { scarlet: '/s.jpg' })).toBeNull()
-    expect(getGameCoverUrls(sv, {})).toBeNull()
   })
 })
 
 /** Image stand-in that "loads" on the next microtask, failing for any src containing `missing` */
 class FakeImage {
-  naturalWidth = 400
-  naturalHeight = 640
-  width = 400
-  height = 640
+  naturalWidth = 96
+  naturalHeight = 96
+  width = 96
+  height = 96
   crossOrigin = ''
   onload: (() => void) | null = null
   onerror: (() => void) | null = null
@@ -124,14 +129,20 @@ class FakeImage {
   }
 }
 
-describe('switchCaseTexture official art', () => {
-  // Fresh module per test so the image caches start empty and cover URLs can be stubbed
-  const loadTextureModule = async (coverUrls: string[] | null) => {
+/** Three-frame GIF decoder, 100 ms per frame */
+class FakeImageDecoder {
+  static isTypeSupported = async () => true
+  tracks = { ready: Promise.resolve(), selectedTrack: { frameCount: 3 } }
+  async decode({ frameIndex }: { frameIndex: number }) {
+    return { image: { duration: 100_000, frameIndex, close: () => {} } }
+  }
+  close() {}
+}
+
+describe('switchCaseTexture legendaries', () => {
+  // Fresh module per test so the image and sprite caches start empty
+  const loadTextureModule = async () => {
     vi.resetModules()
-    vi.doMock('@/constants/referenceData', async (importOriginal) => ({
-      ...(await importOriginal<typeof import('@/constants/referenceData')>()),
-      getGameCoverUrls: () => coverUrls
-    }))
     return import('@/utils/switchCaseTexture')
   }
 
@@ -143,80 +154,100 @@ describe('switchCaseTexture official art', () => {
 
   afterEach(() => {
     vi.restoreAllMocks()
-    vi.doUnmock('@/constants/referenceData')
     vi.unstubAllGlobals()
   })
 
-  it('paints both covers split diagonally with a progress strip once the art loads', async () => {
+  it('faces two legendaries off in the user sprite style and switches with it', async () => {
     vi.stubGlobal('Image', FakeImage)
     const mockCtx = createMock2dContext()
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(mockCtx)
-    const texture = await loadTextureModule(['/covers/scarlet.jpg', '/covers/violet.jpg'])
+    const texture = await loadTextureModule()
+    const item = makeItem('sv', { caught: 10, total: 700, percent: 1, dexCount: 3 })
 
-    const game = GAME_GROUP_LIST.find((g) => g.group === 'sv')!
-    const progress = { caught: 664, total: 664, percent: 100, dexCount: 3 }
+    // Record whether smoothing was on for each image drawn
+    const smoothingBySrc = new Map<string, boolean>()
+    ;(mockCtx.drawImage as ReturnType<typeof vi.fn>).mockImplementation((img: FakeImage) => {
+      smoothingBySrc.set(img.src, mockCtx.imageSmoothingEnabled)
+    })
 
+    let canvas: HTMLCanvasElement | null = null
     await new Promise<void>((resolve) => {
-      texture.createFrontCoverCanvas(game, GAME_CASE_VISUALS.sv, progress, resolve)
-      // Ignore the synchronous drawn-case first paint
+      canvas = texture.createFrontCoverCanvas(item, 'default', resolve)
       vi.clearAllMocks()
     })
 
-    expect(getDrawnSources(mockCtx)).toEqual(['/covers/scarlet.jpg', '/covers/violet.jpg'])
-    expect(mockCtx.clip).toHaveBeenCalledTimes(2)
-    expect(getFillTexts(mockCtx)).toEqual(['★ 100%'])
-    expect(mockCtx.strokeRect).toHaveBeenCalled()
+    const drawn = getDrawnSources(mockCtx)
+    expect(drawn).toContain(getPokemonSpriteUrl(1007, 'default'))
+    expect(drawn).toContain(getPokemonSpriteUrl(1008, 'default'))
+    expect(drawn).toContain(SWITCH_LOGO_MARK)
+    // The second legendary is mirrored to face the first; pixel sprites draw without smoothing
+    expect(mockCtx.scale).toHaveBeenCalledWith(-1, 1)
+    expect(smoothingBySrc.get(getPokemonSpriteUrl(1007, 'default'))).toBe(false)
 
-    // Track bar ends well clear of the right-aligned '★ 100%' label (x = w - 28 = 484)
-    const barRightEdges = (mockCtx.quadraticCurveTo as ReturnType<typeof vi.fn>).mock.calls
-      .filter((call) => call[1] === texture.COVER_CANVAS_HEIGHT - 54)
-      .map((call) => call[0] as number)
-    expect(barRightEdges.length).toBeGreaterThan(0)
-    expect(Math.max(...barRightEdges)).toBeLessThanOrEqual(380)
+    vi.clearAllMocks()
+    await new Promise<void>((resolve) => texture.drawFrontCover(canvas!, item, 'home', resolve))
+    expect(getDrawnSources(mockCtx)).toEqual(
+      expect.arrayContaining([getPokemonSpriteUrl(1007, 'home'), getPokemonSpriteUrl(1008, 'home')])
+    )
 
-    // Subsequent paint with cached official covers draws synchronously without triggering onAsyncRedraw
+    // Cached sprites repaint synchronously, without an async redraw
     vi.clearAllMocks()
     const cachedRedraw = vi.fn()
-    texture.createFrontCoverCanvas(game, GAME_CASE_VISUALS.sv, progress, cachedRedraw)
+    texture.drawFrontCover(canvas!, item, 'default', cachedRedraw)
     await Promise.resolve()
-    await Promise.resolve()
-    expect(getDrawnSources(mockCtx)).toEqual(['/covers/scarlet.jpg', '/covers/violet.jpg'])
-    expect(getFillTexts(mockCtx)).toEqual(['★ 100%'])
+    expect(getDrawnSources(mockCtx)).toContain(getPokemonSpriteUrl(1007, 'default'))
     expect(cachedRedraw).not.toHaveBeenCalled()
   })
 
-  it('falls back to the drawn case when a cover fails to load', async () => {
+  it('steps animated sprites frame by frame', async () => {
     vi.stubGlobal('Image', FakeImage)
+    vi.stubGlobal('ImageDecoder', FakeImageDecoder)
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: true,
+        headers: new Headers({ 'content-type': 'image/gif' }),
+        arrayBuffer: async () => new ArrayBuffer(8)
+      }))
+    )
+    vi.stubGlobal(
+      'createImageBitmap',
+      vi.fn(async (image: { frameIndex: number }) => ({ width: 80, height: 60, frameIndex: image.frameIndex }))
+    )
     const mockCtx = createMock2dContext()
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(mockCtx)
-    const texture = await loadTextureModule(['/covers/missing.jpg'])
+    const texture = await loadTextureModule()
+    const item = makeItem('pla', { caught: 1, total: 242, percent: 0, dexCount: 1 })
 
-    const game = GAME_GROUP_LIST.find((g) => g.group === 'pla')!
-    const progress = { caught: 10, total: 242, percent: 4, dexCount: 1 }
-
+    let canvas: HTMLCanvasElement | null = null
     await new Promise<void>((resolve) => {
-      texture.createFrontCoverCanvas(game, GAME_CASE_VISUALS.pla, progress, resolve)
-      vi.clearAllMocks()
+      canvas = texture.createFrontCoverCanvas(item, 'showdown', resolve)
     })
 
-    expect(getFillTexts(mockCtx)).toContain('Legends: Arceus')
-    expect(getDrawnSources(mockCtx)).toContain(SWITCH_LOGO_MARK)
+    expect(texture.advanceFrontCoverAnimation(canvas!, 50)).toBe(false)
+    vi.clearAllMocks()
+    expect(texture.advanceFrontCoverAnimation(canvas!, 150)).toBe(true)
+    const frame = (mockCtx.drawImage as ReturnType<typeof vi.fn>).mock.calls.find(
+      (call) => (call[0] as { frameIndex?: number }).frameIndex !== undefined
+    )
+    expect((frame?.[0] as { frameIndex: number }).frameIndex).toBe(1)
+    expect(texture.advanceFrontCoverAnimation(canvas!, 160)).toBe(false)
+    // Loops back to frame one after 300 ms
+    expect(texture.advanceFrontCoverAnimation(canvas!, 320)).toBe(true)
   })
 
   it('repaints the spine and back cover with the Switch logo once it loads', async () => {
     vi.stubGlobal('Image', FakeImage)
     const mockCtx = createMock2dContext()
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(mockCtx)
-    const texture = await loadTextureModule(null)
+    const texture = await loadTextureModule()
 
-    const game = GAME_GROUP_LIST.find((g) => g.group === 'swsh')!
-    const visual = GAME_CASE_VISUALS.swsh
-    const progress = { caught: 1, total: 400, percent: 0, dexCount: 3 }
+    const item = makeItem('swsh', { caught: 1, total: 400, percent: 0, dexCount: 3 })
 
     const spineRedraw = vi.fn()
     const backRedraw = vi.fn()
-    texture.createSpineCanvas(visual, spineRedraw)
-    texture.createBackCoverCanvas(game, visual, progress, backRedraw)
+    texture.createSpineCanvas(item.visual, spineRedraw)
+    texture.createBackCoverCanvas(item.game, item.visual, item.progress, backRedraw)
     expect(getFillTexts(mockCtx)).toEqual(expect.arrayContaining(['SW', 'NINTENDO SWITCH']))
 
     await vi.waitFor(() => {

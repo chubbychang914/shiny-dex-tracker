@@ -1,15 +1,16 @@
 import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 import * as THREE from 'three'
-import type { GameCaseVisualMeta, GameGroupMeta } from '@/types'
+import type { SpriteType } from '@/types'
 import {
+  advanceFrontCoverAnimation,
   createBackCoverCanvas,
   createFrontCoverCanvas,
   createSpineCanvas,
   drawBackCoverProgress,
+  drawFrontCover,
   getCaseAccent,
-  redrawFrontCoverProgress,
   SHINY_GOLD,
-  type CaseProgressSnapshot
+  type CaseCoverItem
 } from '@/utils/switchCaseTexture'
 import { prefersReducedMotion } from '@/utils/helpers'
 
@@ -38,11 +39,7 @@ export type MorphFrame = {
   rimOpacity: number
 }
 
-export type SwitchCaseItem = {
-  game: GameGroupMeta
-  visual: GameCaseVisualMeta
-  progress: CaseProgressSnapshot
-}
+export type SwitchCaseItem = CaseCoverItem
 
 type UseSwitchCaseCarouselOptions = {
   containerRef: Readonly<Ref<HTMLElement | null>>
@@ -51,6 +48,8 @@ type UseSwitchCaseCarouselOptions = {
   activeIndex: Readonly<Ref<number>>
   flipState: Readonly<Ref<CaseFlipState>>
   paused?: Readonly<Ref<boolean>>
+  /** The user's sprite style, which the box legendaries on each case front follow */
+  spriteStyle: Readonly<Ref<SpriteType>>
   onSelectIndex: (index: number) => void
   onOpenActiveCase?: () => void
   onFlipProgress?: (progress: number, rect: CaseScreenRect | null) => void
@@ -343,7 +342,7 @@ export const useSwitchCaseCarousel = (options: UseSwitchCaseCarouselOptions) => 
     list.forEach((item, index) => {
       const isComplete = item.progress.percent >= 100
 
-      const frontCanvas = createFrontCoverCanvas(item.game, item.visual, item.progress, () => {
+      const frontCanvas = createFrontCoverCanvas(item, options.spriteStyle.value, () => {
         if (!isDisposed) {
           frontTexture.needsUpdate = true
         }
@@ -467,11 +466,12 @@ export const useSwitchCaseCarousel = (options: UseSwitchCaseCarouselOptions) => 
       })
       entry.backTexture.needsUpdate = true
 
-      redrawFrontCoverProgress(entry.frontCanvas, item.game, item.visual, item.progress, () => {
+      drawFrontCover(entry.frontCanvas, item, options.spriteStyle.value, () => {
         if (!isDisposed) {
           entry.frontTexture.needsUpdate = true
         }
       })
+      entry.frontTexture.needsUpdate = true
     })
   }
 
@@ -679,6 +679,12 @@ export const useSwitchCaseCarousel = (options: UseSwitchCaseCarouselOptions) => 
 
       entry.mesh.rotation.y = THREE.MathUtils.damp(entry.mesh.rotation.y, targetRotY, 10, dt)
       entry.mesh.rotation.x = THREE.MathUtils.damp(entry.mesh.rotation.x, targetRotX, 10, dt)
+    }
+
+    // Only the active case plays animated sprites, so at most one texture uploads per GIF frame
+    const activeEntry = caseEntries[activeIdx]
+    if (!isReducedMotion && activeEntry && advanceFrontCoverAnimation(activeEntry.frontCanvas, now)) {
+      activeEntry.frontTexture.needsUpdate = true
     }
 
     renderer.render(scene, camera)
@@ -949,10 +955,22 @@ export const useSwitchCaseCarousel = (options: UseSwitchCaseCarouselOptions) => 
   )
 
   watch(
-    () => options.items.value.map((item) => `${item.progress.caught}/${item.progress.total}`).join('|'),
+    () =>
+      options.items.value
+        .map(
+          (item) => `${item.progress.caught}/${item.progress.total}:${item.dexes.map((dex) => dex.percent).join(',')}`
+        )
+        .join('|'),
     () => {
       refreshCaseTexturesProgress()
       updateActiveColors()
+    }
+  )
+
+  watch(
+    () => options.spriteStyle.value,
+    () => {
+      refreshCaseTexturesProgress()
     }
   )
 

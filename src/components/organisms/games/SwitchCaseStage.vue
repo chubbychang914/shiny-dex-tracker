@@ -124,10 +124,7 @@
               boxShadow: `0 16px 34px rgba(0, 0, 0, 0.6), 0 0 24px ${activeGlow}`
             }"
           >
-            <span
-              v-if="!activeCoverUrl"
-              class="fallback-case__top"
-            >
+            <span class="fallback-case__top">
               <span
                 class="fallback-case__switch-badge"
                 aria-hidden="true"
@@ -144,18 +141,12 @@
               </span>
             </span>
 
-            <img
-              v-if="activeCoverUrl"
-              class="fallback-case__cover"
-              :src="activeCoverUrl"
-              :alt="`${activeItem.game.displayName} box art`"
-            />
             <span
-              v-else
               class="fallback-case__art"
+              :class="{ 'fallback-case__art--pixel': isPixelSpriteStyle }"
             >
               <img
-                :src="getPokemonSpriteUrl(activeItem.visual.mascotIds[0] ?? 25, 'artwork')"
+                :src="getPokemonSpriteUrl(activeItem.visual.mascotIds[0] ?? 25, spriteStyle)"
                 :alt="activeItem.game.displayName"
               />
             </span>
@@ -236,7 +227,8 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, toRef, watch } from 'vue'
-import { GAME_ICONS, getGameCoverUrls } from '@/constants/referenceData'
+import { GAME_ICONS } from '@/constants/referenceData'
+import { useUserPreferencesStore } from '@/stores/userPreferences/settings'
 import { getPokemonSpriteUrl } from '@/utils/helpers'
 import { getCaseAccent, getCaseGlow } from '@/utils/switchCaseTexture'
 import {
@@ -289,7 +281,9 @@ const fallbackBoxStyle = computed(() => {
   return { transform: `rotateY(${deg.toFixed(2)}deg)` }
 })
 
-const activeCoverUrl = computed(() => (activeItem.value ? getGameCoverUrls(activeItem.value.game)?.[0] : undefined))
+const userPreferencesStore = useUserPreferencesStore()
+const spriteStyle = computed(() => userPreferencesStore.spriteStyle)
+const isPixelSpriteStyle = computed(() => spriteStyle.value === 'default' || spriteStyle.value === 'showdown')
 const activeAccent = computed(() => getCaseAccent(activeItem.value))
 const activeGlow = computed(() => getCaseGlow(activeItem.value))
 
@@ -378,6 +372,7 @@ const {
   activeIndex: toRef(props, 'activeIndex'),
   flipState: toRef(props, 'flipState'),
   paused: toRef(props, 'paused'),
+  spriteStyle,
   onSelectIndex: selectIndex,
   onOpenActiveCase: requestOpenActive,
   onFlipProgress: (progress, rect) => props.onFlipProgress?.(progress, rect),
@@ -748,14 +743,6 @@ onBeforeUnmount(() => {
   }
 
   // Official box art fills the whole face; the progress footer sits over its bottom edge
-  &__cover {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-
   &__footer {
     position: relative;
     margin-top: auto;
@@ -773,6 +760,10 @@ onBeforeUnmount(() => {
       width: 124px;
       height: 124px;
       object-fit: contain;
+    }
+
+    &--pixel img {
+      image-rendering: pixelated;
     }
   }
 

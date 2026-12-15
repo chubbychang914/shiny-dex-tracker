@@ -35,10 +35,10 @@ Mobile-first Progressive Web App (PWA) for tracking Shiny Pokémon collections a
 - `src/components/` — Atomic Design: `atoms/` (`AppIcon`, `BallMark`, `BaseButton`, `PixelPokemonCenter`, `PixelSparkle`, `PixelTree`), `molecules/{cards,drawers,meadow,settings}/` (`DrawerHeader`, `PixelDioramaHeader`, `BoxPager`), `organisms/{layouts,drawers,modals,settings,games}/` (`BoxJumpDrawer`). `organisms/games/SwitchCaseStage.vue` is the full-page three.js game-case carousel on `/game-dex`; `organisms/games/GameDexStats.vue` shows the full-view shiny stats and Base/DLC dexes when a case flips open.
 - `src/stores/` — Pinia setup stores: `pokeApiData.ts`, `caughtPokemon.ts`, `dexBox.ts`, `filterQueries.ts`, `bottomDrawer.ts`, `confirmDialog.ts`, `userPreferences/{theme,layout,settings}.ts`.
 - `src/composables/` — `useFilteredPokedex.ts` (filter/search/sort pipeline, per-dex filter hydration), `useSettingsActions.ts` (Settings backup/import, cache clear, resets behind the confirm dialog), `useSwitchCaseCarousel.ts` (three.js scene, gestures, WebGL lifecycle/disposal for `SwitchCaseStage`).
-- `src/constants/referenceData.ts` — `THEME_MODES` (+ `isThemeMode`), `REGIONS`, `TYPES`, `GAME_ICONS`, `ALL_POKEDEX_GROUPS`, `DEX_GROUPS`, `GAME_GROUP_LIST`, `GAME_CASE_VISUALS`, `SWITCH_LOGO`/`SWITCH_LOGO_MARK`, optional `GAME_COVERS` (globbed from `src/assets/images/gameCovers/`, see its README) + `getGameCoverUrls`, `getTypeIconUrl` (globbed type icons), and lookup helpers.
+- `src/constants/referenceData.ts` — `THEME_MODES` (+ `isThemeMode`), `REGIONS`, `TYPES`, `GAME_ICONS`, `ALL_POKEDEX_GROUPS`, `DEX_GROUPS`, `GAME_GROUP_LIST`, `GAME_CASE_VISUALS`, `SWITCH_LOGO`/`SWITCH_LOGO_MARK`, `getTypeIconUrl` (globbed type icons), and lookup helpers.
 - `src/utils/helpers.ts` — `normalizePokemonEntry`, `formatLegacyPokemonName`, `getPokemonSpriteUrl`, `getEntryDexNumber` / `formatDexNumber` (4-digit dex numbers), `toPercent`, `prefersReducedMotion`, custom `debounce`.
 - `src/utils/localStorageDB/dexFilters.ts` — Per-dex filter persistence (`pokedex/dex-filters`).
-- `src/utils/switchCaseTexture.ts` — Canvas painters for the game-case front/spine/back textures (promise-cached image loads; official covers when present, drawn case otherwise).
+- `src/utils/switchCaseTexture.ts` — Canvas painters for the game-case front/spine/back textures (promise-cached image loads). The front has an accent spine stripe, the region title, the box legendaries (`mascotIds`) facing off in the user's sprite style, and Base/DLC dex chips. Animated style decodes GIF frames with `ImageDecoder` and only the active case animates; other browsers show the first frame. No official box art.
 - `src/utils/pokemonCenterTexture.ts` — Procedural `NearestFilter` pixel-art canvas textures + toon gradient ramp for a 3D Pokémon Center (palettes keyed by `ThemeMode`, night window emissive masks). Kept as an art asset; nothing renders it since hold-to-inspect was removed.
 - `src/utils/boxTransition.ts` — Rubber-band edge resistance and 2D grid shape helpers for GSAP vertical PC Box card switching.
 - `src/styles/` — `tokens.scss` (CSS custom properties from the design system, imported once in `main.ts`), `variable.scss` (SCSS aliases + type/focus mixins only, auto-injected into all SCSS), `reset.scss`.
@@ -74,7 +74,8 @@ Mobile-first Progressive Web App (PWA) for tracking Shiny Pokémon collections a
 2. **Protect generated data**: Never hand-edit `public/raw-pokemon-data.json` or `public/data/`. Always ask the user before running `npm run gen:pokemon-data` (live PokeAPI GraphQL beta; it rewrites all generated files).
 3. **Mobile-first & lean dependencies**: Preserve the mobile-first PWA layout (`100dvh`, `env(safe-area-inset-bottom)`, `4×4` 16-item / `6×5` 30-item single-box PC Box stage sized to fit both stage width and height (no scrolling) with GSAP vertical card switching and a pinned `BoxPager`, bottom drawers) and avoid adding new npm packages when a small local helper (like `debounce` in `src/utils/helpers.ts`) suffices.
 4. **Keep docs & skills in sync**: When changing architecture, storage schemas, or Pokédex lists, update `AGENTS.md`, `docs/`, and the relevant `.agents/skills/*/SKILL.md`. After editing any skill in `.agents/skills/`, run `npm run sync:skills` to refresh `.claude/skills/`.
-5. **Version & Vite config stability**: Do not modify `src/config/version.ts` or `vite.config.ts` (server or `VitePWA` settings) unless explicitly requested.
+5. **Version & Vite config stability**: Change `src/config/version.ts` or `vite.config.ts` (server or `VitePWA` settings) only when explicitly requested. The version's single source of truth is `version` in `package.json` (keep `package-lock.json` in step); Vite injects it as `__APP_VERSION__`. The `server` block in `vite.config.ts` is marked `// DELETE on production`: confirm with the user before touching it.
+6. **Release check** (only when asked): run the three checks above plus `npm run format:check`, then `npm run build` and confirm `dist/` holds `sw.js`, `manifest.webmanifest` and `raw-pokemon-data.json`. Then `npm run preview` at `390x844`: the app boots, the service worker registers without console errors, and caught data survives a reload. Stop the preview afterwards.
 
 ## Project Skills (`.agents/skills/`)
 
@@ -82,6 +83,5 @@ Activate the relevant skill before performing these workflows:
 - `code-trimming` — Removing redundant or unused code. Reshuffle only when the benefit is large.
 - `add-game-dex` — Adding a new Pokémon game or DLC Pokédex.
 - `pokemon-data-pipeline` — Modifying data generation, normalization, naming rules, variants, or sprite URLs.
-- `vue-ui-conventions` — Building/refactoring views, Atomic Design components, drawers, themes, or `DexLayout`.
+- `vue-ui-conventions` — Building/refactoring views, Atomic Design components, drawers, SCSS, or `DexLayout`.
 - `testing-and-verification` — Writing Vitest unit tests and running mandatory real-browser verification.
-- `pwa-and-release` — Updating `package.json` version / `version.ts`, `VitePWA` config, or verifying production builds (only when asked).

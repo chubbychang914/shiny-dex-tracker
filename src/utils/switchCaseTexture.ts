@@ -1,5 +1,5 @@
-import type { GameCaseVisualMeta, GameGroupMeta } from '@/types'
-import { GAME_ICONS, SWITCH_LOGO, SWITCH_LOGO_MARK, getGameCoverUrls } from '@/constants/referenceData'
+import type { DexTierTag, GameCaseVisualMeta, GameGroupMeta, SpriteType } from '@/types'
+import { SWITCH_LOGO, SWITCH_LOGO_MARK } from '@/constants/referenceData'
 import { getPokemonSpriteUrl } from '@/utils/helpers'
 
 export type CaseProgressSnapshot = {
@@ -7,6 +7,21 @@ export type CaseProgressSnapshot = {
   total: number
   percent: number
   dexCount: number
+}
+
+/** One Base / DLC dex chip on a case front */
+export type CaseDexProgress = {
+  tag: DexTierTag
+  name: string
+  percent: number
+}
+
+/** Everything a game case paints */
+export type CaseCoverItem = {
+  game: GameGroupMeta
+  visual: GameCaseVisualMeta
+  progress: CaseProgressSnapshot
+  dexes: readonly CaseDexProgress[]
 }
 
 export const COVER_CANVAS_WIDTH = 512
@@ -92,27 +107,125 @@ const paintWithLocalImage = (
   })
 }
 
-/** Draw an image so it fills the target box (like CSS `object-fit: cover`), centered on `focusX` */
-const drawImageCover = (
-  ctx: CanvasRenderingContext2D,
-  img: HTMLImageElement,
-  boxWidth: number,
-  boxHeight: number,
-  focusX = boxWidth / 2
-) => {
-  const srcW = img.naturalWidth || img.width
-  const srcH = img.naturalHeight || img.height
-  if (!srcW || !srcH) return
-  const scale = Math.max(boxWidth / srcW, boxHeight / srcH)
-  const drawW = srcW * scale
-  const drawH = srcH * scale
-  ctx.drawImage(img, focusX - drawW / 2, (boxHeight - drawH) / 2, drawW, drawH)
+// ******************************
+// LEGENDARY SPRITES (follow the user's sprite style)
+// ******************************
+type CaseSprite =
+  | { kind: 'still'; image: HTMLImageElement; pixel: boolean }
+  | {
+      kind: 'animated'
+      frames: ImageBitmap[]
+      /** Cumulative end time of each frame in ms, so a frame is found from `time % duration` */
+      frameEnds: number[]
+      duration: number
+      width: number
+      height: number
+    }
+
+const spriteCache = new Map<string, Promise<CaseSprite | null>>()
+const loadedSprites = new Map<string, CaseSprite>()
+
+// Browsers play GIF frame delays under 20 ms at 100 ms; match them
+const MIN_GIF_FRAME_MS = 20
+const DEFAULT_GIF_FRAME_MS = 100
+
+/**
+ * Every frame of an animated sprite; `missing` when the file doesn't exist, or `null` when it can't be decoded here
+ * (no `ImageDecoder`), so the caller shows it as a still image instead
+ */
+const decodeAnimatedSprite = async (url: string): Promise<CaseSprite | 'missing' | null> => {
+  if (typeof ImageDecoder === 'undefined' || typeof createImageBitmap === 'undefined') return null
+  try {
+    const response = await fetch(url)
+    if (response.status === 404) return 'missing'
+    if (!response.ok) return null
+    const type = response.headers.get('content-type') || 'image/gif'
+    if (!(await ImageDecoder.isTypeSupported(type))) return null
+
+    const decoder = new ImageDecoder({ data: await response.arrayBuffer(), type })
+    try {
+      await decoder.tracks.ready
+      const frameCount = decoder.tracks.selectedTrack?.frameCount ?? 1
+      const frames: ImageBitmap[] = []
+      const frameEnds: number[] = []
+      let elapsed = 0
+      for (let frameIndex = 0; frameIndex < frameCount; frameIndex++) {
+        const { image } = await decoder.decode({ frameIndex })
+        frames.push(await createImageBitmap(image))
+        const frameMs = (image.duration ?? 0) / 1000
+        elapsed += frameMs < MIN_GIF_FRAME_MS ? DEFAULT_GIF_FRAME_MS : frameMs
+        frameEnds.push(elapsed)
+        image.close()
+      }
+      const first = frames[0]
+      if (!first) return null
+      return { kind: 'animated', frames, frameEnds, duration: elapsed, width: first.width, height: first.height }
+    } finally {
+      decoder.close()
+    }
+  } catch {
+    return null
+  }
 }
 
-const loadMascotSprite = async (pokemonId: number): Promise<HTMLImageElement | null> => {
-  const artworkImg = await loadImageSafe(getPokemonSpriteUrl(pokemonId, 'artwork'), true)
-  if (artworkImg) return artworkImg
-  return loadImageSafe(getPokemonSpriteUrl(pokemonId, 'home'), true)
+const loadCaseSprite = (pokemonId: number, style: SpriteType): Promise<CaseSprite | null> => {
+  const url = getPokemonSpriteUrl(pokemonId, style)
+  const cached = spriteCache.get(url)
+  if (cached) return cached
+
+  const pending = (async (): Promise<CaseSprite | null> => {
+    const animated = style === 'showdown' ? await decodeAnimatedSprite(url) : null
+    if (animated && animated !== 'missing') return animated
+    const image = animated === 'missing' ? null : await loadImageSafe(url, true)
+    if (image) return { kind: 'still', image, pixel: style === 'default' || style === 'showdown' }
+    // Some Pokémon have no animated sprite (e.g. shiny Miraidon): use the still pixel one
+    return style === 'showdown' ? loadCaseSprite(pokemonId, 'default') : null
+  })().then((sprite) => {
+    if (sprite) {
+      loadedSprites.set(url, sprite)
+    } else {
+      spriteCache.delete(url)
+    }
+    return sprite
+  })
+  spriteCache.set(url, pending)
+  return pending
+}
+
+const peekCaseSprite = (pokemonId: number, style: SpriteType): CaseSprite | null =>
+  loadedSprites.get(getPokemonSpriteUrl(pokemonId, style)) ?? null
+
+const getSpriteFrameIndex = (sprite: CaseSprite, timeMs: number): number => {
+  if (sprite.kind !== 'animated' || sprite.frames.length < 2 || sprite.duration <= 0) return 0
+  const t = timeMs % sprite.duration
+  const index = sprite.frameEnds.findIndex((end) => t < end)
+  return index < 0 ? 0 : index
+}
+
+type SpriteBox = { x: number; y: number; size: number; mirror: boolean }
+
+/** Fit a sprite in its box: pixel styles scale by whole numbers without smoothing so pixels stay square */
+const drawSpriteInBox = (ctx: CanvasRenderingContext2D, sprite: CaseSprite, timeMs: number, box: SpriteBox) => {
+  const source = sprite.kind === 'animated' ? sprite.frames[getSpriteFrameIndex(sprite, timeMs)] : sprite.image
+  const srcW = sprite.kind === 'animated' ? sprite.width : sprite.image.naturalWidth || sprite.image.width
+  const srcH = sprite.kind === 'animated' ? sprite.height : sprite.image.naturalHeight || sprite.image.height
+  if (!source || !srcW || !srcH) return
+
+  const isPixel = sprite.kind === 'animated' || sprite.pixel
+  const fit = box.size / Math.max(srcW, srcH)
+  const scale = isPixel ? Math.max(1, Math.round(fit)) : fit
+  const drawW = srcW * scale
+  const drawH = srcH * scale
+
+  ctx.save()
+  ctx.imageSmoothingEnabled = !isPixel
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.6)'
+  ctx.shadowBlur = 20
+  ctx.shadowOffsetY = 10
+  ctx.translate(box.x + box.size / 2, box.y + box.size / 2)
+  if (box.mirror) ctx.scale(-1, 1)
+  ctx.drawImage(source, -drawW / 2, -drawH / 2, drawW, drawH)
+  ctx.restore()
 }
 
 const drawRoundedRect = (
@@ -173,54 +286,12 @@ const drawPokeballWatermark = (
   ctx.restore()
 }
 
-const drawSwitchCornerBadge = (ctx: CanvasRenderingContext2D, logoMark: HTMLImageElement | null) => {
-  ctx.save()
-  ctx.fillStyle = SWITCH_RED
-  ctx.beginPath()
-  ctx.moveTo(0, 0)
-  ctx.lineTo(86, 0)
-  ctx.lineTo(86, 84)
-  ctx.quadraticCurveTo(86, 102, 68, 102)
-  ctx.lineTo(0, 102)
-  ctx.closePath()
-  ctx.fill()
-
-  if (logoMark) {
-    ctx.drawImage(logoMark, 17, 25, 52, 52)
-    ctx.restore()
-    return
-  }
-
-  // Minimalist Joy-Con pair icon inside the red corner badge
-  ctx.strokeStyle = '#ffffff'
-  ctx.fillStyle = '#ffffff'
-  ctx.lineWidth = 3.5
-
-  // Left Joy-Con (solid)
-  drawRoundedRect(ctx, 22, 24, 18, 48, 8)
-  ctx.fill()
-  ctx.fillStyle = SWITCH_RED
-  ctx.beginPath()
-  ctx.arc(31, 38, 3.5, 0, Math.PI * 2)
-  ctx.fill()
-
-  // Right Joy-Con (outlined)
-  ctx.strokeStyle = '#ffffff'
-  ctx.fillStyle = '#ffffff'
-  drawRoundedRect(ctx, 45, 24, 18, 48, 8)
-  ctx.stroke()
-  ctx.beginPath()
-  ctx.arc(54, 56, 3.5, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.restore()
-}
-
 const drawSparkles = (ctx: CanvasRenderingContext2D, accentColor: string, isComplete: boolean) => {
   const stars = [
-    { x: 92, y: 215, size: 13, color: SHINY_GOLD, alpha: 0.9 },
-    { x: 422, y: 248, size: 10, color: '#ffffff', alpha: 0.78 },
-    { x: 405, y: 470, size: 12, color: accentColor, alpha: 0.85 },
-    { x: 112, y: 490, size: 9, color: '#ffffff', alpha: 0.65 }
+    { x: 196, y: 236, size: 13, color: SHINY_GOLD, alpha: 0.9 },
+    { x: 470, y: 452, size: 10, color: '#ffffff', alpha: 0.78 },
+    { x: 360, y: 560, size: 12, color: accentColor, alpha: 0.85 },
+    { x: 116, y: 330, size: 9, color: '#ffffff', alpha: 0.65 }
   ]
 
   for (const star of stars) {
@@ -239,23 +310,6 @@ const drawSparkles = (ctx: CanvasRenderingContext2D, accentColor: string, isComp
     ctx.restore()
   }
 }
-
-type FrontCoverImages = {
-  icons: (HTMLImageElement | null)[]
-  mascots: (HTMLImageElement | null)[]
-  /** Official box art (one per game version); `null` paints the drawn case instead */
-  covers: HTMLImageElement[] | null
-  logoMark: HTMLImageElement | null
-}
-
-const EMPTY_FRONT_IMAGES: FrontCoverImages = { icons: [], mascots: [], covers: null, logoMark: null }
-
-// Two-version cases split the front diagonally: version A on the left, version B on the right
-const COVER_SPLIT_TOP_X = 0.62
-const COVER_SPLIT_BOTTOM_X = 0.38
-/** Shift each half's cover toward its own side so its center (title, mascot) stays in view */
-const COVER_SPLIT_FOCUS_SHIFT = 0.2
-const COVER_STRIP_HEIGHT = 0.11
 
 /** Rounded progress bar: a translucent track with an accent fill (always at least a round dot once started) */
 const drawProgressBar = (
@@ -280,33 +334,6 @@ const drawProgressBar = (
   }
 }
 
-const drawFrontProgressBar = (
-  ctx: CanvasRenderingContext2D,
-  w: number,
-  h: number,
-  percent: number,
-  activeAccent: string,
-  completeLabelPrefix: string
-) => {
-  const isComplete = percent >= 100
-  const barX = 28
-  const barY = h - 54
-  const rightReserve = isComplete && completeLabelPrefix ? 132 : 94
-  const barW = w - barX - rightReserve
-  const barH = 12
-
-  ctx.save()
-  const clampedPct = Math.max(0, Math.min(100, percent))
-  drawProgressBar(ctx, barX, barY, barW, barH, clampedPct, activeAccent, 'rgba(255, 255, 255, 0.18)')
-
-  ctx.fillStyle = isComplete ? SHINY_GOLD : '#ffffff'
-  ctx.font = '800 24px system-ui, -apple-system, sans-serif'
-  ctx.textAlign = 'right'
-  ctx.textBaseline = 'middle'
-  ctx.fillText(`${isComplete ? completeLabelPrefix : ''}${clampedPct}%`, w - 28, barY + barH / 2 + 1)
-  ctx.restore()
-}
-
 const drawCompletionFrame = (ctx: CanvasRenderingContext2D, w: number, h: number, isComplete: boolean) => {
   if (!isComplete) return
   ctx.save()
@@ -316,104 +343,187 @@ const drawCompletionFrame = (ctx: CanvasRenderingContext2D, w: number, h: number
   ctx.restore()
 }
 
-const clipPolygon = (ctx: CanvasRenderingContext2D, points: readonly [number, number][]) => {
-  ctx.beginPath()
-  points.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)))
-  ctx.closePath()
-  ctx.clip()
+// ******************************
+// FRONT COVER: accent spine stripe, region title, face-off legendaries, Base / DLC chips
+// ******************************
+const FRONT_STRIPE_WIDTH = 72
+const FRONT_TEXT_X = FRONT_STRIPE_WIDTH + 28
+const FRONT_EDGE = 24
+const DEX_CHIP_HEIGHT = 46
+const DEX_CHIP_GAP = 10
+const SUMMARY_BASELINE_OFFSET = 34
+
+/** Two box legendaries face off across the case (top-right, bottom-left mirrored); one sits centered */
+const getFaceOffBoxes = (count: number, w: number): SpriteBox[] => {
+  if (count >= 2) {
+    return [
+      { x: w - FRONT_EDGE - 250, y: 176, size: 250, mirror: false },
+      { x: FRONT_STRIPE_WIDTH + 12, y: 372, size: 250, mirror: true }
+    ]
+  }
+  const size = 300
+  return [{ x: FRONT_STRIPE_WIDTH + (w - FRONT_STRIPE_WIDTH - size) / 2, y: 214, size, mirror: false }]
 }
 
-/** Official box art front: full-bleed cover (or diagonal split of two) with a slim progress strip */
-const paintOfficialFrontCover = (
+const formatRegionName = (watermark: string) => watermark.charAt(0) + watermark.slice(1).toLowerCase()
+
+/** The subtitle without a leading "Region · " that the region title above already says */
+const getSubtitleUnderRegion = (subtitle: string, region: string) => {
+  const [first, ...rest] = subtitle.split(' · ')
+  return rest.length > 0 && first?.toLowerCase() === region.toLowerCase() ? rest.join(' · ') : subtitle
+}
+
+/** Shorten text with an ellipsis until it fits `maxWidth` */
+const fitText = (ctx: CanvasRenderingContext2D, text: string, maxWidth: number) => {
+  if (maxWidth <= 0) return ''
+  if (ctx.measureText(text).width <= maxWidth) return text
+  let trimmed = text
+  while (trimmed.length > 1 && ctx.measureText(`${trimmed}…`).width > maxWidth) {
+    trimmed = trimmed.slice(0, -1)
+  }
+  return `${trimmed}…`
+}
+
+const drawFrontStripe = (
+  ctx: CanvasRenderingContext2D,
+  h: number,
+  accent: string,
+  title: string,
+  logoMark: HTMLImageElement | null
+) => {
+  ctx.save()
+  ctx.fillStyle = accent
+  ctx.fillRect(0, 0, FRONT_STRIPE_WIDTH, h)
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.35)'
+  ctx.fillRect(FRONT_STRIPE_WIDTH - 2, 0, 2, h)
+
+  // Switch red cap with the Joy-Con mark
+  ctx.fillStyle = SWITCH_RED
+  ctx.fillRect(0, 0, FRONT_STRIPE_WIDTH, FRONT_STRIPE_WIDTH)
+  if (logoMark) {
+    ctx.drawImage(logoMark, 12, 12, FRONT_STRIPE_WIDTH - 24, FRONT_STRIPE_WIDTH - 24)
+  } else {
+    ctx.fillStyle = '#ffffff'
+    ctx.font = '900 22px system-ui, -apple-system, sans-serif'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText('SW', FRONT_STRIPE_WIDTH / 2, FRONT_STRIPE_WIDTH / 2)
+  }
+
+  // Vertical title, read bottom to top like a spine
+  ctx.translate(FRONT_STRIPE_WIDTH / 2, FRONT_STRIPE_WIDTH + (h - FRONT_STRIPE_WIDTH) / 2)
+  ctx.rotate(-Math.PI / 2)
+  ctx.fillStyle = 'rgba(11, 12, 16, 0.88)'
+  ctx.font = '800 26px system-ui, -apple-system, sans-serif'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(fitText(ctx, title, h - FRONT_STRIPE_WIDTH - 48), 0, 0)
+  ctx.restore()
+}
+
+/** Base / DLC chips stacked above the overall shiny count; returns the top of the chip block */
+const drawDexChips = (
   ctx: CanvasRenderingContext2D,
   w: number,
   h: number,
-  visual: GameCaseVisualMeta,
+  dexes: readonly CaseDexProgress[],
   progress: CaseProgressSnapshot,
-  covers: readonly HTMLImageElement[]
+  accent: string
 ) => {
   const isComplete = progress.percent >= 100
-  const activeAccent = isComplete ? SHINY_GOLD : visual.accentColor
-  const [firstCover, secondCover] = covers
+  const x = FRONT_TEXT_X
+  const width = w - x - FRONT_EDGE
+  const summaryY = h - SUMMARY_BASELINE_OFFSET
+  const chipsTop = summaryY - 44 - dexes.length * (DEX_CHIP_HEIGHT + DEX_CHIP_GAP) + DEX_CHIP_GAP
 
-  ctx.fillStyle = visual.gradientEnd
-  ctx.fillRect(0, 0, w, h)
-
-  if (firstCover && secondCover) {
-    const topX = w * COVER_SPLIT_TOP_X
-    const bottomX = w * COVER_SPLIT_BOTTOM_X
-    const shift = w * COVER_SPLIT_FOCUS_SHIFT
+  ctx.save()
+  dexes.forEach((dex, index) => {
+    const y = chipsTop + index * (DEX_CHIP_HEIGHT + DEX_CHIP_GAP)
+    const midY = y + DEX_CHIP_HEIGHT / 2 + 1
+    const pct = Math.max(0, Math.min(100, dex.percent))
 
     ctx.save()
-    clipPolygon(ctx, [
-      [0, 0],
-      [topX, 0],
-      [bottomX, h],
-      [0, h]
-    ])
-    drawImageCover(ctx, firstCover, w, h, w / 2 - shift)
+    drawRoundedRect(ctx, x, y, width, DEX_CHIP_HEIGHT, 12)
+    ctx.fillStyle = 'rgba(8, 9, 13, 0.62)'
+    ctx.fill()
+    ctx.clip()
+    if (pct > 0) {
+      ctx.globalAlpha = 0.3
+      ctx.fillStyle = accent
+      ctx.fillRect(x, y, (width * pct) / 100, DEX_CHIP_HEIGHT)
+      ctx.globalAlpha = 1
+    }
     ctx.restore()
 
-    ctx.save()
-    clipPolygon(ctx, [
-      [topX, 0],
-      [w, 0],
-      [w, h],
-      [bottomX, h]
-    ])
-    drawImageCover(ctx, secondCover, w, h, w / 2 + shift)
-    ctx.restore()
-
-    ctx.save()
-    ctx.strokeStyle = activeAccent
-    ctx.lineWidth = 4
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.6)'
-    ctx.shadowBlur = 12
-    ctx.beginPath()
-    ctx.moveTo(topX, 0)
-    ctx.lineTo(bottomX, h)
+    drawRoundedRect(ctx, x, y, width, DEX_CHIP_HEIGHT, 12)
+    ctx.strokeStyle = pct >= 100 ? SHINY_GOLD : 'rgba(255, 255, 255, 0.16)'
+    ctx.lineWidth = 2
     ctx.stroke()
-    ctx.restore()
-  } else if (firstCover) {
-    drawImageCover(ctx, firstCover, w, h)
-  }
 
-  // Slim dark strip so the progress bar stays legible over any artwork
-  const stripTop = h - h * COVER_STRIP_HEIGHT
-  const scrim = ctx.createLinearGradient(0, stripTop - 36, 0, h)
-  scrim.addColorStop(0, 'rgba(8, 9, 13, 0)')
-  scrim.addColorStop(0.35, 'rgba(8, 9, 13, 0.82)')
-  scrim.addColorStop(1, 'rgba(8, 9, 13, 0.95)')
-  ctx.fillStyle = scrim
-  ctx.fillRect(0, stripTop - 36, w, h - stripTop + 36)
+    ctx.textBaseline = 'middle'
+    ctx.textAlign = 'left'
+    ctx.font = '800 16px system-ui, -apple-system, sans-serif'
+    ctx.fillStyle = accent
+    ctx.fillText(dex.tag, x + 14, midY)
+    const nameX = x + 14 + ctx.measureText(dex.tag).width + 10
 
-  drawFrontProgressBar(ctx, w, h, progress.percent, activeAccent, '★ ')
-  drawCompletionFrame(ctx, w, h, isComplete)
+    ctx.textAlign = 'right'
+    ctx.font = '800 18px system-ui, -apple-system, sans-serif'
+    ctx.fillStyle = pct >= 100 ? SHINY_GOLD : '#ffffff'
+    const pctLabel = `${pct}%`
+    ctx.fillText(pctLabel, x + width - 14, midY)
+    const pctWidth = ctx.measureText(pctLabel).width
+
+    ctx.textAlign = 'left'
+    ctx.font = '600 18px system-ui, -apple-system, sans-serif'
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.9)'
+    ctx.fillText(fitText(ctx, dex.name, x + width - 14 - pctWidth - 12 - nameX), nameX, midY)
+  })
+
+  ctx.textBaseline = 'alphabetic'
+  ctx.textAlign = 'left'
+  ctx.font = '700 20px system-ui, -apple-system, sans-serif'
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.78)'
+  ctx.fillText(`★ ${progress.caught} / ${progress.total} shiny`, x, summaryY)
+
+  ctx.textAlign = 'right'
+  ctx.font = '800 26px system-ui, -apple-system, sans-serif'
+  ctx.fillStyle = isComplete ? SHINY_GOLD : '#ffffff'
+  ctx.fillText(isComplete ? '★ 100%' : `${Math.max(0, progress.percent)}%`, w - FRONT_EDGE, summaryY)
+  ctx.restore()
+
+  return chipsTop
 }
 
-const paintFrontCover = (
-  canvas: HTMLCanvasElement,
-  game: GameGroupMeta,
-  visual: GameCaseVisualMeta,
-  progress: CaseProgressSnapshot,
-  images: FrontCoverImages
-) => {
+type FrontCoverState = {
+  item: CaseCoverItem
+  spriteStyle: SpriteType
+  logoMark: HTMLImageElement | null
+  sprites: (CaseSprite | null)[]
+  /** Animation clock of the last paint, so progress repaints keep the current frame */
+  timeMs: number
+  frameKey: string
+  loadToken: number
+}
+
+const frontStates = new WeakMap<HTMLCanvasElement, FrontCoverState>()
+
+const getFrameKey = (state: FrontCoverState, timeMs: number) =>
+  state.sprites.map((sprite) => (sprite ? getSpriteFrameIndex(sprite, timeMs) : -1)).join(',')
+
+const paintFrontCover = (canvas: HTMLCanvasElement, state: FrontCoverState) => {
   const ctx = canvas.getContext('2d')
   if (!ctx) return
 
+  const { game, visual, progress, dexes } = state.item
   const w = canvas.width
   const h = canvas.height
   const isComplete = progress.percent >= 100
-  const activeAccent = isComplete ? SHINY_GOLD : visual.accentColor
+  const accent = isComplete ? SHINY_GOLD : visual.accentColor
+  const bodyCenterX = FRONT_STRIPE_WIDTH + (w - FRONT_STRIPE_WIDTH) / 2
+  state.frameKey = getFrameKey(state, state.timeMs)
 
-  if (images.covers) {
-    paintOfficialFrontCover(ctx, w, h, visual, progress, images.covers)
-    return
-  }
-
-  const { icons: iconImages, mascots: mascotImages } = images
-
-  // 1. Background gradient
+  // 1. Background, aura and Poké Ball watermark
   const bgGrad = ctx.createLinearGradient(0, 0, w * 0.65, h)
   bgGrad.addColorStop(0, visual.gradientStart)
   bgGrad.addColorStop(0.52, visual.gradientMid)
@@ -421,109 +531,48 @@ const paintFrontCover = (
   ctx.fillStyle = bgGrad
   ctx.fillRect(0, 0, w, h)
 
-  // 2. Soft radial aura behind hero artwork
-  const aura = ctx.createRadialGradient(w * 0.52, h * 0.43, 20, w * 0.52, h * 0.43, 240)
+  const aura = ctx.createRadialGradient(bodyCenterX, h * 0.44, 20, bodyCenterX, h * 0.44, 250)
   aura.addColorStop(0, visual.glowColor)
   aura.addColorStop(1, 'rgba(0, 0, 0, 0)')
   ctx.fillStyle = aura
   ctx.fillRect(0, 0, w, h)
 
-  // 3. Watermark region label & Pokéball
+  drawPokeballWatermark(ctx, bodyCenterX, h * 0.46, 150, accent, 0.12)
+
+  // 2. Region title + subtitle
   ctx.save()
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.055)'
-  ctx.font = '900 78px system-ui, -apple-system, sans-serif'
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  ctx.fillText(visual.regionWatermark, w / 2, 195)
-  ctx.restore()
-
-  drawPokeballWatermark(ctx, w / 2, h * 0.44, 155, activeAccent, 0.16)
-
-  // 4. Flagship shiny sprites
-  const validMascots = mascotImages.filter((img): img is HTMLImageElement => Boolean(img))
-  if (validMascots.length === 1) {
-    const img = validMascots[0]!
-    ctx.save()
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.65)'
-    ctx.shadowBlur = 24
-    ctx.shadowOffsetY = 12
-    ctx.drawImage(img, (w - 340) / 2, 185, 340, 340)
-    ctx.restore()
-  } else if (validMascots.length >= 2) {
-    ctx.save()
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.65)'
-    ctx.shadowBlur = 20
-    ctx.shadowOffsetY = 10
-    ctx.drawImage(validMascots[0]!, 34, 215, 246, 246)
-    ctx.drawImage(validMascots[1]!, 232, 235, 246, 246)
-    ctx.restore()
-  }
-
-  drawSparkles(ctx, visual.accentColor, isComplete)
-
-  // 5. Switch corner badge
-  drawSwitchCornerBadge(ctx, images.logoMark)
-
-  // 6. Top-right game icons + 100% completion star pill
-  const iconSize = 46
-  const iconGap = 10
-  let cursorX = w - 24
-  for (let i = iconImages.length - 1; i >= 0; i--) {
-    const iconImg = iconImages[i]
-    cursorX -= iconSize
-    ctx.save()
-    drawRoundedRect(ctx, cursorX, 24, iconSize, iconSize, 10)
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.42)'
-    ctx.fill()
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)'
-    ctx.lineWidth = 2
-    ctx.stroke()
-    if (iconImg) {
-      ctx.clip()
-      ctx.drawImage(iconImg, cursorX + 4, 28, iconSize - 8, iconSize - 8)
-    }
-    ctx.restore()
-    cursorX -= iconGap
-  }
-
-  if (isComplete) {
-    ctx.save()
-    drawRoundedRect(ctx, cursorX - 78, 30, 74, 34, 17)
-    ctx.fillStyle = SHINY_GOLD
-    ctx.fill()
-    ctx.fillStyle = '#121318'
-    ctx.font = '800 18px system-ui, -apple-system, sans-serif'
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.fillText('★ 100%', cursorX - 41, 48)
-    ctx.restore()
-  }
-
-  // 7. Dark bottom gradient scrim for sharp typography
-  const scrim = ctx.createLinearGradient(0, h * 0.56, 0, h)
-  scrim.addColorStop(0, 'rgba(0, 0, 0, 0)')
-  scrim.addColorStop(0.45, 'rgba(8, 9, 13, 0.72)')
-  scrim.addColorStop(1, 'rgba(8, 9, 13, 0.94)')
-  ctx.fillStyle = scrim
-  ctx.fillRect(0, h * 0.56, w, h * 0.44)
-
-  // 8. Title, subtitle & progress bar
-  ctx.save()
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.78)'
-  ctx.font = '600 22px system-ui, -apple-system, sans-serif'
   ctx.textAlign = 'left'
   ctx.textBaseline = 'alphabetic'
-  ctx.fillText(visual.subtitle, 28, h - 134)
-
   ctx.fillStyle = '#ffffff'
-  ctx.font = '800 40px system-ui, -apple-system, sans-serif'
-  ctx.fillText(game.displayName, 28, h - 88)
-
+  ctx.font = '800 60px system-ui, -apple-system, sans-serif'
+  const region = formatRegionName(visual.regionWatermark)
+  ctx.fillText(region, FRONT_TEXT_X, 118)
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.72)'
+  ctx.font = '600 22px system-ui, -apple-system, sans-serif'
+  const subtitle = getSubtitleUnderRegion(visual.subtitle, region)
+  ctx.fillText(fitText(ctx, subtitle, w - FRONT_TEXT_X - FRONT_EDGE), FRONT_TEXT_X, 154)
   ctx.restore()
 
-  drawFrontProgressBar(ctx, w, h, progress.percent, activeAccent, '')
+  // 3. Box legendaries
+  const boxes = getFaceOffBoxes(visual.mascotIds.length, w)
+  state.sprites.forEach((sprite, index) => {
+    const box = boxes[index]
+    if (sprite && box) drawSpriteInBox(ctx, sprite, state.timeMs, box)
+  })
+  drawSparkles(ctx, visual.accentColor, isComplete)
 
-  // 9. Gold holographic frame accent when complete
+  // 4. Scrim, then Base / DLC chips and the overall count
+  const scrimTop = h - SUMMARY_BASELINE_OFFSET - 44 - dexes.length * (DEX_CHIP_HEIGHT + DEX_CHIP_GAP) - 90
+  const scrim = ctx.createLinearGradient(0, scrimTop, 0, h)
+  scrim.addColorStop(0, 'rgba(8, 9, 13, 0)')
+  scrim.addColorStop(0.45, 'rgba(8, 9, 13, 0.7)')
+  scrim.addColorStop(1, 'rgba(8, 9, 13, 0.92)')
+  ctx.fillStyle = scrim
+  ctx.fillRect(0, scrimTop, w, h - scrimTop)
+  drawDexChips(ctx, w, h, dexes, progress, accent)
+
+  // 5. Accent spine stripe on top, then the gold frame once complete
+  drawFrontStripe(ctx, h, accent, visual.spineTitle || game.displayName, state.logoMark)
   drawCompletionFrame(ctx, w, h, isComplete)
 }
 
@@ -626,72 +675,77 @@ const paintBackCover = (
   ctx.restore()
 }
 
-const isEveryImageLoaded = (images: (HTMLImageElement | null)[]): images is HTMLImageElement[] =>
-  images.every((img) => Boolean(img))
-
-/** Images that are already cached, for a synchronous first paint without a drawn-case flash */
-const peekFrontCoverImages = (game: GameGroupMeta): FrontCoverImages => {
-  const coverUrls = getGameCoverUrls(game)
-  const covers = coverUrls?.map((url) => peekLoadedImage(url)) ?? []
-  if (coverUrls && isEveryImageLoaded(covers)) {
-    return { ...EMPTY_FRONT_IMAGES, covers }
-  }
-  return { ...EMPTY_FRONT_IMAGES, logoMark: peekLoadedImage(SWITCH_LOGO_MARK) }
+const peekFrontImages = (state: FrontCoverState) => {
+  state.sprites = state.item.visual.mascotIds.map((id) => peekCaseSprite(id, state.spriteStyle))
+  state.logoMark = peekLoadedImage(SWITCH_LOGO_MARK)
 }
 
-/** Official covers when every version's art loads; otherwise the drawn case's icons, mascots and logo */
-const loadFrontCoverImages = async (game: GameGroupMeta, visual: GameCaseVisualMeta): Promise<FrontCoverImages> => {
-  const coverUrls = getGameCoverUrls(game)
-  if (coverUrls) {
-    const covers = await Promise.all(coverUrls.map((url) => loadImageSafe(url, false)))
-    if (isEveryImageLoaded(covers)) {
-      return { ...EMPTY_FRONT_IMAGES, covers }
-    }
-  }
+const isFrontReady = (state: FrontCoverState) => Boolean(state.logoMark) && state.sprites.every(Boolean)
 
-  const [icons, mascots, logoMark] = await Promise.all([
-    Promise.all(game.gameIconList.map((key) => loadImageSafe(GAME_ICONS[key] ?? '', false))),
-    Promise.all(visual.mascotIds.map((id) => loadMascotSprite(id))),
+const loadFrontImages = (canvas: HTMLCanvasElement, state: FrontCoverState, onAsyncRedraw?: () => void) => {
+  const token = ++state.loadToken
+  const style = state.spriteStyle
+  Promise.all([
+    Promise.all(state.item.visual.mascotIds.map((id) => loadCaseSprite(id, style))),
     loadImageSafe(SWITCH_LOGO_MARK, false)
-  ])
-  return { icons, mascots, covers: null, logoMark }
-}
-
-/** Redraw an existing front-cover canvas with updated progress once icons & sprites are available */
-export const redrawFrontCoverProgress = (
-  canvas: HTMLCanvasElement,
-  game: GameGroupMeta,
-  visual: GameCaseVisualMeta,
-  progress: CaseProgressSnapshot,
-  onAsyncRedraw?: () => void
-) => {
-  loadFrontCoverImages(game, visual).then((images) => {
-    paintFrontCover(canvas, game, visual, progress, images)
+  ]).then(([sprites, logoMark]) => {
+    // A newer draw (progress or sprite style change) owns the canvas now
+    if (token !== state.loadToken) return
+    state.sprites = sprites
+    state.logoMark = logoMark
+    paintFrontCover(canvas, state)
     onAsyncRedraw?.()
   })
 }
 
+/**
+ * Paint or repaint a front cover. Legendaries follow `spriteStyle`; anything not cached yet loads and
+ * repaints async (`onAsyncRedraw`), otherwise the paint is synchronous.
+ */
+export const drawFrontCover = (
+  canvas: HTMLCanvasElement,
+  item: CaseCoverItem,
+  spriteStyle: SpriteType,
+  onAsyncRedraw?: () => void
+) => {
+  let state = frontStates.get(canvas)
+  if (!state) {
+    state = { item, spriteStyle, logoMark: null, sprites: [], timeMs: 0, frameKey: '', loadToken: 0 }
+    frontStates.set(canvas, state)
+  }
+  state.item = item
+  state.spriteStyle = spriteStyle
+  peekFrontImages(state)
+  paintFrontCover(canvas, state)
+
+  if (isFrontReady(state)) {
+    state.loadToken += 1
+  } else {
+    loadFrontImages(canvas, state, onAsyncRedraw)
+  }
+}
+
 /** Create and hydrate the Switch front-cover canvas */
 export const createFrontCoverCanvas = (
-  game: GameGroupMeta,
-  visual: GameCaseVisualMeta,
-  progress: CaseProgressSnapshot,
+  item: CaseCoverItem,
+  spriteStyle: SpriteType,
   onAsyncRedraw?: () => void
 ): HTMLCanvasElement => {
   const canvas = document.createElement('canvas')
   canvas.width = COVER_CANVAS_WIDTH
   canvas.height = COVER_CANVAS_HEIGHT
-
-  // Synchronous immediate paint so cases never appear blank
-  const peeked = peekFrontCoverImages(game)
-  paintFrontCover(canvas, game, visual, progress, peeked)
-
-  // Async overlay of official covers, or local game icons + PokeAPI shiny sprites
-  if (!peeked.covers) {
-    redrawFrontCoverProgress(canvas, game, visual, progress, onAsyncRedraw)
-  }
-
+  drawFrontCover(canvas, item, spriteStyle, onAsyncRedraw)
   return canvas
+}
+
+/** Step animated legendaries to `timeMs`; true when a new frame was painted and the texture needs an upload */
+export const advanceFrontCoverAnimation = (canvas: HTMLCanvasElement, timeMs: number): boolean => {
+  const state = frontStates.get(canvas)
+  if (!state || !state.sprites.some((sprite) => sprite?.kind === 'animated')) return false
+  if (getFrameKey(state, timeMs) === state.frameKey) return false
+  state.timeMs = timeMs
+  paintFrontCover(canvas, state)
+  return true
 }
 
 /** Create an authentic red Nintendo Switch spine canvas (repaints once the Switch logo mark loads) */

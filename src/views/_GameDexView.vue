@@ -170,7 +170,11 @@ const stageItems = computed<SwitchCaseItem[]>(() => {
   return visibleGameChapters.value.map((chapter) => ({
     game: chapter.game,
     visual: chapter.visual,
-    progress: chapter.groupProgress
+    progress: chapter.groupProgress,
+    dexes: chapter.dexList.map((dex) => {
+      const { caught, total } = chapter.dexProgressMap[dex.pokedexName] ?? { caught: 0, total: 0 }
+      return { tag: dex.dexTag ?? 'Base', name: dex.displayName, percent: toPercent(caught, total) }
+    })
   }))
 })
 
