@@ -94,7 +94,7 @@
           Stats
           <AppIcon
             name="chevron"
-            :size="16"
+            :size="14"
           />
         </button>
       </span>
@@ -366,33 +366,48 @@ watch(toRef(props, 'active'), (active) => setActive(active), { immediate: true }
   }
 
   &__cta {
+    position: relative;
     display: inline-flex;
     align-items: center;
     gap: 2px;
-    min-height: $SizeTap;
-    padding: 0 $Space3;
+    min-height: 28px;
+    padding: 0 $Space2 0 $Space3;
     border-radius: $RadiusPill;
     background-color: $Accent;
     color: $OnAccent;
-    @include text-label;
+    @include text-caption;
+    font-weight: 700;
     @include pressable;
     @include focus-ring;
+
+    // Preserve a 44px ($SizeTap) vertical tap target while keeping the visible pill compact
+    &::after {
+      content: '';
+      position: absolute;
+      inset: -8px -4px;
+    }
   }
 }
 
 .jump-pills {
-  display: flex;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(48px, 60px);
   justify-content: center;
+  justify-content: safe center;
   gap: $Space2;
-  padding: 0 $Space3;
+  padding: 0 $Space4;
   overflow-x: auto;
   scrollbar-width: none;
 
   &__btn {
-    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     min-height: $SizeTap;
-    padding: 0 $Space3;
+    padding: 0 $Space1;
     border-radius: $RadiusPill;
+    white-space: nowrap;
     @include text-label;
     color: $Ink;
     @include meadow-card;

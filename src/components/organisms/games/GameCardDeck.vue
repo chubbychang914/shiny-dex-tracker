@@ -441,18 +441,24 @@ onBeforeUnmount(() => {
 }
 
 .jump-pills {
-  display: flex;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(48px, 60px);
   justify-content: center;
+  justify-content: safe center;
   gap: $Space2;
-  padding: 0 $Space3;
+  padding: 0 $Space4;
   overflow-x: auto;
   scrollbar-width: none;
 
   &__btn {
-    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     min-height: $SizeTap;
-    padding: 0 $Space3;
+    padding: 0 $Space1;
     border-radius: $RadiusPill;
+    white-space: nowrap;
     @include text-label;
     color: $Ink;
     @include meadow-card;
