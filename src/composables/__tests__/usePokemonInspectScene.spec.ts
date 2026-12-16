@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  clampOrbit,
-  computeFamilyLayout,
-  computeMatchDistance,
-  easeOutBack,
-  INSPECT_REST_DIST
-} from '@/composables/usePokemonInspectScene'
+import { clampOrbit, computeFamilyLayout, spriteRestY } from '@/composables/usePokemonInspectScene'
 
 describe('usePokemonInspectScene helpers', () => {
   it('puts the inspected Pokémon at the origin and its family on an arc bending away', () => {
@@ -23,22 +17,15 @@ describe('usePokemonInspectScene helpers', () => {
     expect(base[2]!.z).toBeCloseTo(base[0]!.z)
   })
 
-  it('starts farther away for a smaller tile so the sprite matches its on-screen size', () => {
-    const small = computeMatchDistance(844, 60)
-    const large = computeMatchDistance(844, 120)
-    expect(small).toBeGreaterThan(large)
-    expect(small).toBeCloseTo(large * 2, 0)
-    expect(computeMatchDistance(844, 2000)).toBeGreaterThan(INSPECT_REST_DIST)
-  })
-
   it('keeps the orbit within limits', () => {
-    expect(clampOrbit(5, -1)).toEqual({ yaw: 0.95, pitch: 0.1 })
+    expect(clampOrbit(5, -1)).toEqual({ yaw: 0.95, pitch: 0.02 })
     expect(clampOrbit(0.2, 0.5)).toEqual({ yaw: 0.2, pitch: 0.5 })
   })
 
-  it('rises with a small overshoot and settles at 1', () => {
-    expect(easeOutBack(0)).toBeCloseTo(0)
-    expect(Math.max(...[0.6, 0.7, 0.8].map(easeOutBack))).toBeGreaterThan(1)
-    expect(easeOutBack(1)).toBe(1)
+  it('lowers sprites with empty space under their feet so every style stands on the pedestal', () => {
+    const flush = spriteRestY(0)
+    const padded = spriteRestY(0.2)
+    expect(padded).toBeLessThan(flush)
+    expect(flush - padded).toBeCloseTo(0.2 * 1.7)
   })
 })

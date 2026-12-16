@@ -25,7 +25,6 @@ import {
   type Roamer
 } from '@/utils/meadowScene'
 import { addHd2dLights, castShadows, createHd2dPipeline, type Hd2dPipeline } from '@/utils/hd2dScene'
-import type { InspectOriginRect } from '@/stores/pokemonInspect'
 import type { SpriteType, ThemeMode } from '@/types'
 
 // ******************************
@@ -217,7 +216,7 @@ export type ShinyGardenOptions = {
   isShiny?: boolean
   mode: ThemeMode
   /** Called when the user taps a roaming shiny, passing its screen-space quad for Inspect */
-  onPick?: (pokemonId: number, originRect: InspectOriginRect) => void
+  onPick?: (pokemonId: number) => void
   /** Pauses rendering while another overlay (like Inspect) covers the garden */
   paused?: Ref<boolean>
 }
@@ -658,43 +657,6 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
     }
   }
 
-  const projectSpriteRect = (sprite: THREE.Mesh): InspectOriginRect | null => {
-    if (!camera || !renderer) return null
-    const rect = renderer.domElement.getBoundingClientRect()
-    if (rect.width <= 0 || rect.height <= 0) return null
-
-    const half = (ROAMER_SIZE / 2) * sprite.scale.x
-    const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).multiplyScalar(half)
-    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion).multiplyScalar(half)
-    const corners = [
-      sprite.position.clone().sub(right).add(up),
-      sprite.position.clone().add(right).add(up),
-      sprite.position.clone().sub(right).sub(up),
-      sprite.position.clone().add(right).sub(up)
-    ]
-
-    let minX = Infinity
-    let minY = Infinity
-    let maxX = -Infinity
-    let maxY = -Infinity
-    for (const corner of corners) {
-      corner.project(camera)
-      const sx = rect.left + (corner.x + 1) * 0.5 * rect.width
-      const sy = rect.top + (1 - corner.y) * 0.5 * rect.height
-      minX = Math.min(minX, sx)
-      minY = Math.min(minY, sy)
-      maxX = Math.max(maxX, sx)
-      maxY = Math.max(maxY, sy)
-    }
-
-    return {
-      x: minX,
-      y: minY,
-      width: Math.max(1, maxX - minX),
-      height: Math.max(1, maxY - minY)
-    }
-  }
-
   const buildScene = () => {
     const container = options.containerRef.value
     if (!container) return
@@ -954,14 +916,11 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
       spawnSparkleBurst(sprite.position)
     }
 
-    const originRect = projectSpriteRect(sprite)
-    if (!originRect) return
-
     if (pickTimer) clearTimeout(pickTimer)
     const delay = isReducedMotion ? 0 : TAP_INSPECT_DELAY_MS
     pickTimer = setTimeout(() => {
       pickTimer = null
-      if (!isDisposed) options.onPick?.(pokemonId, originRect)
+      if (!isDisposed) options.onPick?.(pokemonId)
     }, delay)
   }
 

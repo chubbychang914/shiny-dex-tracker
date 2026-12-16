@@ -74,7 +74,7 @@ import { RouterLink } from 'vue-router'
 import { GAME_GROUP_LIST, GAME_ICONS, GARDEN_MAX_ROAMERS } from '@/constants/referenceData'
 import { useCaughtPokemonStore } from '@/stores/caughtPokemon'
 import { usePokeApiDataStore } from '@/stores/pokeApiData'
-import { usePokemonInspectStore, type InspectOriginRect } from '@/stores/pokemonInspect'
+import { usePokemonInspectStore } from '@/stores/pokemonInspect'
 import { useThemeStore } from '@/stores/userPreferences/theme'
 import { useUserPreferencesStore } from '@/stores/userPreferences/settings'
 import { useGameProgress } from '@/composables/useGameProgress'
@@ -108,14 +108,13 @@ const resolveInspectGroup = (pokemonId: number): DexGroup => {
   return GAME_GROUP_LIST.find((game) => caughtStore.isCaught(game.group, pokemonId))?.group ?? 'national'
 }
 
-const handleGardenSelect = ({ id, originRect }: { id: number; originRect: InspectOriginRect }) => {
+const handleGardenSelect = (id: number) => {
   const entry = pokeApiStore.getPokemonById(id)
   if (!entry) return
   inspectStore.open({
     entry,
     dexGroup: resolveInspectGroup(id),
     pokedexName: 'national',
-    originRect,
     returnFocus: gardenSlotRef.value
   })
 }

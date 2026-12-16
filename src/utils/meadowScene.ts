@@ -250,6 +250,34 @@ export const createMeadowTileTexture = (
   return texture
 }
 
+const FOOT_SCAN_PX = 64
+const FOOT_ALPHA = 20
+
+/** The empty share of an RGBA image below its lowest visible pixel, from 0 (feet on the edge) to 1 */
+export const findFootGap = (rgba: ArrayLike<number>, width: number, height: number): number => {
+  for (let row = height - 1; row >= 0; row--) {
+    for (let col = 0; col < width; col++) {
+      if (rgba[(row * width + col) * 4 + 3]! > FOOT_ALPHA) return (height - 1 - row) / height
+    }
+  }
+  return 0
+}
+
+/** How much empty space a sprite image has under its feet, as a share of its height */
+export const measureFootGap = (image: CanvasImageSource): number => {
+  const canvas = document.createElement('canvas')
+  canvas.width = FOOT_SCAN_PX
+  canvas.height = FOOT_SCAN_PX
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })
+  if (!ctx) return 0
+  try {
+    ctx.drawImage(image, 0, 0, FOOT_SCAN_PX, FOOT_SCAN_PX)
+    return findFootGap(ctx.getImageData(0, 0, FOOT_SCAN_PX, FOOT_SCAN_PX).data, FOOT_SCAN_PX, FOOT_SCAN_PX)
+  } catch {
+    return 0
+  }
+}
+
 /** A Pokémon sprite as a texture (pixel styles stay crisp); falls back to official artwork, else null */
 export const loadSpriteTexture = async (
   id: number,

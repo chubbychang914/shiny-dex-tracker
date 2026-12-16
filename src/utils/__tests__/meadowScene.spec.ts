@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as THREE from 'three'
-import { createRoamer, createRoamerShadowParts, revealRoamer, stepRoamer, stepRoamerAppear } from '@/utils/meadowScene'
+import {
+  createRoamer,
+  createRoamerShadowParts,
+  findFootGap,
+  revealRoamer,
+  stepRoamer,
+  stepRoamerAppear
+} from '@/utils/meadowScene'
 import * as spritePreload from '@/utils/spritePreload'
 
 describe('meadowScene roamers', () => {
@@ -152,5 +159,22 @@ describe('meadowScene roamers', () => {
     parts.spriteGeometry.dispose()
     parts.geometry.dispose()
     parts.material.dispose()
+  })
+})
+
+describe('findFootGap', () => {
+  const image = (size: number, opaqueRows: number[]) => {
+    const rgba = new Uint8ClampedArray(size * size * 4)
+    opaqueRows.forEach((row) => rgba.fill(255, row * size * 4, (row + 1) * size * 4))
+    return rgba
+  }
+
+  it('measures the empty rows under the lowest visible pixel', () => {
+    expect(findFootGap(image(10, [2, 7]), 10, 10)).toBeCloseTo(0.2)
+    expect(findFootGap(image(10, [9]), 10, 10)).toBe(0)
+  })
+
+  it('treats a blank image as having no gap', () => {
+    expect(findFootGap(image(10, []), 10, 10)).toBe(0)
   })
 })

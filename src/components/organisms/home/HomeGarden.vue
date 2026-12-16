@@ -49,7 +49,6 @@
 import { computed, ref, toRef } from 'vue'
 import { useShinyGardenScene } from '@/composables/useShinyGardenScene'
 import BallMark from '@/components/atoms/BallMark.vue'
-import type { InspectOriginRect } from '@/stores/pokemonInspect'
 import type { SpriteType, ThemeMode } from '@/types'
 
 const props = withDefaults(
@@ -72,7 +71,7 @@ const props = withDefaults(
 )
 
 const emit = defineEmits<{
-  select: [payload: { id: number; originRect: InspectOriginRect }]
+  select: [id: number]
 }>()
 
 const containerRef = ref<HTMLElement | null>(null)
@@ -84,7 +83,7 @@ const { isWebGLSupported, isReady, handlePointerDown, handlePointerMove, handleP
   isShiny: props.isShiny,
   mode: props.mode,
   paused: toRef(() => props.paused),
-  onPick: (id, originRect) => emit('select', { id, originRect })
+  onPick: (id) => emit('select', id)
 })
 
 const stageLabel = computed(() => {

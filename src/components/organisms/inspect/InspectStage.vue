@@ -12,7 +12,6 @@
 <script setup lang="ts">
 import { ref, toRef, watch } from 'vue'
 import { usePokemonInspectScene } from '@/composables/usePokemonInspectScene'
-import type { InspectOriginRect } from '@/stores/pokemonInspect'
 import type { SpriteType, ThemeMode } from '@/types'
 
 const props = defineProps<{
@@ -23,18 +22,18 @@ const props = defineProps<{
   spriteStyle: SpriteType
   isShiny: boolean
   mode: ThemeMode
-  originRect: InspectOriginRect | null
   restFocusY: number
 }>()
 
 const emit = defineEmits<{
   pick: [id: number]
+  ready: []
   unsupported: []
 }>()
 
 const containerRef = ref<HTMLElement | null>(null)
 
-const { isWebGLSupported, handlePointerDown, handlePointerMove, handlePointerUp, tiltOutAndClose } =
+const { isWebGLSupported, isReady, handlePointerDown, handlePointerMove, handlePointerUp, reveal } =
   usePokemonInspectScene({
     containerRef,
     familyIds: props.familyIds,
@@ -44,7 +43,6 @@ const { isWebGLSupported, handlePointerDown, handlePointerMove, handlePointerUp,
     spriteStyle: props.spriteStyle,
     isShiny: props.isShiny,
     mode: props.mode,
-    originRect: props.originRect,
     restFocusY: props.restFocusY,
     onPick: (id) => emit('pick', id)
   })
@@ -57,7 +55,11 @@ watch(
   { immediate: true }
 )
 
-defineExpose({ tiltOutAndClose })
+watch(isReady, (ready) => {
+  if (ready) emit('ready')
+})
+
+defineExpose({ reveal })
 </script>
 
 <style lang="scss" scoped>

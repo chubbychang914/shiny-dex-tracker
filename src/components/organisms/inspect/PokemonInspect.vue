@@ -3,15 +3,22 @@
     v-if="target"
     ref="rootRef"
     class="inspect"
-    :class="{ 'is-closing': isClosing, 'is-flat': !useStage }"
+    :class="{ 'is-backdrop': isBackdrop, 'is-revealed': isRevealed, 'is-closing': isClosing, 'is-flat': !useStage }"
     role="dialog"
+    tabindex="-1"
     aria-modal="true"
     :aria-label="`${originEntry.displayName} details`"
     @keydown.esc.stop="requestClose"
     @keydown.tab="trapFocus"
   >
+    <InspectBallCover
+      :shut="isCoverShut"
+      @shut="handleCoverShut"
+      @opened="handleCoverOpened"
+    />
+
     <InspectStage
-      v-if="useStage && familyIds"
+      v-if="isBackdrop && useStage && familyIds"
       ref="stageRef"
       class="inspect__stage"
       :family-ids="familyIds"
@@ -21,15 +28,15 @@
       :sprite-style="spriteStyle"
       :is-shiny="showShinySprites"
       :mode="themeStore.themeMode"
-      :origin-rect="target.originRect"
       :rest-focus-y="REST_FOCUS_Y"
       @pick="focusId = $event"
+      @ready="handleStageReady"
       @unsupported="isStageUnsupported = true"
     />
 
     <!-- Without WebGL: the sprite on the meadow, no 3D -->
     <div
-      v-else-if="!useStage"
+      v-else-if="isBackdrop && !useStage"
       class="inspect__flat"
     >
       <img
@@ -40,6 +47,7 @@
     </div>
 
     <button
+      v-show="isBackdrop"
       ref="closeBtnRef"
       type="button"
       class="inspect__close"
@@ -53,6 +61,7 @@
     </button>
 
     <section
+      v-if="isBackdrop"
       class="inspect-card"
       :class="{ 'is-holo': isFocusCaught }"
     >
@@ -61,25 +70,27 @@
           <span class="inspect-card__number">#{{ focusDexNumber }}</span>
           <h2 class="inspect-card__name">{{ focusEntry.displayName }}</h2>
         </div>
-        <div class="inspect-card__types">
-          <img
-            v-for="type in focusEntry.types"
-            :key="type"
-            :src="getTypeIconUrl(type)"
-            :alt="type"
-            :title="type"
-          />
+        <div class="inspect-card__tags">
+          <div class="inspect-card__types">
+            <img
+              v-for="type in focusEntry.types"
+              :key="type"
+              :src="getTypeIconUrl(type)"
+              :alt="type"
+              :title="type"
+            />
+          </div>
+          <span
+            v-if="isFocusCaught"
+            class="inspect-card__caught"
+          >
+            <AppIcon
+              name="sparkle"
+              :size="14"
+            />
+            Caught
+          </span>
         </div>
-        <span
-          v-if="isFocusCaught"
-          class="inspect-card__caught"
-        >
-          <AppIcon
-            name="sparkle"
-            :size="14"
-          />
-          Caught
-        </span>
       </header>
 
       <div
@@ -259,11 +270,14 @@ import {
   type MoveData
 } from '@/utils/inspectData'
 import { formatDexNumber, getPokemonSpriteUrl, prefersReducedMotion } from '@/utils/helpers'
+import { preloadSpriteImages } from '@/utils/spritePreload'
 import AppIcon from '@/components/atoms/AppIcon.vue'
+import InspectBallCover from '@/components/organisms/inspect/InspectBallCover.vue'
 import InspectStage from '@/components/organisms/inspect/InspectStage.vue'
 import type { PokemonEntry } from '@/types'
 
 type TabId = 'evolution' | 'moves' | 'pokedex'
+type Phase = 'shutting' | 'loading' | 'opening' | 'open' | 'dropping' | 'closing' | 'leaving'
 
 const TABS: readonly { id: TabId; label: string }[] = [
   { id: 'evolution', label: 'Evolution' },
@@ -271,8 +285,11 @@ const TABS: readonly { id: TabId; label: string }[] = [
   { id: 'pokedex', label: 'Pokédex' }
 ]
 /** The focused Pokémon rests in the middle of the space above the card */
-const REST_FOCUS_Y = 0.25
-const CARD_OUT_MS = 220
+const REST_FOCUS_Y = 0.33
+const MIN_HOLD_MS = 250
+const MAX_HOLD_MS = 1500
+const CARD_LEAD_MS = 120
+const CLOSE_HOLD_MS = 250
 const GAME_SHORT_NAMES = Object.fromEntries(GAME_GROUP_LIST.map((game) => [game.group, game.shortName])) as Record<
   GameGroup,
   string
@@ -293,7 +310,7 @@ const target = inspectStore.target
 const rootRef = ref<HTMLElement | null>(null)
 const closeBtnRef = ref<HTMLButtonElement | null>(null)
 const stageRef = ref<InstanceType<typeof InspectStage> | null>(null)
-const isClosing = ref(false)
+const phase = ref<Phase>('shutting')
 const isStageUnsupported = ref(false)
 const activeTab = ref<TabId>('evolution')
 const stages = shallowRef<EvolutionStage[] | null>(null)
@@ -302,6 +319,10 @@ const selectedGroup = ref<GameGroup | null>(null)
 const details = shallowRef<GroupDetails | null>(null)
 const moves = shallowRef<MoveData | null>(null)
 const detailState = ref<'loading' | 'ready' | 'error'>('loading')
+let shutAt = 0
+let isCloseQueued = false
+let revealTimer: ReturnType<typeof setTimeout> | null = null
+let maxHoldTimer: ReturnType<typeof setTimeout> | null = null
 let closeTimer: ReturnType<typeof setTimeout> | null = null
 
 // ******************************
@@ -313,6 +334,10 @@ const showShinySprites = computed(() => userPreferencesStore.showShinySprites)
 const isPixelStyle = computed(() => spriteStyle.value === 'default')
 const useStage = computed(() => !isStageUnsupported.value)
 const familyIds = computed(() => stages.value?.map((stage) => stage.id) ?? null)
+const isCoverShut = computed(() => ['shutting', 'loading', 'closing'].includes(phase.value))
+const isBackdrop = computed(() => phase.value !== 'shutting' && phase.value !== 'leaving')
+const isRevealed = computed(() => phase.value === 'opening' || phase.value === 'open')
+const isClosing = computed(() => ['dropping', 'closing', 'leaving'].includes(phase.value))
 
 const focusEntry = computed(() => pokeApiStore.getPokemonById(focusId.value) ?? originEntry.value)
 const focusDexNumber = computed(() => formatDexNumber(focusEntry.value, target?.pokedexName ?? 'national'))
@@ -384,19 +409,80 @@ const trapFocus = (event: KeyboardEvent) => {
 }
 
 // ******************************
-// CLOSE
+// TRANSITION
 // ******************************
+const clearHoldTimers = () => {
+  if (revealTimer !== null) clearTimeout(revealTimer)
+  if (maxHoldTimer !== null) clearTimeout(maxHoldTimer)
+  if (closeTimer !== null) clearTimeout(closeTimer)
+  revealTimer = null
+  maxHoldTimer = null
+  closeTimer = null
+}
+
+const revealScene = async () => {
+  if (phase.value !== 'loading') return
+  clearHoldTimers()
+  stageRef.value?.reveal()
+  phase.value = 'opening'
+  await nextTick()
+  closeBtnRef.value?.focus({ preventScroll: true })
+}
+
+const leave = () => {
+  clearHoldTimers()
+  phase.value = 'leaving'
+}
+
+const scheduleReveal = () => {
+  if (phase.value !== 'loading' || revealTimer !== null) return
+  const minHold = prefersReducedMotion() ? 0 : MIN_HOLD_MS
+  revealTimer = setTimeout(() => void revealScene(), Math.max(0, minHold - (performance.now() - shutAt)))
+}
+
+const handleStageReady = () => {
+  if (phase.value === 'loading') scheduleReveal()
+  else stageRef.value?.reveal()
+}
+
+const handleCoverShut = () => {
+  if (phase.value === 'closing') {
+    closeTimer = setTimeout(leave, CLOSE_HOLD_MS)
+    return
+  }
+  if (phase.value === 'shutting' && isCloseQueued) {
+    leave()
+    return
+  }
+  if (phase.value !== 'shutting') return
+  phase.value = 'loading'
+  shutAt = performance.now()
+  maxHoldTimer = setTimeout(() => void revealScene(), MAX_HOLD_MS)
+  if (!useStage.value) scheduleReveal()
+}
+
+const handleCoverOpened = () => {
+  if (phase.value === 'opening') phase.value = 'open'
+  else if (phase.value === 'leaving') inspectStore.close()
+}
+
+watch(useStage, (supported) => {
+  if (!supported) scheduleReveal()
+})
+
 const requestClose = () => {
-  if (isClosing.value) return
-  isClosing.value = true
-  const finish = () => inspectStore.close()
-  const stage = stageRef.value
-  if (stage && !prefersReducedMotion()) {
-    stage.tiltOutAndClose(finish)
-  } else if (prefersReducedMotion()) {
-    finish()
-  } else {
-    closeTimer = setTimeout(finish, CARD_OUT_MS)
+  if (prefersReducedMotion()) {
+    inspectStore.close()
+    return
+  }
+  if (phase.value === 'shutting') isCloseQueued = true
+  else if (phase.value === 'loading') leave()
+  else if (phase.value === 'opening' || phase.value === 'open') {
+    phase.value = 'dropping'
+    closeTimer = setTimeout(() => {
+      closeTimer = null
+      phase.value = 'closing'
+    }, CARD_LEAD_MS)
   }
 }
 
@@ -411,41 +497,30 @@ onMounted(async () => {
   const group = target.dexGroup
   selectedGroup.value = group === 'national' ? (gameChoices.value[0] ?? null) : group
   if (selectedGroup.value === null) void loadDetails(null)
-  await nextTick()
-  closeBtnRef.value?.focus({ preventScroll: true })
+  rootRef.value?.focus({ preventScroll: true })
 
   try {
     stages.value = getEvolutionStages(await loadEvolutions(), originEntry.value.id)
   } catch {
     stages.value = [{ id: originEntry.value.id, depth: 0, condition: null }]
   }
+  preloadSpriteImages(familyIds.value ?? [], spriteStyle.value, showShinySprites.value)
 })
 
-onBeforeUnmount(() => {
-  if (closeTimer !== null) clearTimeout(closeTimer)
-})
+onBeforeUnmount(clearHoldTimers)
 </script>
 
 <style lang="scss" scoped>
-@keyframes inspect-fade-in {
-  from {
-    opacity: 0;
-  }
-}
-
-@keyframes inspect-card-in {
-  from {
-    transform: translateY(105%);
-  }
-}
-
 .inspect {
   position: fixed;
   inset: 0;
   z-index: 900;
-  background-color: $Surface0;
-  animation: inspect-fade-in 200ms $EaseOut both;
   overflow: hidden;
+  outline: none;
+
+  &.is-backdrop {
+    background-color: $Surface0;
+  }
 
   &__stage {
     position: absolute;
@@ -506,15 +581,12 @@ onBeforeUnmount(() => {
   gap: $Space3;
   padding: $Space4 $Space4 0;
   @include card-frame;
-  animation: inspect-card-in $DurSheet $EaseSpring 260ms both;
+  transform: translateY(110%);
   transition: transform $DurBase $EaseOut;
 
-  .is-closing & {
-    transform: translateY(110%);
-  }
-
-  .is-flat & {
-    animation-delay: 0ms;
+  .is-revealed & {
+    transform: none;
+    transition: transform calc(#{$DurSheet} * 1.6) $EaseSpring calc(#{$DurSheet} * 0.8);
   }
 
   &.is-holo {
@@ -527,13 +599,14 @@ onBeforeUnmount(() => {
 
   &__header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: $Space2;
+    gap: $Space1 $Space2;
   }
 
   &__titles {
-    flex: 1;
-    min-width: 0;
+    flex: 1 0 auto;
+    max-width: 100%;
     display: flex;
     flex-direction: column;
   }
@@ -553,11 +626,16 @@ onBeforeUnmount(() => {
   }
 
   // Type labels are 5:1 badges
+  &__tags {
+    display: flex;
+    align-items: center;
+    gap: $Space2;
+  }
+
   &__types {
     display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 2px;
+    align-items: center;
+    gap: $Space1;
 
     img {
       height: 18px;
@@ -757,13 +835,6 @@ onBeforeUnmount(() => {
     margin: 2px 0 0;
     @include text-body;
     color: $Ink;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .inspect,
-  .inspect-card {
-    animation: none;
   }
 }
 </style>

@@ -13,7 +13,7 @@ import {
   disposeObjectTree,
   disposeRenderer,
   loadSpriteTexture,
-  MEADOW_TILE_PX,
+  measureFootGap,
   readToken
 } from '@/utils/meadowScene'
 import {
@@ -23,46 +23,27 @@ import {
   createShadowCatcher,
   type Hd2dPipeline
 } from '@/utils/hd2dScene'
-import type { InspectOriginRect } from '@/stores/pokemonInspect'
 import type { SpriteType, ThemeMode } from '@/types'
 
 // ******************************
 // CONSTANTS & PURE HELPERS
 // ******************************
 const FOV = 40
-const TAN_HALF_FOV = Math.tan(THREE.MathUtils.degToRad(FOV / 2))
 const SPRITE_SIZE = 1.7
 const PEDESTAL_TOP = 0.22
+const SPRITE_LIFT = 0.06
 /** Height of a sprite's centre above the meadow: the point the camera looks at */
 const FOCUS_HEIGHT = PEDESTAL_TOP + SPRITE_SIZE * 0.46
 const FAMILY_SPACING = 2.1
 const FLOOR_SIZE = 90
+const FLOOR_TILE_WORLD = 1.8
 
-export const INSPECT_INTRO_PITCH = 1.5
-export const INSPECT_REST_PITCH = 0.34
-export const INSPECT_REST_DIST = 8
+export const INSPECT_REST_PITCH = 0.04
+export const INSPECT_REST_DIST = 10
 const MIN_YAW = -0.95
 const MAX_YAW = 0.95
-const MIN_PITCH = 0.1
+const MIN_PITCH = 0.02
 const MAX_PITCH = 1.1
-
-const TILT_IN_MS = 900
-const TILT_OUT_MS = 560
-
-export const easeOutCubic = (t: number): number => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3)
-export const easeInCubic = (t: number): number => Math.pow(Math.min(1, Math.max(0, t)), 3)
-/** Pop-up-book rise with a small overshoot, like $EaseBounce */
-export const easeOutBack = (t: number): number => {
-  const c = 1.6
-  const x = Math.min(1, Math.max(0, t)) - 1
-  return 1 + (c + 1) * x * x * x + c * x * x
-}
-
-/** Camera distance at which a sprite fills `rectHeight` CSS px of a `viewHeight` px tall view */
-export const computeMatchDistance = (viewHeight: number, rectHeight: number): number => {
-  const distance = (SPRITE_SIZE * viewHeight) / (2 * TAN_HALF_FOV * Math.max(1, rectHeight))
-  return Math.min(80, Math.max(INSPECT_REST_DIST + 1, distance))
-}
 
 /**
  * Where each family member stands: left to right in evolution order on a gentle arc that bends away from
@@ -77,12 +58,13 @@ export const computeFamilyLayout = (count: number, originIndex: number): { x: nu
   return raw.map(({ x, z }) => ({ x: x - origin.x, z: z - origin.z }))
 }
 
+/** Where a sprite's centre sits so its lowest visible pixel rests just above the pedestal */
+export const spriteRestY = (footGap: number) => PEDESTAL_TOP + SPRITE_LIFT + SPRITE_SIZE * (0.5 - footGap)
+
 export const clampOrbit = (yaw: number, pitch: number) => ({
   yaw: Math.min(MAX_YAW, Math.max(MIN_YAW, yaw)),
   pitch: Math.min(MAX_PITCH, Math.max(MIN_PITCH, pitch))
 })
-
-const lerp = THREE.MathUtils.lerp
 
 // ******************************
 // TYPES
@@ -97,7 +79,6 @@ export type InspectSceneOptions = {
   spriteStyle: SpriteType
   isShiny?: boolean
   mode: ThemeMode
-  originRect: InspectOriginRect | null
   /** Where the focused Pokémon rests, as a fraction of the view height (the card covers the rest) */
   restFocusY: number
   onPick: (id: number) => void
@@ -109,6 +90,7 @@ type FamilyMember = {
   sprite: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>
   ringMaterial: THREE.MeshToonMaterial
   position: THREE.Vector3
+  baseY: number
 }
 
 // ******************************
@@ -116,6 +98,7 @@ type FamilyMember = {
 // ******************************
 export const usePokemonInspectScene = (options: InspectSceneOptions) => {
   const isWebGLSupported = ref(isWebGLAvailable())
+  const isReady = ref(false)
   const isReducedMotion = prefersReducedMotion()
 
   let renderer: THREE.WebGLRenderer | null = null
@@ -136,23 +119,16 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
   let viewW = 390
   let viewH = 844
   const members: FamilyMember[] = []
-  // Scenery that rises out of the grass on the way in (and sinks on the way out), with its stagger
-  const risers: { object: THREE.Object3D; delay: number }[] = []
 
   // Camera state
-  let phase: 'in' | 'idle' | 'out' = 'in'
-  let phaseMs = 0
-  let introDist = 14
-  let introPx = { x: 0, y: 0 }
+  let phase: 'hold' | 'idle' = 'hold'
   let yaw = 0
-  let pitch = INSPECT_INTRO_PITCH
-  let dist = introDist
+  let pitch = INSPECT_REST_PITCH
+  let dist = INSPECT_REST_DIST
   let targetYaw = 0
   let targetPitch = INSPECT_REST_PITCH
   const lookAt = new THREE.Vector3(0, FOCUS_HEIGHT, 0)
   const lookAtGoal = new THREE.Vector3(0, FOCUS_HEIGHT, 0)
-  let outStart = { yaw: 0, pitch: 0, dist: 0, lookAt: new THREE.Vector3() }
-  let onOutDone: (() => void) | null = null
 
   // Pointer
   let pointerId: number | null = null
@@ -167,17 +143,15 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
   // ******************************
   // BUILDERS
   // ******************************
-  /** The DOM meadow's tile, its phase lined up with the grid under the inspected sprite */
-  const createMeadowFloor = (tileWorld: number, anchorPx: { x: number; y: number }) => {
-    const texture = createMeadowTileTexture(() => !isDisposed)
-    const repeat = FLOOR_SIZE / tileWorld
+  const createMeadowFloor = (onReady: () => void) => {
+    const texture = createMeadowTileTexture(() => !isDisposed, onReady)
+    const repeat = FLOOR_SIZE / FLOOR_TILE_WORLD
     texture.repeat.set(repeat, repeat)
-    texture.offset.set((anchorPx.x / MEADOW_TILE_PX - repeat / 2) % 1, (-anchorPx.y / MEADOW_TILE_PX - repeat / 2) % 1)
     return texture
   }
 
-  const buildFamily = (gradientMap: THREE.Texture) => {
-    if (!scene) return
+  const buildFamily = (gradientMap: THREE.Texture): Promise<void>[] => {
+    if (!scene) return []
     const originIndex = Math.max(0, options.familyIds.indexOf(options.originId))
     const layout = computeFamilyLayout(options.familyIds.length, originIndex)
     const pedestalMaterial = new THREE.MeshToonMaterial({ gradientMap, color: readToken('meadow-wall', '#e6eeeb') })
@@ -185,7 +159,7 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
     const ringGeometry = new THREE.TorusGeometry(0.64, 0.05, 6, 28)
     const spriteGeometry = new THREE.PlaneGeometry(SPRITE_SIZE, SPRITE_SIZE)
 
-    options.familyIds.forEach((id, idx) => {
+    return options.familyIds.map((id, idx) => {
       const { x, z } = layout[idx]!
       const group = new THREE.Group()
       group.position.set(x, 0, z)
@@ -208,22 +182,29 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
       group.add(sprite)
 
       scene!.add(group)
-      members.push({ id, group, sprite, ringMaterial, position: new THREE.Vector3(x, FOCUS_HEIGHT, z) })
-      // The inspected Pokémon is there from the first frame; its family rises in after the scenery
-      if (id !== options.originId) risers.push({ object: group, delay: 0.5 + Math.abs(idx - originIndex) * 0.06 })
+      const member: FamilyMember = {
+        id,
+        group,
+        sprite,
+        ringMaterial,
+        position: new THREE.Vector3(x, FOCUS_HEIGHT, z),
+        baseY: FOCUS_HEIGHT
+      }
+      members.push(member)
 
-      void loadSpriteTexture(id, options.spriteStyle, options.isShiny ?? true).then((texture) => {
+      return loadSpriteTexture(id, options.spriteStyle, options.isShiny ?? true).then((texture) => {
         if (isDisposed || !texture) {
           texture?.dispose()
           return
         }
         spriteMaterial.map = texture
         spriteMaterial.needsUpdate = true
+        member.baseY = spriteRestY(measureFootGap(texture.image as CanvasImageSource))
+        sprite.position.y = member.baseY
         sprite.visible = true
         invalidate()
       })
     })
-    updateCaughtRings()
   }
 
   // A caught ring glows gold (HD-2D bloom picks it up); an uncaught one is plain stone
@@ -239,7 +220,7 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
     invalidate()
   }
 
-  const buildScene = () => {
+  const buildScene = async () => {
     const container = options.containerRef.value
     if (!container) return
     viewW = container.clientWidth || window.innerWidth
@@ -255,12 +236,6 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
     renderer.setSize(viewW, viewH)
     renderer.domElement.addEventListener('webglcontextlost', handleContextLost)
     container.appendChild(renderer.domElement)
-
-    // The camera starts straight above the inspected sprite, exactly over its tile
-    const rect = options.originRect
-    introPx = rect ? { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 } : restPx()
-    introDist = rect ? computeMatchDistance(viewH, rect.height) : 14
-    const floorWorldPerPx = (2 * TAN_HALF_FOV * (introDist + FOCUS_HEIGHT)) / viewH
 
     const isDark = options.mode === 'dark'
     const surface = readToken('surface-0', isDark ? '#0d1a16' : '#e3f2e8')
@@ -280,15 +255,18 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
     const gradientMap = createToonGradientMap()
     centerTextures = createPokemonCenterTextureSet(options.mode)
 
-    floorTexture = createMeadowFloor(MEADOW_TILE_PX * floorWorldPerPx, introPx)
+    const floorReady = new Promise<void>((resolve) => {
+      floorTexture = createMeadowFloor(resolve)
+    })
     const floor = new THREE.Mesh(
       new THREE.PlaneGeometry(FLOOR_SIZE, FLOOR_SIZE),
-      new THREE.MeshBasicMaterial({ map: floorTexture })
+      new THREE.MeshBasicMaterial({ map: floorTexture! })
     )
     floor.rotation.x = -Math.PI / 2
     scene.add(floor, createShadowCatcher(FLOOR_SIZE, options.mode))
 
-    buildFamily(gradientMap)
+    const spritesReady = buildFamily(gradientMap)
+    updateCaughtRings()
 
     // The family's footprint: the Pokémon Center stands behind it, trees at its corners
     const xs = members.map((m) => m.position.x)
@@ -306,7 +284,6 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
     center.position.set(midX, 0, backZ - 3.6)
     castShadows(center)
     scene.add(center)
-    risers.push({ object: center, delay: 0.32 })
 
     const treeMaterials = {
       trunk: new THREE.MeshToonMaterial({ gradientMap, map: centerTextures.treeTrunk }),
@@ -318,30 +295,15 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
       [minX - 2.1, frontZ - 1.6],
       [maxX + 2.1, frontZ - 1.6]
     ]
-    treeSpots.forEach(([x, z], idx) => {
+    treeSpots.forEach(([x, z]) => {
       const tree = buildVoxelTree(gradientMap, centerTextures!, treeMaterials)
       tree.position.set(x, 0, z)
       castShadows(tree)
       scene!.add(tree)
-      risers.push({ object: tree, delay: 0.26 + idx * 0.05 })
     })
-
-    if (isReducedMotion) {
-      phase = 'idle'
-      yaw = 0
-      pitch = INSPECT_REST_PITCH
-      dist = INSPECT_REST_DIST
-    } else {
-      phase = 'in'
-      phaseMs = 0
-      pitch = INSPECT_INTRO_PITCH
-      dist = introDist
-      risers.forEach(({ object }) => object.scale.set(1, 0.001, 1))
-    }
 
     timer = new THREE.Timer()
     timer.connect(document)
-    syncLoop()
 
     if (typeof ResizeObserver !== 'undefined') {
       resizeObserver = new ResizeObserver(([entry]) => {
@@ -356,20 +318,24 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
       })
       resizeObserver.observe(container)
     }
+
+    await Promise.all([floorReady, ...spritesReady])
+    if (isDisposed || !renderer || !scene || !camera) return
+    lookAt.copy(lookAtGoal)
+    placeCamera()
+    try {
+      await renderer.compileAsync(scene, camera)
+    } catch {
+      renderer.compile(scene, camera)
+    }
+    if (isDisposed || !renderer) return
+    drawFrame()
+    isReady.value = true
   }
 
   // ******************************
   // FRAME
   // ******************************
-  const applyRise = (progress: number, sinking: boolean) => {
-    risers.forEach(({ object, delay }) => {
-      const scale = sinking
-        ? 1 - easeInCubic(progress * 1.4 - delay * 0.4)
-        : easeOutBack((progress - delay) / Math.max(0.2, 1 - delay))
-      object.scale.y = Math.max(0.001, scale)
-    })
-  }
-
   const setViewCenter = (px: { x: number; y: number }) => {
     if (!camera) return
     if (px.x === lastViewCenterX && px.y === lastViewCenterY && viewW === lastViewW && viewH === lastViewH) {
@@ -382,79 +348,53 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
     camera.setViewOffset(viewW, viewH, viewW / 2 - px.x, viewH / 2 - px.y, viewW, viewH)
   }
 
-  const renderFrame = () => {
-    pendingFrame = 0
-    if (!renderer || !scene || !camera || !timer) return
-    timer.update()
-    const delta = Math.min(0.05, timer.getDelta())
-    const elapsed = timer.getElapsed()
-    const rest = restPx()
-    let viewCenter = rest
-    // How much of the HD-2D lens shows: none on the flat tile, all of it once tilted into the meadow
-    let lens = 1
-
-    if (phase === 'in') {
-      phaseMs += delta * 1000
-      const progress = Math.min(1, phaseMs / TILT_IN_MS)
-      const eased = easeOutCubic(progress)
-      pitch = lerp(INSPECT_INTRO_PITCH, targetPitch, eased)
-      yaw = lerp(0, targetYaw, eased)
-      dist = lerp(introDist, INSPECT_REST_DIST, eased)
-      viewCenter = { x: lerp(introPx.x, rest.x, eased), y: lerp(introPx.y, rest.y, eased) }
-      lens = eased
-      applyRise(progress, false)
-      if (progress >= 1) phase = 'idle'
-    } else if (phase === 'out') {
-      phaseMs += delta * 1000
-      const progress = Math.min(1, phaseMs / TILT_OUT_MS)
-      const eased = easeOutCubic(progress)
-      pitch = lerp(outStart.pitch, INSPECT_INTRO_PITCH, eased)
-      yaw = lerp(outStart.yaw, 0, eased)
-      dist = lerp(outStart.dist, introDist, eased)
-      lookAt.lerpVectors(outStart.lookAt, lookAtGoal.set(0, FOCUS_HEIGHT, 0), eased)
-      viewCenter = { x: lerp(rest.x, introPx.x, eased), y: lerp(rest.y, introPx.y, eased) }
-      lens = 1 - eased
-      applyRise(progress, true)
-      if (progress >= 1) {
-        const done = onOutDone
-        onOutDone = null
-        renderer.setAnimationLoop(null)
-        done?.()
-        return
-      }
-    } else {
-      const damp = isReducedMotion ? 1 : 1 - Math.exp(-8 * delta)
-      yaw += (targetYaw - yaw) * damp
-      pitch += (targetPitch - pitch) * damp
-      dist += (INSPECT_REST_DIST - dist) * damp
-      lookAt.lerp(lookAtGoal, damp)
-    }
-
+  const placeCamera = () => {
+    if (!camera) return
     camera.position.set(
       lookAt.x + Math.sin(yaw) * Math.cos(pitch) * dist,
       lookAt.y + Math.sin(pitch) * dist,
       lookAt.z + Math.cos(yaw) * Math.cos(pitch) * dist
     )
     camera.lookAt(lookAt)
-    setViewCenter(viewCenter)
-
-    // Sprites face the camera; while settled they breathe a little (frozen under reduced motion)
-    members.forEach((member, idx) => {
-      member.sprite.quaternion.copy(camera!.quaternion)
-      const bob = phase === 'idle' && !isReducedMotion ? Math.sin(elapsed * 2.6 + idx * 0.9) * 0.05 : 0
-      member.sprite.position.y = FOCUS_HEIGHT + bob
-    })
-
-    if (scene.fog instanceof THREE.Fog) {
+    setViewCenter(restPx())
+    members.forEach((member) => member.sprite.quaternion.copy(camera!.quaternion))
+    if (scene?.fog instanceof THREE.Fog) {
       scene.fog.near = dist + 5
       scene.fog.far = dist + 38
     }
+  }
+
+  const drawFrame = () => {
+    if (!renderer || !scene || !camera) return
     if (hd2d) {
-      hd2d.setFocus(viewCenter.y / viewH, lens)
+      hd2d.setFocus(restPx().y / viewH, 1)
       hd2d.render()
     } else {
       renderer.render(scene, camera)
     }
+  }
+
+  const renderFrame = () => {
+    pendingFrame = 0
+    if (!renderer || !scene || !camera || !timer) return
+    timer.update()
+    const delta = Math.min(0.05, timer.getDelta())
+    const elapsed = timer.getElapsed()
+    const damp = isReducedMotion ? 1 : 1 - Math.exp(-8 * delta)
+
+    yaw += (targetYaw - yaw) * damp
+    pitch += (targetPitch - pitch) * damp
+    dist += (INSPECT_REST_DIST - dist) * damp
+    lookAt.lerp(lookAtGoal, damp)
+    placeCamera()
+
+    // Sprites face the camera; while settled they breathe a little (frozen under reduced motion)
+    members.forEach((member, idx) => {
+      const bob = phase === 'idle' && !isReducedMotion ? Math.sin(elapsed * 2.6 + idx * 0.9) * 0.05 : 0
+      member.sprite.position.y = member.baseY + bob
+    })
+
+    drawFrame()
   }
 
   const focusOn = (id: number) => {
@@ -490,7 +430,7 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
   }
 
   const handlePointerDown = (event: PointerEvent) => {
-    if (phase === 'out' || pointerId !== null) return
+    if (phase === 'hold' || pointerId !== null) return
     pointerId = event.pointerId
     pointerStartX = lastX = event.clientX
     pointerStartY = lastY = event.clientY
@@ -499,7 +439,7 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
   }
 
   const handlePointerMove = (event: PointerEvent) => {
-    if (event.pointerId !== pointerId || phase === 'out') return
+    if (event.pointerId !== pointerId) return
     const dx = event.clientX - lastX
     const dy = event.clientY - lastY
     lastX = event.clientX
@@ -515,20 +455,13 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
   const handlePointerUp = (event: PointerEvent) => {
     if (event.pointerId !== pointerId) return
     pointerId = null
-    if (!hasDragged && phase !== 'out') pickAt(event.clientX, event.clientY)
+    if (!hasDragged) pickAt(event.clientX, event.clientY)
   }
 
-  /** Tilt back up to the tile, sink the scenery, then call `onDone` (at once under reduced motion) */
-  const tiltOutAndClose = (onDone: () => void) => {
-    if (!renderer || isReducedMotion || !isWebGLSupported.value) {
-      onDone()
-      return
-    }
-    if (phase === 'out') return
-    outStart = { yaw, pitch, dist, lookAt: lookAt.clone() }
-    phase = 'out'
-    phaseMs = 0
-    onOutDone = onDone
+  const reveal = () => {
+    if (phase !== 'hold') return
+    phase = 'idle'
+    syncLoop()
   }
 
   // ******************************
@@ -536,13 +469,13 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
   // ******************************
   const syncLoop = () => {
     if (!renderer) return
-    const shouldRun = !isDisposed && !document.hidden
+    const shouldRun = !isDisposed && !document.hidden && phase !== 'hold'
     renderer.setAnimationLoop(shouldRun && !isReducedMotion ? renderFrame : null)
     if (shouldRun && isReducedMotion) invalidate()
   }
 
   function invalidate() {
-    if (!renderer || isDisposed || pendingFrame || !isReducedMotion || document.hidden) return
+    if (!renderer || isDisposed || pendingFrame || !isReducedMotion || document.hidden || phase === 'hold') return
     pendingFrame = requestAnimationFrame(renderFrame)
   }
 
@@ -574,7 +507,6 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
       disposeRenderer(renderer)
     }
     members.length = 0
-    risers.length = 0
     renderer = null
     scene = null
     camera = null
@@ -585,8 +517,8 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
 
   onMounted(() => {
     if (!isWebGLSupported.value) return
-    buildScene()
     focusOn(options.focusId.value)
+    void buildScene()
     document.addEventListener('visibilitychange', syncLoop)
   })
 
@@ -594,9 +526,10 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
 
   return {
     isWebGLSupported,
+    isReady,
     handlePointerDown,
     handlePointerMove,
     handlePointerUp,
-    tiltOutAndClose
+    reveal
   }
 }

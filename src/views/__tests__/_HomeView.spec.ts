@@ -140,14 +140,12 @@ describe('_HomeView', () => {
       expect(garden.exists()).toBe(true)
 
       const inspectStore = usePokemonInspectStore()
-      const rect = { x: 40, y: 80, width: 60, height: 60 }
 
-      garden.vm.$emit('select', { id: 25, originRect: rect })
+      garden.vm.$emit('select', 25)
       expect(inspectStore.target?.entry.id).toBe(25)
       expect(inspectStore.target?.dexGroup).toBe('national')
-      expect(inspectStore.target?.originRect).toEqual(rect)
 
-      garden.vm.$emit('select', { id: 4, originRect: rect })
+      garden.vm.$emit('select', 4)
       expect(inspectStore.target?.entry.id).toBe(4)
       expect(inspectStore.target?.dexGroup).toBe('sv')
     } finally {

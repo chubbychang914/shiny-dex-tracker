@@ -1,5 +1,6 @@
 import { GAME_GROUP_LIST, getDexGroupByPokedexName } from '@/constants/referenceData'
-import type { DexGroup, PokemonEntry } from '@/types'
+import { preloadSpriteImage, preloadSpriteImages } from '@/utils/spritePreload'
+import type { DexGroup, PokemonEntry, SpriteType } from '@/types'
 
 // ******************************
 // GENERATED DATA SHAPES (public/data, see docs/data-and-storage.md)
@@ -67,6 +68,20 @@ const loadJson = <T>(path: string): Promise<T> => {
 export const loadEvolutions = () => loadJson<EvolutionData>('data/evolutions.json')
 export const loadMoves = () => loadJson<MoveData>('data/moves.json')
 export const loadGroupDetails = (group: GameGroup) => loadJson<GroupDetails>(`data/details/${group}.json`)
+
+export const warmInspect = (id: number, style: SpriteType, isShiny: boolean) => {
+  void import('@/components/organisms/inspect/PokemonInspect.vue').catch(() => undefined)
+  void preloadSpriteImage(id, style, isShiny)
+  loadEvolutions()
+    .then((data) =>
+      preloadSpriteImages(
+        getEvolutionStages(data, id).map((stage) => stage.id),
+        style,
+        isShiny
+      )
+    )
+    .catch(() => undefined)
+}
 
 /** Test hook: forget every loaded file */
 export const clearInspectDataCache = () => cache.clear()

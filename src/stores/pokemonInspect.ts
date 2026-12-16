@@ -2,15 +2,11 @@ import { computed, shallowRef } from 'vue'
 import { defineStore } from 'pinia'
 import type { DexGroup, PokemonEntry } from '@/types'
 
-export type InspectOriginRect = { x: number; y: number; width: number; height: number }
-
 export type InspectTarget = {
   entry: PokemonEntry
   dexGroup: DexGroup
   /** The dex it was opened from, for its dex number */
   pokedexName: string
-  /** The tile's sprite box on screen: the 3D view starts (and lands) exactly there */
-  originRect: InspectOriginRect | null
   /** The tile to focus again after closing */
   returnFocus: HTMLElement | null
 }

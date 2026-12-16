@@ -87,12 +87,12 @@ The whole app is a pixel diorama seen through a lens: pixel sprites and pixel sc
 three.js is used where depth adds something, and only there: the long-press **inspect** view (a Pokémon on a pedestal in the meadow in front of the Pokémon Center, with its evolution chain, level-up moves and Pokédex entry) the **shiny garden** meadow island on Home (a grounded circular vibrant green grass island with an earthy dirt cutaway rim, a central 3D Pokémon Center on a warm pale stone courtyard with stepping stones, a pixel pond with pebbles, lily pads and reeds, back/side voxel trees and wildflowers, subtle drifting fireflies/petals, and up to 6 enlarged shinies roaming the grass around the pond and opening inspect on tap), and the **Games rooms**: a row of open corner-room dioramas, one per game, its box legendaries wandering inside, that slides to the next game as you swipe or tap the arrows.
 - Each room's back wall is its `game-*` colour with the game's name painted on in Nunito; the left wall is a lighter tint with a window onto a pixel backdrop of that game's world. Every edge gets a thin `meadow-outline` ink line, and the tilt-shift stays light so the room reads sharp. The front room gets a warm lamp. Tapping it dives in and the stats page springs out of it.
 
-- All use the HD-2D lens: tilt-shift, soft sun shadows, depth haze and a warm grade (bloom and vignette only where the scene is opaque). Inspect starts with the lens off, so its first frame matches the flat tile, and brings it in as it tilts.
+- All use the HD-2D lens: tilt-shift, soft sun shadows, depth haze and a warm grade (bloom and vignette only where the scene is opaque).
 - Holding a PC Box tile fills a thin, faint gold ring around the sprite; inspect opens when the ring closes.
 
 - 3D scenes are lazy-loaded, so the dex pages never pay for them.
 - They use the same pixel meadow: `NearestFilter` canvas textures, the toon-shaded Pokémon Center, trees and tufts, with colours read from the live tokens, so they follow the mode and game colour.
-- Camera moves use the same easings as the UI. Opening inspect "tilts into the meadow": the camera starts straight down over the tile and swoops to eye level as the scenery pops up.
+- Camera moves use the same easings as the UI. Opening inspect shuts a Poké Ball over the page (red top, white bottom, a dark seam and a plain button). The halves glide shut without a bounce and hold still while the scene builds out of sight, then part on the finished meadow, already at rest at ground level, with no camera pan. The card rises just after. Closing drops the card, shuts the ball again and opens it on the grid. Nothing grows out of the ground.
 - 3D scenes may have ambient life (shinies wandering the garden) only while visible; rendering stops off-screen. Under reduced motion the camera cuts instead of moving and nothing wanders.
 - Holo foil is for the 3D views and the inspect card only, never the PC Box grid.
 

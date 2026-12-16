@@ -135,6 +135,7 @@ import { useCaughtPokemonStore } from '@/stores/caughtPokemon'
 import { useUserPreferencesStore } from '@/stores/userPreferences/settings'
 import { useConfirmDialogStore } from '@/stores/confirmDialog'
 import { usePokemonInspectStore } from '@/stores/pokemonInspect'
+import { warmInspect } from '@/utils/inspectData'
 import PixelSparkle from '@/components/atoms/PixelSparkle.vue'
 import type { DexGroup, PokemonEntry } from '@/types'
 
@@ -176,6 +177,7 @@ let popTimer: ReturnType<typeof setTimeout> | null = null
 // Long-press to inspect (README: 3D views). Moving more than a few pixels cancels it, so a box swipe in
 // DexLayout never opens inspect; the click that ends a long-press doesn't toggle caught.
 const HOLD_DURATION_MS = 450
+const HOLD_WARM_MS = 150
 const HOLD_MOVE_PX = 8
 const isHolding = ref(false)
 let holdTimer: ReturnType<typeof setTimeout> | null = null
@@ -268,12 +270,10 @@ const handleToggleCaughtStatus = async () => {
 
 const openInspect = () => {
   const sprite = spriteImgRef.value
-  const rect = sprite?.getBoundingClientRect()
   inspectStore.open({
     entry: props.singlePokemonData,
     dexGroup: props.dexGroup,
     pokedexName: props.pokedexName,
-    originRect: rect && rect.width > 0 ? { x: rect.left, y: rect.top, width: rect.width, height: rect.height } : null,
     returnFocus: (sprite?.closest('.pokemon-tile') as HTMLElement | null) ?? null
   })
 }
@@ -294,11 +294,14 @@ const handlePointerDown = (event: PointerEvent) => {
   holdStartY = event.clientY
   isHolding.value = true
   holdTimer = setTimeout(() => {
-    holdTimer = null
-    holdTriggered = true
-    isHolding.value = false
-    openInspect()
-  }, HOLD_DURATION_MS)
+    warmInspect(props.singlePokemonData.id, userPreferencesStore.spriteStyle, userPreferencesStore.showShinySprites)
+    holdTimer = setTimeout(() => {
+      holdTimer = null
+      holdTriggered = true
+      isHolding.value = false
+      openInspect()
+    }, HOLD_DURATION_MS - HOLD_WARM_MS)
+  }, HOLD_WARM_MS)
 }
 
 const handlePointerMove = (event: PointerEvent) => {
