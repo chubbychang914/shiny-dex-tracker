@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { computed, markRaw, ref } from 'vue'
+import { computed, markRaw, ref, toRaw } from 'vue'
 import type { AppBackupPayload, CaughtByGroup, CaughtEntry, DexGroup } from '@/types'
 import { DEX_GROUPS, getDexGroupByPokedexName, isThemeMode } from '@/constants/referenceData'
 import { usePokeApiDataStore } from '@/stores/pokeApiData'
@@ -24,12 +24,23 @@ export type ImportBackupMode = 'merge' | 'replace'
 
 type ImportBackupResult = {
   importedEntries: number
-  groupsUpdated: number
-  preferencesRestored: boolean
 }
 
 const createEmptyGroups = (): CaughtByGroup => {
   return Object.fromEntries(DEX_GROUPS.map((group) => [group, {}])) as CaughtByGroup
+}
+
+const createZeroGroupMap = (): Record<DexGroup, number> => {
+  return Object.fromEntries(DEX_GROUPS.map((group) => [group, 0])) as Record<DexGroup, number>
+}
+
+const countEntries = (groupMap: Record<number, CaughtEntry> | undefined): number => {
+  if (!groupMap) return 0
+  let count = 0
+  for (const key in groupMap) {
+    if (Object.prototype.hasOwnProperty.call(groupMap, key)) count += 1
+  }
+  return count
 }
 
 const sanitizeGroupEntries = (rawGroup: unknown): Record<number, CaughtEntry> => {
@@ -52,7 +63,7 @@ const sanitizeGroupEntries = (rawGroup: unknown): Record<number, CaughtEntry> =>
   return sanitized
 }
 
-const persistCaughtData = (groups: CaughtByGroup) => {
+const persistFullCaughtData = (groups: CaughtByGroup) => {
   try {
     const payload: CaughtStorageSchema = { version: 2, groups }
     localStorage.setItem(CAUGHT_STORAGE_KEY_V2, JSON.stringify(payload))
@@ -89,7 +100,7 @@ const loadOrMigrateCaughtData = (): CaughtByGroup => {
             timestamp: typeof entry.timestamp === 'number' ? entry.timestamp : Date.now()
           })
         }
-        persistCaughtData(groups)
+        persistFullCaughtData(groups)
       }
     }
   } catch (err) {
@@ -101,25 +112,40 @@ const loadOrMigrateCaughtData = (): CaughtByGroup => {
 
 export const useCaughtPokemonStore = defineStore('caughtPokemon', () => {
   const caughtByGroup = ref<CaughtByGroup>(loadOrMigrateCaughtData())
+  const groupCounts = ref<Record<DexGroup, number>>(
+    Object.fromEntries(DEX_GROUPS.map((group) => [group, countEntries(toRaw(caughtByGroup.value[group]))])) as Record<
+      DexGroup,
+      number
+    >
+  )
+  const groupVersions = ref<Record<DexGroup, number>>(createZeroGroupMap())
+  const serializedGroups = Object.fromEntries(
+    DEX_GROUPS.map((group) => [group, JSON.stringify(toRaw(caughtByGroup.value[group]))])
+  ) as Record<DexGroup, string>
+
+  const persistCaughtData = (dirtyGroups?: readonly DexGroup[]) => {
+    try {
+      const targets = dirtyGroups ?? DEX_GROUPS
+      for (const group of targets) {
+        serializedGroups[group] = JSON.stringify(toRaw(caughtByGroup.value[group]))
+      }
+      const groupsJson = DEX_GROUPS.map((group) => `"${group}":${serializedGroups[group]}`).join(',')
+      localStorage.setItem(CAUGHT_STORAGE_KEY_V2, `{"version":2,"groups":{${groupsJson}}}`)
+    } catch (err) {
+      console.error('[caughtPokemonStore] Failed to persist caught data:', err)
+    }
+  }
 
   // ******************************
   // GETTERS
   // ******************************
-  const countEntries = (groupMap: Record<number, CaughtEntry> | undefined): number => {
-    if (!groupMap) return 0
-    let count = 0
-    for (const key in groupMap) {
-      if (Object.prototype.hasOwnProperty.call(groupMap, key)) count += 1
-    }
-    return count
-  }
-
-  const nationalCaughtCount = computed(() => countEntries(caughtByGroup.value.national))
+  const nationalCaughtCount = computed(() => groupCounts.value.national)
 
   const totalUniqueCaught = computed(() => {
     const uniqueIds = new Set<number>()
     for (const group of DEX_GROUPS) {
-      const groupMap = caughtByGroup.value[group]
+      void groupVersions.value[group]
+      const groupMap = toRaw(caughtByGroup.value[group])
       if (!groupMap) continue
       for (const idKey in groupMap) {
         if (Object.prototype.hasOwnProperty.call(groupMap, idKey)) {
@@ -131,7 +157,11 @@ export const useCaughtPokemonStore = defineStore('caughtPokemon', () => {
   })
 
   const getGroupCaughtCount = (group: DexGroup): number => {
-    return countEntries(caughtByGroup.value[group])
+    return groupCounts.value[group]
+  }
+
+  const getGroupVersion = (group: DexGroup): number => {
+    return groupVersions.value[group]
   }
 
   const isCaught = (group: DexGroup, pokemonId: number): boolean => {
@@ -155,28 +185,42 @@ export const useCaughtPokemonStore = defineStore('caughtPokemon', () => {
     const groupMap = caughtByGroup.value[group]
     const caught = !groupMap[pokemonId]
     const now = Date.now()
+    const dirtyGroups: DexGroup[] = [group]
 
     if (caught) {
       groupMap[pokemonId] = markRaw({ isShiny: true, timestamp: now })
+      groupCounts.value[group] += 1
+      groupVersions.value[group] += 1
       if (group !== 'national' && !caughtByGroup.value.national[pokemonId]) {
         caughtByGroup.value.national[pokemonId] = markRaw({ isShiny: true, timestamp: now })
+        groupCounts.value.national += 1
+        groupVersions.value.national += 1
+        dirtyGroups.push('national')
       }
     } else {
       delete groupMap[pokemonId]
+      groupCounts.value[group] = Math.max(0, groupCounts.value[group] - 1)
+      groupVersions.value[group] += 1
     }
 
-    persistCaughtData(caughtByGroup.value)
+    persistCaughtData(dirtyGroups)
     return caught
   }
 
   const resetGroup = (group: DexGroup) => {
     caughtByGroup.value[group] = {}
-    persistCaughtData(caughtByGroup.value)
+    groupCounts.value[group] = 0
+    groupVersions.value[group] += 1
+    persistCaughtData([group])
   }
 
   const resetAllCaught = () => {
     caughtByGroup.value = createEmptyGroups()
-    persistCaughtData(caughtByGroup.value)
+    for (const group of DEX_GROUPS) {
+      groupCounts.value[group] = 0
+      groupVersions.value[group] += 1
+    }
+    persistCaughtData()
   }
 
   const createBackupPayload = (): AppBackupPayload => {
@@ -227,16 +271,11 @@ export const useCaughtPokemonStore = defineStore('caughtPokemon', () => {
 
     const nextGroups = createEmptyGroups()
     let importedEntries = 0
-    let groupsUpdated = 0
 
     for (const group of DEX_GROUPS) {
       const existing = mode === 'merge' ? { ...caughtByGroup.value[group] } : {}
       const incoming = sanitizeGroupEntries(incomingGroupsRaw[group])
       const incomingKeys = Object.keys(incoming)
-
-      if (incomingKeys.length > 0) {
-        groupsUpdated += 1
-      }
 
       for (const idKey of incomingKeys) {
         const id = Number(idKey)
@@ -250,9 +289,12 @@ export const useCaughtPokemonStore = defineStore('caughtPokemon', () => {
     }
 
     caughtByGroup.value = nextGroups
-    persistCaughtData(caughtByGroup.value)
+    for (const group of DEX_GROUPS) {
+      groupCounts.value[group] = countEntries(nextGroups[group])
+      groupVersions.value[group] += 1
+    }
+    persistCaughtData()
 
-    let preferencesRestored = false
     if (candidate.preferences && typeof candidate.preferences === 'object') {
       const userPreferencesStore = useUserPreferencesStore()
       const themeStore = useThemeStore()
@@ -266,13 +308,10 @@ export const useCaughtPokemonStore = defineStore('caughtPokemon', () => {
       if (gridLayoutType === 'default' || gridLayoutType === 'mini') {
         layoutStore.setGridLayoutType(gridLayoutType)
       }
-      preferencesRestored = true
     }
 
     return {
-      importedEntries,
-      groupsUpdated,
-      preferencesRestored
+      importedEntries
     }
   }
 
@@ -281,6 +320,7 @@ export const useCaughtPokemonStore = defineStore('caughtPokemon', () => {
     nationalCaughtCount,
     totalUniqueCaught,
     getGroupCaughtCount,
+    getGroupVersion,
     isCaught,
     toggleCaught,
     getDexProgress,

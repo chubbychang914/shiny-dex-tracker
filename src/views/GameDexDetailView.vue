@@ -10,7 +10,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { usePokeApiDataStore } from '@/stores/pokeApiData'
 import { loadSavedFilterForDex, useFilteredPokedex } from '@/composables/useFilteredPokedex'
@@ -24,17 +24,20 @@ defineOptions({
 const route = useRoute()
 const pokeApiDataStore = usePokeApiDataStore()
 
-const pokedexName = computed(() => (route.params.pokedexName as string) || '')
-const { filteredPokedexData } = useFilteredPokedex(pokedexName)
+const pokedexName = ref(typeof route.params.pokedexName === 'string' ? route.params.pokedexName : '')
+const isActive = computed(() => route.name === 'GameDexDetail')
 
 watch(
-  pokedexName,
-  (newVal) => {
-    if (!newVal) return
-    loadSavedFilterForDex(newVal)
+  () => [route.name, route.params.pokedexName] as const,
+  ([name, nextDex]) => {
+    if (name !== 'GameDexDetail' || typeof nextDex !== 'string' || !nextDex) return
+    pokedexName.value = nextDex
+    loadSavedFilterForDex(nextDex)
   },
   { immediate: true }
 )
+
+const { filteredPokedexData } = useFilteredPokedex(pokedexName, isActive)
 </script>
 
 <style lang="scss" scoped>

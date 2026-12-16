@@ -1,4 +1,4 @@
-import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
+import { onBeforeUnmount, onMounted, watch, type Ref } from 'vue'
 import * as THREE from 'three'
 import gsap from 'gsap'
 import type { LineMaterial } from 'three/addons/lines/LineMaterial.js'
@@ -8,6 +8,7 @@ import {
   createGrassTileTexture,
   createToonGradientMap,
   createTreeTextureSet,
+  steadyPixelTexture,
   type TreeTextureSet
 } from '@/utils/pokemonCenterTexture'
 import {
@@ -20,18 +21,12 @@ import {
   stepRoamerAppear,
   type Roamer
 } from '@/utils/meadowScene'
-import {
-  addHd2dLights,
-  castShadows,
-  createHd2dPipeline,
-  createShadowCatcher,
-  type Hd2dPipeline
-} from '@/utils/hd2dScene'
+import { addHd2dLights, createHd2dPipeline, createShadowCatcher, type Hd2dPipeline } from '@/utils/hd2dScene'
 import {
   buildOutlines,
   buildRoomDiorama,
   createOutlineMaterial,
-  steadyPixelTexture,
+  createTokenReader,
   type RoomGameGroup,
   type WallSign
 } from '@/utils/gameRoomDioramas'
@@ -110,7 +105,6 @@ type Room = {
 // COMPOSABLE
 // ******************************
 export const useGameRoomScene = (options: GameRoomSceneOptions) => {
-  const isWebGLSupported = ref(isWebGLAvailable())
   const isReducedMotion = prefersReducedMotion()
   const maxUploadsPerFrame = options.spriteStyle === 'home' || options.spriteStyle === 'artwork' ? 1 : 2
   const count = options.faces.value.length
@@ -131,7 +125,6 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
   let intersectionObserver: IntersectionObserver | null = null
   let isDisposed = false
   let isOnScreen = true
-  let isActive = true
   let pendingFrame = 0
   const rooms: Room[] = []
   const pendingReveals: { roamer: Roamer; texture: THREE.Texture }[] = []
@@ -177,6 +170,8 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
   const sunUp = new THREE.Vector3()
   const sunTexel = { x: 0.02, y: 0.02 }
   const sunCentre = new THREE.Vector3()
+  let lastSunX = NaN
+  let lastSunZ = NaN
   /**
    * A room's silhouette points (room space): the slab's eight corners and the tops of the two walls. The empty
    * front-right air above the floor isn't part of it, so the framing and the tap box hug what is drawn.
@@ -220,7 +215,6 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
     grassTexture.repeat.set(0.5, 0.5)
     options.faces.value.forEach((face, i) => {
       const diorama = buildRoomDiorama(face.group, gradientMap, treeTextures!, options.mode, anisotropy, grassTexture!)
-      castShadows(diorama.group)
       const outlines = buildOutlines(diorama.group, outlineMaterial!)
       // Placed each frame in the slot nearest the scroll position (the row loops)
       const root = new THREE.Group()
@@ -255,7 +249,8 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
   }
 
   const drawSigns = () => {
-    options.faces.value.forEach((face, idx) => rooms[idx]?.sign.draw(face.label))
+    const read = createTokenReader()
+    options.faces.value.forEach((face, idx) => rooms[idx]?.sign.draw(face.label, read))
     invalidate()
   }
 
@@ -308,6 +303,9 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
       .copy(centre)
       .addScaledVector(sunRight, Math.round(across / sunTexel.x) * sunTexel.x - across)
       .addScaledVector(sunUp, Math.round(up / sunTexel.y) * sunTexel.y - up)
+    if (sunCentre.x === lastSunX && sunCentre.z === lastSunZ) return
+    lastSunX = sunCentre.x
+    lastSunZ = sunCentre.z
     sun.target.position.copy(sunCentre)
     sun.target.updateMatrixWorld()
     sun.position.copy(sunCentre).addScaledVector(sunDirection, SUN_DISTANCE)
@@ -323,7 +321,6 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
     try {
       renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true, powerPreference: 'low-power' })
     } catch {
-      isWebGLSupported.value = false
       options.onContextLost()
       return
     }
@@ -554,11 +551,12 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
     rooms.forEach((room, idx) => {
       // Each game stands in its slot nearest the scroll position, so the row loops; rooms off screen aren't drawn
       const slot = nearestSlot(idx, position, count)
+      const isVisible = (dive.t < 0.98 || slot === activeSlot) && isRoomVisible(slot, position)
+      room.root.visible = isVisible
+      if (!isVisible) return
       const spreadSlot = neighborRoomSlot(slot, activeSlot, position, dive.t)
       const { x, z } = roomCentre(spreadSlot)
       room.root.position.set(x, 0, z)
-      room.root.visible = (dive.t < 0.98 || slot === activeSlot) && isRoomVisible(slot, position)
-      if (!room.root.visible) return
       const walks = !isReducedMotion && Math.abs(slot - position) < 1.1
       room.roamers.forEach((roamer) => {
         if (walks) stepRoamer(roamer, delta, elapsed, ROAM_SPEED, pickRoomRoamPoint)
@@ -590,7 +588,7 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
     options.onSelect(index)
   }
 
-  const isLooping = () => !isDisposed && isOnScreen && isActive && !document.hidden && !!renderer
+  const isLooping = () => !isDisposed && isOnScreen && !document.hidden && !!renderer
 
   /** Render continuously while on screen and active; with reduced motion, only when something changes */
   const syncLoop = () => {
@@ -602,7 +600,7 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
 
   /** Draw one frame soon, when the loop isn't already running */
   function invalidate() {
-    if (!renderer || isDisposed || pendingFrame) return
+    if (!renderer || isDisposed || pendingFrame || document.hidden || !isOnScreen) return
     if (isLooping() && !isReducedMotion) return
     pendingFrame = requestAnimationFrame(renderFrame)
   }
@@ -700,7 +698,7 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
   // ******************************
   // STATS HEADER (live diorama framing)
   // ******************************
-  const setStatsOpen = (open: boolean, instant = false) => {
+  const setStatsOpen = (open: boolean) => {
     isStatsOpen = open
     if (open) {
       if (isSpringing) {
@@ -712,7 +710,7 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
     }
     const to = open ? 1 : 0
     diveTween?.kill()
-    if (instant || isReducedMotion) {
+    if (isReducedMotion) {
       dive.t = to
       invalidate()
       return
@@ -728,14 +726,8 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
   // ******************************
   // LIFECYCLE
   // ******************************
-  const setActive = (active: boolean) => {
-    isActive = active
-    syncLoop()
-  }
-
   function handleContextLost(event: Event) {
     event.preventDefault()
-    isWebGLSupported.value = false
     options.onContextLost()
   }
 
@@ -753,7 +745,7 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
     // Outlines are meshes too (LineSegments2), so this frees them and their shared material
     if (scene) disposeObjectTree(scene)
     hd2d?.dispose()
-    roamerParts?.placeholderTexture.dispose()
+    roamerParts?.dispose()
     roamerParts = null
     grassTexture?.dispose()
     grassTexture = null
@@ -776,7 +768,7 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
   )
 
   onMounted(() => {
-    if (!isWebGLSupported.value) {
+    if (!isWebGLAvailable()) {
       options.onContextLost()
       return
     }
@@ -787,13 +779,11 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
   onBeforeUnmount(dispose)
 
   return {
-    isWebGLSupported,
     handlePointerDown,
     handlePointerMove,
     handlePointerUp,
     goTo,
     goBy,
-    setActive,
     setStatsOpen
   }
 }

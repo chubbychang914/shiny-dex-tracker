@@ -141,4 +141,19 @@ describe('useFilteredPokedex', () => {
     expect(lgpeList.value.map((p) => p.id)).toEqual([])
     expect(nationalList.value.some((p) => p.id === 151)).toBe(true)
   })
+
+  it('freezes filtered output while deactivated in keep-alive and resumes on activation', () => {
+    const filterStore = useFilterQueriesStore()
+    const isActive = ref(true)
+    const { filteredPokedexData } = useFilteredPokedex('national', isActive)
+
+    expect(filteredPokedexData.value.map((p) => p.id)).toEqual([25, 37, 10103, 122, 151, 1006])
+
+    isActive.value = false
+    filterStore.setSearchQuery('pikachu')
+    expect(filteredPokedexData.value.map((p) => p.id)).toEqual([25, 37, 10103, 122, 151, 1006])
+
+    isActive.value = true
+    expect(filteredPokedexData.value.map((p) => p.id)).toEqual([25])
+  })
 })

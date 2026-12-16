@@ -10,7 +10,8 @@
 </template>
 
 <script setup lang="ts">
-import { onActivated } from 'vue'
+import { computed, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { usePokeApiDataStore } from '@/stores/pokeApiData'
 import { loadSavedFilterForDex, useFilteredPokedex } from '@/composables/useFilteredPokedex'
 import DexLayout from '@/components/organisms/layouts/DexLayout.vue'
@@ -20,12 +21,19 @@ defineOptions({
   name: 'NationalDexView' // for keep-alive
 })
 
+const route = useRoute()
 const pokeApiDataStore = usePokeApiDataStore()
-const { filteredPokedexData } = useFilteredPokedex('national')
+const isActive = computed(() => route.name === 'NationalDex')
 
-onActivated(() => {
-  loadSavedFilterForDex('national')
-})
+watch(
+  isActive,
+  (active) => {
+    if (active) loadSavedFilterForDex('national')
+  },
+  { immediate: true }
+)
+
+const { filteredPokedexData } = useFilteredPokedex('national', isActive)
 </script>
 
 <style lang="scss" scoped>

@@ -12,7 +12,6 @@
         :key="roomsKey"
         v-model:active-index="activeIndex"
         :chapters="visibleGameChapters"
-        :active="true"
         :stats-open="isStatsOpen"
         :sprite-style="userPreferencesStore.spriteStyle"
         :is-shiny="userPreferencesStore.showShinySprites"
@@ -89,6 +88,7 @@ import { useUserPreferencesStore } from '@/stores/userPreferences/settings'
 import { useGameProgress } from '@/composables/useGameProgress'
 import { STATS_HEADER_RATIO } from '@/utils/gameRoomRow'
 import { isWebGLAvailable, prefersReducedMotion } from '@/utils/helpers'
+import { preloadSpriteImages } from '@/utils/spritePreload'
 import BallMark from '@/components/atoms/BallMark.vue'
 import GameCardDeck from '@/components/organisms/games/GameCardDeck.vue'
 import GameDexStats from '@/components/organisms/games/GameDexStats.vue'
@@ -141,6 +141,14 @@ const activeIndex = computed({
 
 const activeChapter = computed(() => visibleGameChapters.value[activeIndex.value])
 const isStatsOpen = computed(() => flipState.value === 'opening' || flipState.value === 'back')
+
+if (isRoomsMode.value && activeChapter.value) {
+  preloadSpriteImages(
+    activeChapter.value.visual.mascotIds,
+    userPreferencesStore.spriteStyle,
+    userPreferencesStore.showShinySprites
+  )
+}
 
 // The rooms read colours, sprites and their game list once, so they rebuild when any of them change
 const roomsKey = computed(

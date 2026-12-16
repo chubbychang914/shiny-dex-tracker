@@ -36,11 +36,17 @@ export const loadSavedFilterForDex = (pokedexName: string) => {
   filterQueriesStore.applyFilters(getSingleDexFilter(pokedexName) ?? DEFAULT_DEX_FILTERS)
 }
 
-export const useFilteredPokedex = (pokedexNameSource: MaybeRefOrGetter<string>) => {
+export const useFilteredPokedex = (
+  pokedexNameSource: MaybeRefOrGetter<string>,
+  isActiveSource: MaybeRefOrGetter<boolean> = true
+) => {
   const pokeApiDataStore = usePokeApiDataStore()
   const filterQueriesStore = useFilterQueriesStore()
+  let cachedResult: readonly PokemonEntry[] = []
 
   const filteredPokedexData = computed<readonly PokemonEntry[]>(() => {
+    if (!toValue(isActiveSource)) return cachedResult
+
     const dexKey = toValue(pokedexNameSource)
     // Starts without the Pokémon HOME-excluded entries when the strict HOME setting is on
     let result = pokeApiDataStore.getCountedDexEntries(dexKey)
@@ -72,14 +78,18 @@ export const useFilteredPokedex = (pokedexNameSource: MaybeRefOrGetter<string>) 
     // Store lists are already pre-sorted in ascending dex order, and filter() preserves order
     switch (filterQueriesStore.selectedSortOption) {
       case 'number-desc':
-        return [...result].reverse()
+        cachedResult = [...result].reverse()
+        return cachedResult
       case 'name-asc':
-        return [...result].sort((a, b) => nameCollator.compare(a.displayName, b.displayName) || a.id - b.id)
+        cachedResult = [...result].sort((a, b) => nameCollator.compare(a.displayName, b.displayName) || a.id - b.id)
+        return cachedResult
       case 'name-desc':
-        return [...result].sort((a, b) => nameCollator.compare(b.displayName, a.displayName) || b.id - a.id)
+        cachedResult = [...result].sort((a, b) => nameCollator.compare(b.displayName, a.displayName) || b.id - a.id)
+        return cachedResult
       case 'number-asc':
       default:
-        return result
+        cachedResult = result
+        return cachedResult
     }
   })
 

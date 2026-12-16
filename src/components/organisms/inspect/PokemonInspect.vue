@@ -3,7 +3,7 @@
     v-if="target"
     ref="rootRef"
     class="inspect"
-    :class="{ 'is-backdrop': isBackdrop, 'is-revealed': isRevealed, 'is-closing': isClosing, 'is-flat': !useStage }"
+    :class="{ 'is-backdrop': isBackdrop, 'is-revealed': isRevealed, 'is-closing': isClosing }"
     role="dialog"
     tabindex="-1"
     aria-modal="true"
@@ -43,6 +43,8 @@
         :src="getPokemonSpriteUrl(focusId, spriteStyle, showShinySprites)"
         :class="{ 'is-pixel': isPixelStyle }"
         alt=""
+        decoding="async"
+        crossorigin="anonymous"
       />
     </div>
 
@@ -163,6 +165,8 @@
                 :src="getPokemonSpriteUrl(stage.id, spriteStyle, showShinySprites)"
                 alt=""
                 loading="lazy"
+                decoding="async"
+                crossorigin="anonymous"
               />
               <span class="evo-list__text">
                 <span class="evo-list__name">
@@ -321,6 +325,7 @@ const moves = shallowRef<MoveData | null>(null)
 const detailState = ref<'loading' | 'ready' | 'error'>('loading')
 let shutAt = 0
 let isCloseQueued = false
+let loadedGroup: GameGroup | null = null
 let revealTimer: ReturnType<typeof setTimeout> | null = null
 let maxHoldTimer: ReturnType<typeof setTimeout> | null = null
 let closeTimer: ReturnType<typeof setTimeout> | null = null
@@ -376,6 +381,7 @@ const noDataNote = (what: string) => {
 const loadDetails = async (group: GameGroup | null) => {
   if (!group) {
     details.value = null
+    loadedGroup = null
     detailState.value = 'ready'
     return
   }
@@ -385,13 +391,27 @@ const loadDetails = async (group: GameGroup | null) => {
     if (group !== selectedGroup.value) return
     details.value = groupDetails
     moves.value = moveData
+    loadedGroup = group
     detailState.value = 'ready'
   } catch {
     if (group === selectedGroup.value) detailState.value = 'error'
   }
 }
 
-watch(selectedGroup, loadDetails)
+watch([activeTab, selectedGroup], ([tab, group]) => {
+  if (group !== loadedGroup) {
+    details.value = null
+    loadedGroup = null
+  }
+  if (tab === 'evolution') return
+  if (group === null) {
+    detailState.value = 'ready'
+    return
+  }
+  if (group !== loadedGroup || detailState.value === 'error') {
+    void loadDetails(group)
+  }
+})
 
 // Tab and Shift+Tab stay inside the dialog (README: Focus and accessibility)
 const trapFocus = (event: KeyboardEvent) => {
@@ -496,7 +516,6 @@ onMounted(async () => {
   if (!target) return
   const group = target.dexGroup
   selectedGroup.value = group === 'national' ? (gameChoices.value[0] ?? null) : group
-  if (selectedGroup.value === null) void loadDetails(null)
   rootRef.value?.focus({ preventScroll: true })
 
   try {

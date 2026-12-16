@@ -11,8 +11,6 @@ import {
   toPixelTexture,
   type TreeTextureSet
 } from '@/utils/pokemonCenterTexture'
-
-export { steadyPixelTexture }
 import { ROOM_SIZE, SLAB_HEIGHT, WALL_HEIGHT, WALL_THICKNESS } from '@/utils/gameRoomRow'
 import type { DexGroup, ThemeMode } from '@/types'
 
@@ -65,7 +63,7 @@ const NO_OUTLINE = 'noOutline'
 // ******************************
 // MATERIAL HELPERS
 // ******************************
-const createTokenReader = () => {
+export const createTokenReader = () => {
   const styles = getComputedStyle(document.documentElement)
   return (name: string, fallback: string): string => styles.getPropertyValue(`--${name}`).trim() || fallback
 }
@@ -381,6 +379,7 @@ const buildRoomShell = (
   const floor = new THREE.Mesh(floorGeometry, floorMaterial)
   floor.rotation.x = -Math.PI / 2
   floor.position.y = FLOOR_LIFT
+  floor.receiveShadow = true
   surfaces.add(floor)
 
   // Back wall: the game's colour (its sign is painted on separately)
@@ -618,14 +617,14 @@ const DIORAMAS: Record<RoomGameGroup, { floor: FloorKind; build: DioramaBuilder 
 // ******************************
 // WALL SIGN: the game's name, painted on the back wall at device resolution
 // ******************************
-const SIGN_PX_W = 1024
+const SIGN_PX_W = 512
 const SIGN_WIDTH = ROOM_SIZE - WALL_THICKNESS
 const SIGN_PX_H = Math.round((SIGN_PX_W * WALL_HEIGHT) / SIGN_WIDTH)
 
 export type WallSign = {
   mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshToonMaterial>
   /** Paint `label`; call again once the display font has loaded */
-  draw: (label: string) => void
+  draw: (label: string, tokenReader?: (name: string, fallback: string) => string) => void
 }
 
 const createWallSign = (ctx: DioramaContext, anisotropy: number): WallSign => {
@@ -636,14 +635,15 @@ const createWallSign = (ctx: DioramaContext, anisotropy: number): WallSign => {
   texture.colorSpace = THREE.SRGBColorSpace
   texture.anisotropy = anisotropy
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(SIGN_WIDTH, WALL_HEIGHT), toon(ctx.gradientMap, { map: texture }))
+  mesh.receiveShadow = true
   // Starts at the left wall's inner face, so the sign never runs into it
   mesh.position.set(WALL_THICKNESS / 2, WALL_HEIGHT / 2, BACK + PAINT_LIFT)
   mesh.userData[NO_OUTLINE] = true
 
-  const draw = (label: string) => {
+  const draw = (label: string, tokenReader?: (name: string, fallback: string) => string) => {
     const c = canvas.getContext('2d')
     if (!c) return
-    const read = createTokenReader()
+    const read = tokenReader ?? createTokenReader()
     const w = SIGN_PX_W
     const fillColor = `#${ctx.gameColor.getHexString()}`
     const ink = read(`on-game-${ctx.groupName}`, '#ffffff')
@@ -663,7 +663,7 @@ const createWallSign = (ctx: DioramaContext, anisotropy: number): WallSign => {
     c.textAlign = 'left'
 
     // Up to three lines, shrinking to fit
-    let size = 150
+    let size = 75
     let lines: string[] = []
     const wrap = () => {
       c.font = `800 ${size}px ${font}`
@@ -681,8 +681,8 @@ const createWallSign = (ctx: DioramaContext, anisotropy: number): WallSign => {
       if (line) lines.push(line)
     }
     wrap()
-    while (size > 56 && (lines.length > 3 || lines.some((l) => c.measureText(l).width > maxWidth))) {
-      size -= 4
+    while (size > 28 && (lines.length > 3 || lines.some((l) => c.measureText(l).width > maxWidth))) {
+      size -= 2
       wrap()
     }
     // A solid drop shade, like a painted sign
@@ -772,8 +772,15 @@ export const buildRoomDiorama = (
     object.removeFromParent()
   })
 
+  const mergedStatics = mergeStaticMeshes(statics)
+  mergedStatics.traverse((object) => {
+    const mesh = object as THREE.Mesh
+    if (!mesh.isMesh) return
+    mesh.castShadow = true
+    mesh.receiveShadow = true
+  })
   const root = new THREE.Group()
-  root.add(mergeStaticMeshes(statics), surfaces)
+  root.add(mergedStatics, surfaces)
   return { group: root, sign }
 }
 
@@ -807,9 +814,7 @@ export const buildOutlines = (root: THREE.Object3D, material: LineMaterial, thre
   })
   const geometry = new LineSegmentsGeometry()
   geometry.setPositions(positions)
-  const lines = new LineSegments2(geometry, material)
-  lines.computeLineDistances()
-  return lines
+  return new LineSegments2(geometry, material)
 }
 
 // ******************************

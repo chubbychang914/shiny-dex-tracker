@@ -354,7 +354,6 @@ onBeforeUnmount(() => {
     display: flex;
     flex-direction: column;
     gap: $Space4;
-    opacity: var(--morph-content-opacity, 1);
   }
 
   &--complete .stat-tile__value--caught {

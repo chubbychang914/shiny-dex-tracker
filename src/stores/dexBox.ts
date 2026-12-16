@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { ref, shallowRef } from 'vue'
 import type { BoxSummaryItem } from '@/types'
 
 export const useDexBoxStore = defineStore('dexBox', () => {
@@ -8,7 +8,7 @@ export const useDexBoxStore = defineStore('dexBox', () => {
   // ******************************
   const activeBoxByDex = ref<Record<string, number>>({})
   const jumpDexName = ref<string>('national')
-  const jumpBoxes = ref<readonly BoxSummaryItem[]>([])
+  const jumpBoxes = shallowRef<readonly BoxSummaryItem[]>([])
   const jumpRequestId = ref(0)
   const pendingJump = ref<{ dexName: string; index: number } | null>(null)
 

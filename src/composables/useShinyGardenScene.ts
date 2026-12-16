@@ -6,11 +6,11 @@ import { isWebGLAvailable, prefersReducedMotion } from '@/utils/helpers'
 import {
   createCobbleTileTexture,
   createLushGrassTileTexture,
-  createPokemonCenterTextureSet,
+  createPokemonCenterBuildingTextureSet,
   createToonGradientMap,
   getPokemonCenterPalette,
-  type PokemonCenterPalette,
-  type PokemonCenterTextureSet
+  type PokemonCenterBuildingTextureSet,
+  type PokemonCenterPalette
 } from '@/utils/pokemonCenterTexture'
 import {
   buildPokemonCenter,
@@ -251,7 +251,7 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
   let timer: THREE.Timer | null = null
   let resizeObserver: ResizeObserver | null = null
   let intersectionObserver: IntersectionObserver | null = null
-  let centerTextures: PokemonCenterTextureSet | null = null
+  let centerTextures: PokemonCenterBuildingTextureSet | null = null
   let grassTexture: THREE.CanvasTexture | null = null
   let roamerParts: ReturnType<typeof createRoamerShadowParts> | null = null
   let sparkleGeo: THREE.BoxGeometry | null = null
@@ -259,8 +259,8 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
   let moteGeo: THREE.BoxGeometry | null = null
   let moteMat: THREE.MeshBasicMaterial | null = null
   let hd2d: Hd2dPipeline | null = null
-  let readyFallbackTimer: ReturnType<typeof setTimeout> | null = null
   let pickTimer: ReturnType<typeof setTimeout> | null = null
+  let pendingFrame = 0
   let isDisposed = false
   let isOnScreen = true
 
@@ -343,7 +343,11 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
   }
 
   /** Warm pale stone courtyard dais and compact 3D Pokémon Center in the middle */
-  const buildCourtyard = (gradientMap: THREE.Texture, textures: PokemonCenterTextureSet, daisColor: THREE.Color) => {
+  const buildCourtyard = (
+    gradientMap: THREE.Texture,
+    textures: PokemonCenterBuildingTextureSet,
+    daisColor: THREE.Color
+  ) => {
     const group = new THREE.Group()
 
     const daisTexture = createCobbleTileTexture(daisColor)
@@ -623,10 +627,7 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
         isAlive: () => !isDisposed,
         onTextureReady: (readyRoamer, texture) => {
           pendingReveals.push({ roamer: readyRoamer, texture })
-          if (isReducedMotion) {
-            flushPendingReveals(Infinity)
-            renderFrame()
-          }
+          if (isReducedMotion) invalidate()
         }
       })
       roamer.sprite.userData.pokemonId = id
@@ -695,7 +696,7 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
 
     const gradientMap = createToonGradientMap()
     const palette = getPokemonCenterPalette(options.mode)
-    centerTextures = createPokemonCenterTextureSet(options.mode)
+    centerTextures = createPokemonCenterBuildingTextureSet(options.mode)
     grassTexture = createLushGrassTileTexture(options.mode)
     const daisColor = courtyardStoneColor()
 
@@ -704,7 +705,9 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
     const gardenFence = buildGardenFence(gradientMap, palette)
     const meadowProps = buildMeadowProps(gradientMap, palette, daisColor)
 
-    castShadows(townBase)
+    townBase.traverse((obj) => {
+      if ((obj as THREE.Mesh).isMesh) obj.receiveShadow = true
+    })
     courtyard.traverse((obj) => {
       if ((obj as THREE.Mesh).isMesh) obj.receiveShadow = true
     })
@@ -740,6 +743,7 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
           targetDist = fitGardenDistance(w / h)
           if (isReducedMotion) dist = targetDist
         }
+        if (isReducedMotion) invalidate()
       })
       resizeObserver.observe(container)
     }
@@ -757,6 +761,7 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
   // FRAME
   // ******************************
   const renderFrame = () => {
+    pendingFrame = 0
     if (!renderer || !scene || !camera || !timer) return
     timer.update()
     const delta = Math.min(0.05, timer.getDelta())
@@ -844,14 +849,20 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
     }
   }
 
+  const canRender = () => !isDisposed && isOnScreen && !document.hidden && !options.paused?.value
+
+  function invalidate() {
+    if (!renderer || !isReducedMotion || pendingFrame || !canRender()) return
+    pendingFrame = requestAnimationFrame(renderFrame)
+  }
+
   /** Render only while the garden is visible, on screen, and not covered by Inspect */
   const syncLoop = () => {
     if (!renderer) return
-    const isPaused = Boolean(options.paused?.value)
-    const shouldRun = !isDisposed && isOnScreen && !document.hidden && !isPaused
+    const shouldRun = canRender()
     // Reduced motion: nothing moves on its own, so a frame is drawn only when something changes
     renderer.setAnimationLoop(shouldRun && !isReducedMotion ? renderFrame : null)
-    if (shouldRun && isReducedMotion) renderFrame()
+    if (shouldRun && isReducedMotion) invalidate()
   }
 
   // ******************************
@@ -891,7 +902,7 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
     } else if (pointers.size === 1) {
       targetYaw -= dx * 0.01
     }
-    if (isReducedMotion) renderFrame()
+    if (isReducedMotion) invalidate()
   }
 
   const handleTapPick = (clientX: number, clientY: number) => {
@@ -939,13 +950,15 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
   const handleContextLost = (event: Event) => {
     event.preventDefault()
     isWebGLSupported.value = false
+    dispose()
   }
 
   const dispose = () => {
+    if (isDisposed) return
     isDisposed = true
-    if (readyFallbackTimer) {
-      clearTimeout(readyFallbackTimer)
-      readyFallbackTimer = null
+    if (pendingFrame) {
+      cancelAnimationFrame(pendingFrame)
+      pendingFrame = 0
     }
     if (pickTimer) {
       clearTimeout(pickTimer)
@@ -979,7 +992,7 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
     if (scene) disposeObjectTree(scene)
     hd2d?.dispose()
     hd2d = null
-    roamerParts?.placeholderTexture.dispose()
+    roamerParts?.dispose()
     roamerParts = null
     centerTextures?.dispose()
     centerTextures = null

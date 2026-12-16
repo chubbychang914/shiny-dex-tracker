@@ -137,7 +137,7 @@ import { useConfirmDialogStore } from '@/stores/confirmDialog'
 import { usePokemonInspectStore } from '@/stores/pokemonInspect'
 import { warmInspect } from '@/utils/inspectData'
 import PixelSparkle from '@/components/atoms/PixelSparkle.vue'
-import type { DexGroup, PokemonEntry } from '@/types'
+import type { DexGroup, PokemonEntry, SpriteType, UncaughtCardStyle } from '@/types'
 
 // ******************************
 // Props & Emits
@@ -148,10 +148,16 @@ const props = withDefaults(
     layoutType: string // 'default' (4x4) or 'mini' (30-box)
     pokedexName?: string
     dexGroup?: DexGroup
+    spriteStyle?: SpriteType
+    showShinySprites?: boolean
+    showCardLabels?: boolean
+    uncaughtCardStyle?: UncaughtCardStyle
   }>(),
   {
     pokedexName: 'national',
-    dexGroup: 'national'
+    dexGroup: 'national',
+    showShinySprites: undefined,
+    showCardLabels: undefined
   }
 )
 
@@ -194,7 +200,23 @@ const syncImageLoadedState = () => {
 }
 
 watch(
-  () => [props.singlePokemonData.id, userPreferencesStore.spriteStyle, userPreferencesStore.showShinySprites] as const,
+  () => props.singlePokemonData.id,
+  () => {
+    cancelHold()
+    holdTriggered = false
+    isJustCaught.value = false
+    if (popTimer !== null) {
+      clearTimeout(popTimer)
+      popTimer = null
+    }
+  }
+)
+
+const resolvedSpriteStylePref = computed(() => props.spriteStyle ?? userPreferencesStore.spriteStyle)
+const showShinySpritesPref = computed(() => props.showShinySprites ?? userPreferencesStore.showShinySprites)
+
+watch(
+  () => [props.singlePokemonData.id, resolvedSpriteStylePref.value, showShinySpritesPref.value] as const,
   () => {
     useFallbackArtwork.value = false
   }
@@ -204,27 +226,23 @@ const isCaught = computed(() => {
   return caughtPokemonStore.isCaught(props.dexGroup, props.singlePokemonData.id)
 })
 
-const showLabels = computed(() => userPreferencesStore.showCardLabels)
+const showLabels = computed(() => props.showCardLabels ?? userPreferencesStore.showCardLabels)
 
 const isDimmedUncaught = computed(() => {
-  return !isCaught.value && userPreferencesStore.uncaughtCardStyle === 'dimmed'
+  return !isCaught.value && (props.uncaughtCardStyle ?? userPreferencesStore.uncaughtCardStyle) === 'dimmed'
 })
 
 const displayDexNumber = computed(() => formatDexNumber(props.singlePokemonData, props.pokedexName))
 
 const resolvedSpriteStyle = computed(() => {
   if (useFallbackArtwork.value) return 'artwork'
-  return userPreferencesStore.spriteStyle
+  return resolvedSpriteStylePref.value
 })
 
 const isPixelSprite = computed(() => resolvedSpriteStyle.value === 'default')
 
 const pokemonCardImage = computed(() => {
-  return getPokemonSpriteUrl(
-    props.singlePokemonData.id,
-    resolvedSpriteStyle.value,
-    userPreferencesStore.showShinySprites
-  )
+  return getPokemonSpriteUrl(props.singlePokemonData.id, resolvedSpriteStyle.value, showShinySpritesPref.value)
 })
 
 watch(pokemonCardImage, () => {
@@ -294,7 +312,7 @@ const handlePointerDown = (event: PointerEvent) => {
   holdStartY = event.clientY
   isHolding.value = true
   holdTimer = setTimeout(() => {
-    warmInspect(props.singlePokemonData.id, userPreferencesStore.spriteStyle, userPreferencesStore.showShinySprites)
+    warmInspect(props.singlePokemonData.id, resolvedSpriteStylePref.value, showShinySpritesPref.value)
     holdTimer = setTimeout(() => {
       holdTimer = null
       holdTriggered = true

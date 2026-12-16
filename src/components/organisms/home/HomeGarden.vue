@@ -1,8 +1,5 @@
 <template>
-  <div
-    class="home-garden"
-    :class="{ 'is-empty': !roamerIds.length }"
-  >
+  <div class="home-garden">
     <div
       v-if="isWebGLSupported"
       ref="containerRef"

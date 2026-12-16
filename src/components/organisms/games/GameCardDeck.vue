@@ -39,6 +39,8 @@
             :class="{ 'is-pixel': isPixelSpriteStyle }"
             :src="getPokemonSpriteUrl(mascotId, spriteStyle, showShinySprites)"
             alt=""
+            decoding="async"
+            crossorigin="anonymous"
             draggable="false"
           />
         </span>

@@ -123,7 +123,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, toRef, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { GameChapterEntry } from '@/composables/useGameProgress'
 import { useGameRoomScene, type RoomFace } from '@/composables/useGameRoomScene'
 import { toPercent } from '@/utils/helpers'
@@ -133,8 +133,6 @@ import type { SpriteType, ThemeMode } from '@/types'
 const props = defineProps<{
   chapters: readonly GameChapterEntry[]
   activeIndex: number
-  /** False to pause rendering when the stage is inactive */
-  active: boolean
   /** True while the rising stats sheet is open: reframes the front room into the top header band */
   statsOpen: boolean
   spriteStyle: SpriteType
@@ -174,20 +172,18 @@ const stageLabel = computed(() => {
 // ******************************
 // SCENE
 // ******************************
-const { handlePointerDown, handlePointerMove, handlePointerUp, goTo, goBy, setActive, setStatsOpen } = useGameRoomScene(
-  {
-    containerRef,
-    faces,
-    initialIndex: props.activeIndex,
-    initialOpen: props.statsOpen,
-    spriteStyle: props.spriteStyle,
-    isShiny: props.isShiny,
-    mode: props.mode,
-    onSelect: (index) => emit('update:activeIndex', index),
-    onOpen: () => emit('open', props.activeIndex),
-    onContextLost: () => emit('fallback')
-  }
-)
+const { handlePointerDown, handlePointerMove, handlePointerUp, goTo, goBy, setStatsOpen } = useGameRoomScene({
+  containerRef,
+  faces,
+  initialIndex: props.activeIndex,
+  initialOpen: props.statsOpen,
+  spriteStyle: props.spriteStyle,
+  isShiny: props.isShiny,
+  mode: props.mode,
+  onSelect: (index) => emit('update:activeIndex', index),
+  onOpen: () => emit('open', props.activeIndex),
+  onContextLost: () => emit('fallback')
+})
 
 // ******************************
 // METHODS
@@ -215,8 +211,6 @@ watch(
   () => props.statsOpen,
   (open) => setStatsOpen(open)
 )
-
-watch(toRef(props, 'active'), (active) => setActive(active), { immediate: true })
 </script>
 
 <style lang="scss" scoped>

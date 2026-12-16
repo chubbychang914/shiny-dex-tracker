@@ -23,8 +23,6 @@ export type PokemonCenterPalette = {
   treeDark: string
   trunk: string
   trunkDark: string
-  stone: string
-  stoneEdge: string
   /** 3D grass turf: base, tufts, tuft highlights and two kinds of tiny dots (night dew / day flowers) */
   grass: string
   grassTuft: string
@@ -56,8 +54,6 @@ const DARK_PALETTE: PokemonCenterPalette = {
   treeDark: '#1d3d2b',
   trunk: '#573b29',
   trunkDark: '#3b271b',
-  stone: '#284239',
-  stoneEdge: '#182b25',
   // Night-meadow turf, crisp against the deeper #0d1a16 ground
   grass: '#1d4033',
   grassTuft: '#295742',
@@ -88,8 +84,6 @@ const LIGHT_PALETTE: PokemonCenterPalette = {
   treeDark: '#336e3d',
   trunk: '#7a5236',
   trunkDark: '#583a25',
-  stone: '#b5cbbf',
-  stoneEdge: '#8da797',
   // The daytime meadow's own tile colours (surface-0 and its tufts)
   grass: '#e3f2e8',
   grassTuft: '#bfe0ca',
@@ -322,18 +316,6 @@ export const createPixelTreeTrunkCanvas = (mode: ThemeMode): HTMLCanvasElement =
   return canvas
 }
 
-/** Meadow stepping stone tile (16×8) */
-export const createSteppingStoneCanvas = (mode: ThemeMode): HTMLCanvasElement => {
-  const { canvas, ctx } = createPixelCanvas(16, 8)
-  if (!ctx) return canvas
-  const p = getPokemonCenterPalette(mode)
-
-  fillPixel(ctx, 0, 0, 16, 8, p.stoneEdge)
-  fillPixel(ctx, 1, 1, 14, 6, p.stone)
-  fillPixel(ctx, 2, 2, 4, 2, p.wallHi)
-  return canvas
-}
-
 /** Grass turf tile (32×32) for 3D grass: the Home garden islands and grassy Games rooms */
 export const createPixelGrassCanvas = (mode: ThemeMode): HTMLCanvasElement => {
   const { canvas, ctx } = createPixelCanvas(32, 32)
@@ -459,21 +441,50 @@ export const createCobbleTileTexture = (base: THREE.Color): THREE.CanvasTexture 
 
 export const CENTER_RIB_WIDTH = 0.7
 
-export type PokemonCenterTextureSet = {
+export type PokemonCenterBuildingTextureSet = {
   frontWall: THREE.CanvasTexture
   frontEmissive: THREE.CanvasTexture
   sideWall: THREE.CanvasTexture
   sideEmissive: THREE.CanvasTexture
   roofRibs: THREE.CanvasTexture
-  treeFoliage: THREE.CanvasTexture
-  treeTrunk: THREE.CanvasTexture
-  steppingStone: THREE.CanvasTexture
   dispose: () => void
 }
 
-export type TreeTextureSet = Pick<PokemonCenterTextureSet, 'treeFoliage' | 'treeTrunk' | 'dispose'>
+export type TreeTextureSet = {
+  treeFoliage: THREE.CanvasTexture
+  treeTrunk: THREE.CanvasTexture
+  dispose: () => void
+}
 
-/** Tree-only textures for scenes without a Pokémon Center building (Home shiny garden) */
+export type PokemonCenterTextureSet = PokemonCenterBuildingTextureSet & TreeTextureSet
+
+/** Building-only textures for scenes without voxel trees (Home shiny garden) */
+export const createPokemonCenterBuildingTextureSet = (mode: ThemeMode): PokemonCenterBuildingTextureSet => {
+  const frontWall = toPixelTexture(createCenterFrontWallCanvas(mode))
+  const frontEmissive = toPixelTexture(createCenterFrontEmissiveCanvas(mode))
+  const sideWall = toPixelTexture(createCenterSideWallCanvas(mode))
+  const sideEmissive = toPixelTexture(createCenterSideEmissiveCanvas(mode))
+  const roofRibs = toPixelTexture(createCenterRoofRibCanvas(mode))
+  roofRibs.wrapS = THREE.RepeatWrapping
+  roofRibs.repeat.set(1 / CENTER_RIB_WIDTH, 1)
+
+  const all = [frontWall, frontEmissive, sideWall, sideEmissive, roofRibs]
+
+  return {
+    frontWall,
+    frontEmissive,
+    sideWall,
+    sideEmissive,
+    roofRibs,
+    dispose: () => {
+      for (const tex of all) {
+        tex.dispose()
+      }
+    }
+  }
+}
+
+/** Tree-only textures for scenes without a Pokémon Center building (Games rooms) */
 export const createTreeTextureSet = (mode: ThemeMode): TreeTextureSet => {
   const treeFoliage = toPixelTexture(createPixelTreeFoliageCanvas(mode))
   const treeTrunk = toPixelTexture(createPixelTreeTrunkCanvas(mode))
@@ -488,32 +499,20 @@ export const createTreeTextureSet = (mode: ThemeMode): TreeTextureSet => {
 }
 
 export const createPokemonCenterTextureSet = (mode: ThemeMode): PokemonCenterTextureSet => {
-  const frontWall = toPixelTexture(createCenterFrontWallCanvas(mode))
-  const frontEmissive = toPixelTexture(createCenterFrontEmissiveCanvas(mode))
-  const sideWall = toPixelTexture(createCenterSideWallCanvas(mode))
-  const sideEmissive = toPixelTexture(createCenterSideEmissiveCanvas(mode))
-  const roofRibs = toPixelTexture(createCenterRoofRibCanvas(mode))
-  roofRibs.wrapS = THREE.RepeatWrapping
-  roofRibs.repeat.set(1 / CENTER_RIB_WIDTH, 1)
-  const treeFoliage = toPixelTexture(createPixelTreeFoliageCanvas(mode))
-  const treeTrunk = toPixelTexture(createPixelTreeTrunkCanvas(mode))
-  const steppingStone = toPixelTexture(createSteppingStoneCanvas(mode))
-
-  const all = [frontWall, frontEmissive, sideWall, sideEmissive, roofRibs, treeFoliage, treeTrunk, steppingStone]
+  const building = createPokemonCenterBuildingTextureSet(mode)
+  const trees = createTreeTextureSet(mode)
 
   return {
-    frontWall,
-    frontEmissive,
-    sideWall,
-    sideEmissive,
-    roofRibs,
-    treeFoliage,
-    treeTrunk,
-    steppingStone,
+    frontWall: building.frontWall,
+    frontEmissive: building.frontEmissive,
+    sideWall: building.sideWall,
+    sideEmissive: building.sideEmissive,
+    roofRibs: building.roofRibs,
+    treeFoliage: trees.treeFoliage,
+    treeTrunk: trees.treeTrunk,
     dispose: () => {
-      for (const tex of all) {
-        tex.dispose()
-      }
+      building.dispose()
+      trees.dispose()
     }
   }
 }

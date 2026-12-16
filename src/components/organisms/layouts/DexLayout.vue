@@ -36,8 +36,8 @@
         }"
       >
         <div
-          v-for="pokemon in currentBoxPokemon"
-          :key="pokemon.id"
+          v-for="(pokemon, slotIndex) in currentBoxPokemon"
+          :key="slotIndex"
           class="pokemon-cards-container__inner"
         >
           <PokemonCard
@@ -45,6 +45,10 @@
             :layout-type="layoutType"
             :pokedex-name="pokedexName"
             :dex-group="dexGroup"
+            :sprite-style="userPreferencesStore.spriteStyle"
+            :show-shiny-sprites="userPreferencesStore.showShinySprites"
+            :show-card-labels="userPreferencesStore.showCardLabels"
+            :uncaught-card-style="userPreferencesStore.uncaughtCardStyle"
           />
         </div>
       </div>
@@ -127,6 +131,7 @@ let activePointerId: number | null = null
 let pointerStartX = 0
 let pointerStartY = 0
 let isDraggingHorizontal = false
+let isDragReducedMotion = false
 let suppressNextClick = false
 let clickSuppressTimer: ReturnType<typeof setTimeout> | null = null
 let wheelAccumulated = 0
@@ -222,6 +227,15 @@ const clearTimers = () => {
   }
 }
 
+const clearInlineAnimationStyles = (el: HTMLElement, clearOpacity = false) => {
+  el.style.removeProperty('transform')
+  el.style.removeProperty('translate')
+  el.style.removeProperty('rotate')
+  el.style.removeProperty('scale')
+  if (clearOpacity) el.style.removeProperty('opacity')
+  Reflect.deleteProperty(el, '_gsap')
+}
+
 const killActiveAnimations = (clearStyles = true) => {
   activeExitTween?.kill()
   activeExitTween = null
@@ -231,11 +245,10 @@ const killActiveAnimations = (clearStyles = true) => {
   activePullTween = null
 
   if (clearStyles && gridRef.value) {
-    gsap.set(gridRef.value, { clearProps: 'transform' })
-    const tiles = gridRef.value.querySelectorAll('.pokemon-cards-container__inner')
-    if (tiles.length > 0) {
-      gsap.set(tiles, { clearProps: 'transform,opacity' })
-    }
+    clearInlineAnimationStyles(gridRef.value)
+    gridRef.value.querySelectorAll<HTMLElement>('.pokemon-cards-container__inner').forEach((tile) => {
+      clearInlineAnimationStyles(tile, true)
+    })
   }
 }
 
@@ -267,18 +280,21 @@ const resetPullState = (animateBounceBack: boolean) => {
   if (!gridRef.value) return
   if (animateBounceBack && !prefersReducedMotion()) {
     activePullTween?.kill()
-    activePullTween = gsap.to(gridRef.value, {
+    const grid = gridRef.value
+    activePullTween = gsap.to(grid, {
       x: 0,
       duration: 0.42,
       ease: 'elastic.out(1, 0.55)',
       overwrite: 'auto',
-      clearProps: 'transform',
       onComplete: () => {
+        clearInlineAnimationStyles(grid)
         activePullTween = null
       }
     })
   } else {
-    gsap.set(gridRef.value, { x: 0, clearProps: 'transform' })
+    activePullTween?.kill()
+    activePullTween = null
+    clearInlineAnimationStyles(gridRef.value)
   }
 }
 
@@ -350,7 +366,7 @@ const transitionToBox = (targetIndex: number, direction: BoxTransitionDirection)
         return
       }
 
-      gsap.set(gridRef.value, { x: 0, clearProps: 'transform' })
+      clearInlineAnimationStyles(gridRef.value)
       const nextTiles = Array.from(gridRef.value.querySelectorAll<HTMLElement>('.pokemon-cards-container__inner'))
       const [nextRows, nextCols] = getBoxGridShape(nextTiles.length, layoutType.value)
       const enterFromX = direction === 'next' ? 22 : -22
@@ -374,8 +390,8 @@ const transitionToBox = (targetIndex: number, direction: BoxTransitionDirection)
             axis: 'x',
             from: direction === 'next' ? 'start' : 'end'
           },
-          clearProps: 'transform,opacity',
           onComplete: () => {
+            nextTiles.forEach((tile) => clearInlineAnimationStyles(tile, true))
             activeEnterTween = null
             isTransitioning.value = false
           }
@@ -456,6 +472,7 @@ const handlePointerDown = (event: PointerEvent) => {
   pointerStartX = event.clientX
   pointerStartY = event.clientY
   isDraggingHorizontal = false
+  isDragReducedMotion = prefersReducedMotion()
 }
 
 const handlePointerMove = (event: PointerEvent) => {
@@ -478,7 +495,7 @@ const handlePointerMove = (event: PointerEvent) => {
   pullDirection.value = hasTarget ? dir : null
   armedDirection.value = hasTarget && Math.abs(dx) >= BOX_PULL_COMMIT_PX ? dir : null
 
-  if (gridRef.value && !prefersReducedMotion()) {
+  if (gridRef.value && !isDragReducedMotion) {
     const visualX = computeRubberBandOffset(dx, hasTarget)
     gsap.set(gridRef.value, { x: visualX })
   }
@@ -540,7 +557,10 @@ const handleTouchMove = (event: TouchEvent) => {
 }
 
 const handleWheel = (event: WheelEvent) => {
-  const delta = getBoxWheelDelta(event.deltaX, event.deltaY, isAtTopEdge(), isAtBottomEdge())
+  const isHorizontal = event.deltaX !== 0 && Math.abs(event.deltaX) >= Math.abs(event.deltaY)
+  const delta = isHorizontal
+    ? event.deltaX
+    : getBoxWheelDelta(event.deltaX, event.deltaY, isAtTopEdge(), isAtBottomEdge())
   if (delta === 0) return
 
   if (event.cancelable) {
@@ -626,7 +646,7 @@ const scheduleAdjacentBoxPreload = () => {
         ids.push(list[i]!.id)
       }
     }
-    if (ids.length > 0) preloadSpriteImages(ids, style, isShiny)
+    if (ids.length > 0) preloadSpriteImages(ids, style, isShiny, true)
   }
 
   if (typeof window.requestIdleCallback === 'function') {

@@ -1,5 +1,6 @@
 import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { isWebGLAvailable, prefersReducedMotion } from '@/utils/helpers'
 import {
   createPokemonCenterTextureSet,
@@ -124,7 +125,6 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
   let phase: 'hold' | 'idle' = 'hold'
   let yaw = 0
   let pitch = INSPECT_REST_PITCH
-  let dist = INSPECT_REST_DIST
   let targetYaw = 0
   let targetPitch = INSPECT_REST_PITCH
   const lookAt = new THREE.Vector3(0, FOCUS_HEIGHT, 0)
@@ -137,8 +137,6 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
   let lastX = 0
   let lastY = 0
   let hasDragged = false
-
-  const restPx = () => ({ x: viewW / 2, y: viewH * options.restFocusY })
 
   // ******************************
   // BUILDERS
@@ -242,7 +240,7 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
     scene = new THREE.Scene()
     scene.background = new THREE.Color(surface)
     // Depth haze: things far behind the focus fade into the page colour (distances follow the camera)
-    scene.fog = new THREE.Fog(surface, 30, 60)
+    scene.fog = new THREE.Fog(surface, INSPECT_REST_DIST + 5, INSPECT_REST_DIST + 38)
     camera = new THREE.PerspectiveCamera(FOV, viewW / viewH, 0.1, 220)
     hd2d = createHd2dPipeline(renderer, scene, camera, {
       width: viewW,
@@ -250,7 +248,10 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
       mode: options.mode,
       isOpaque: true
     })
+    hd2d.setFocus(options.restFocusY, 1)
     const sun = addHd2dLights(renderer, scene, options.mode, 13)
+    // The background buildings, trees, pedestals, and lights are static; bake the shadow map once after sprites land
+    renderer.shadowMap.autoUpdate = false
 
     const gradientMap = createToonGradientMap()
     centerTextures = createPokemonCenterTextureSet(options.mode)
@@ -266,6 +267,7 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
     scene.add(floor, createShadowCatcher(FLOOR_SIZE, options.mode))
 
     const spritesReady = buildFamily(gradientMap)
+    focusOn(options.focusId.value)
     updateCaughtRings()
 
     // The family's footprint: the Pokémon Center stands behind it, trees at its corners
@@ -295,12 +297,43 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
       [minX - 2.1, frontZ - 1.6],
       [maxX + 2.1, frontZ - 1.6]
     ]
+    const trunkGeos: THREE.BufferGeometry[] = []
+    const foliageGeos: THREE.BufferGeometry[] = []
     treeSpots.forEach(([x, z]) => {
       const tree = buildVoxelTree(gradientMap, centerTextures!, treeMaterials)
       tree.position.set(x, 0, z)
-      castShadows(tree)
-      scene!.add(tree)
+      tree.updateMatrixWorld(true)
+      tree.traverse((object) => {
+        const mesh = object as THREE.Mesh
+        if (!mesh.isMesh) return
+        const baked = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld)
+        const flat = baked.index ? baked.toNonIndexed() : baked
+        if (flat !== baked) baked.dispose()
+        flat.clearGroups()
+        mesh.geometry.dispose()
+        if (mesh.material === treeMaterials.trunk) trunkGeos.push(flat)
+        else foliageGeos.push(flat)
+      })
     })
+    for (const [geos, mat] of [
+      [trunkGeos, treeMaterials.trunk],
+      [foliageGeos, treeMaterials.foliage]
+    ] as const) {
+      if (!geos.length) continue
+      const merged = geos.length === 1 ? geos[0]! : mergeGeometries(geos)
+      if (merged) {
+        if (geos.length > 1) geos.forEach((geo) => geo.dispose())
+        const mesh = new THREE.Mesh(merged, mat)
+        castShadows(mesh)
+        scene.add(mesh)
+      } else {
+        geos.forEach((geo) => {
+          const mesh = new THREE.Mesh(geo, mat)
+          castShadows(mesh)
+          scene!.add(mesh)
+        })
+      }
+    }
 
     timer = new THREE.Timer()
     timer.connect(document)
@@ -314,6 +347,7 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
         viewH = height
         renderer.setSize(width, height)
         hd2d?.setSize(width, height)
+        hd2d?.setFocus(options.restFocusY, 1)
         invalidate()
       })
       resizeObserver.observe(container)
@@ -329,6 +363,7 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
       renderer.compile(scene, camera)
     }
     if (isDisposed || !renderer) return
+    renderer.shadowMap.needsUpdate = true
     drawFrame()
     isReady.value = true
   }
@@ -336,38 +371,33 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
   // ******************************
   // FRAME
   // ******************************
-  const setViewCenter = (px: { x: number; y: number }) => {
+  const setViewCenter = (cx: number, cy: number) => {
     if (!camera) return
-    if (px.x === lastViewCenterX && px.y === lastViewCenterY && viewW === lastViewW && viewH === lastViewH) {
+    if (cx === lastViewCenterX && cy === lastViewCenterY && viewW === lastViewW && viewH === lastViewH) {
       return
     }
-    lastViewCenterX = px.x
-    lastViewCenterY = px.y
+    lastViewCenterX = cx
+    lastViewCenterY = cy
     lastViewW = viewW
     lastViewH = viewH
-    camera.setViewOffset(viewW, viewH, viewW / 2 - px.x, viewH / 2 - px.y, viewW, viewH)
+    camera.setViewOffset(viewW, viewH, viewW / 2 - cx, viewH / 2 - cy, viewW, viewH)
   }
 
   const placeCamera = () => {
     if (!camera) return
     camera.position.set(
-      lookAt.x + Math.sin(yaw) * Math.cos(pitch) * dist,
-      lookAt.y + Math.sin(pitch) * dist,
-      lookAt.z + Math.cos(yaw) * Math.cos(pitch) * dist
+      lookAt.x + Math.sin(yaw) * Math.cos(pitch) * INSPECT_REST_DIST,
+      lookAt.y + Math.sin(pitch) * INSPECT_REST_DIST,
+      lookAt.z + Math.cos(yaw) * Math.cos(pitch) * INSPECT_REST_DIST
     )
     camera.lookAt(lookAt)
-    setViewCenter(restPx())
+    setViewCenter(viewW / 2, viewH * options.restFocusY)
     members.forEach((member) => member.sprite.quaternion.copy(camera!.quaternion))
-    if (scene?.fog instanceof THREE.Fog) {
-      scene.fog.near = dist + 5
-      scene.fog.far = dist + 38
-    }
   }
 
   const drawFrame = () => {
     if (!renderer || !scene || !camera) return
     if (hd2d) {
-      hd2d.setFocus(restPx().y / viewH, 1)
       hd2d.render()
     } else {
       renderer.render(scene, camera)
@@ -384,7 +414,6 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
 
     yaw += (targetYaw - yaw) * damp
     pitch += (targetPitch - pitch) * damp
-    dist += (INSPECT_REST_DIST - dist) * damp
     lookAt.lerp(lookAtGoal, damp)
     placeCamera()
 
@@ -517,7 +546,6 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
 
   onMounted(() => {
     if (!isWebGLSupported.value) return
-    focusOn(options.focusId.value)
     void buildScene()
     document.addEventListener('visibilitychange', syncLoop)
   })

@@ -1,4 +1,4 @@
-import { computed } from 'vue'
+import { computed, toRaw } from 'vue'
 import { ALL_POKEDEX_GROUPS, GAME_CARD_VISUALS, GAME_GROUP_LIST } from '@/constants/referenceData'
 import { useCaughtPokemonStore } from '@/stores/caughtPokemon'
 import { usePokeApiDataStore } from '@/stores/pokeApiData'
@@ -44,7 +44,9 @@ export const useGameProgress = () => {
 
       const dexProgressMap: Record<string, DexProgress> = {}
       const uniqueIds = new Set<number>()
-      const groupMap = caughtPokemonStore.caughtByGroup[game.group] ?? {}
+      // Track a single reactive version per game group instead of thousands of Proxy entry reads
+      void caughtPokemonStore.getGroupVersion(game.group)
+      const groupMap = toRaw(caughtPokemonStore.caughtByGroup[game.group]) ?? {}
       let uniqueCaught = 0
       let fallbackTotal = 0
 

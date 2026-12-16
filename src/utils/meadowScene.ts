@@ -1,7 +1,13 @@
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { prefersReducedMotion } from '@/utils/helpers'
 import { preloadSpriteImage } from '@/utils/spritePreload'
-import { getPokemonCenterPalette, toPixelTexture, type PokemonCenterTextureSet } from '@/utils/pokemonCenterTexture'
+import {
+  getPokemonCenterPalette,
+  toPixelTexture,
+  type PokemonCenterBuildingTextureSet,
+  type PokemonCenterTextureSet
+} from '@/utils/pokemonCenterTexture'
 import type { SpriteType, ThemeMode } from '@/types'
 
 // Shared building blocks for the three.js meadow scenes (long-press inspect, Home shiny garden, Games rooms).
@@ -109,7 +115,7 @@ const roofWingPrism = (width: number, height: number, chamfer: number, depth: nu
 /** Toon-shaded 3D pixel-art Pokémon Center shaped like PixelPokemonCenter.vue, with glowing night windows */
 export const buildPokemonCenter = (
   gradientMap: THREE.Texture,
-  textures: PokemonCenterTextureSet,
+  textures: PokemonCenterBuildingTextureSet,
   mode: ThemeMode
 ): THREE.Group => {
   const palette = getPokemonCenterPalette(mode)
@@ -136,12 +142,26 @@ export const buildPokemonCenter = (
   const crestRed = toon({ color: readToken('ball-trim', palette.crestRed) })
   const crestWhite = toon({ color: palette.crestWhite })
 
-  const center = new THREE.Group()
-  const place = (geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number) => {
-    const mesh = new THREE.Mesh(geometry, material)
-    mesh.position.set(x, y, z)
-    center.add(mesh)
-    return mesh
+  const buckets = new Map<THREE.Material, THREE.BufferGeometry[]>()
+  const collect = (
+    material: THREE.Material,
+    geometry: THREE.BufferGeometry,
+    x: number,
+    y: number,
+    z: number,
+    rotY = 0
+  ) => {
+    if (rotY !== 0) geometry.rotateY(rotY)
+    geometry.translate(x, y, z)
+    const flat = geometry.index ? geometry.toNonIndexed() : geometry
+    if (flat !== geometry) geometry.dispose()
+    flat.clearGroups()
+    let list = buckets.get(material)
+    if (!list) {
+      list = []
+      buckets.set(material, list)
+    }
+    list.push(flat)
   }
 
   const wallWidth = 5
@@ -150,44 +170,60 @@ export const buildPokemonCenter = (
   const wallBase = 0.2
   const wallHeight = 1.85
   const wallMid = wallBase + wallHeight / 2
-  place(chamferedPrism(5.3, 3.1, 0.6, wallBase), plinth, 0, 0, 0)
-  place(chamferedPrism(wallWidth, wallDepth, wallChamfer, wallHeight), wall, 0, wallBase, 0)
-  place(new THREE.PlaneGeometry(wallWidth - wallChamfer * 2, wallHeight), frontWall, 0, wallMid, wallDepth / 2 + 0.006)
+  collect(plinth, chamferedPrism(5.3, 3.1, 0.6, wallBase), 0, 0, 0)
+  collect(wall, chamferedPrism(wallWidth, wallDepth, wallChamfer, wallHeight), 0, wallBase, 0)
+  collect(
+    frontWall,
+    new THREE.PlaneGeometry(wallWidth - wallChamfer * 2, wallHeight),
+    0,
+    wallMid,
+    wallDepth / 2 + 0.006
+  )
   const sideWidth = wallDepth - wallChamfer * 2
   const sideOffset = wallWidth / 2 + 0.006
-  place(new THREE.PlaneGeometry(sideWidth, wallHeight), sideWall, -sideOffset, wallMid, 0).rotation.y = -Math.PI / 2
-  place(new THREE.PlaneGeometry(sideWidth, wallHeight), sideWall, sideOffset, wallMid, 0).rotation.y = Math.PI / 2
-  place(new THREE.PlaneGeometry(sideWidth, wallHeight), sideWall, 0, wallMid, -wallDepth / 2 - 0.006).rotation.y =
-    Math.PI
+  collect(sideWall, new THREE.PlaneGeometry(sideWidth, wallHeight), -sideOffset, wallMid, 0, -Math.PI / 2)
+  collect(sideWall, new THREE.PlaneGeometry(sideWidth, wallHeight), sideOffset, wallMid, 0, Math.PI / 2)
+  collect(sideWall, new THREE.PlaneGeometry(sideWidth, wallHeight), 0, wallMid, -wallDepth / 2 - 0.006, Math.PI)
 
   const eaveBase = 2
   const eaveHeight = 0.42
   const seamTop = eaveBase + eaveHeight + 0.06
-  place(chamferedPrism(5.7, 3.5, 0.7, eaveHeight, 0.9), canopy, 0, eaveBase, 0)
-  place(chamferedPrism(5.74, 3.54, 0.7, 0.06), seam, 0, eaveBase + eaveHeight, 0)
+  collect(canopy, chamferedPrism(5.7, 3.5, 0.7, eaveHeight, 0.9), 0, eaveBase, 0)
+  collect(seam, chamferedPrism(5.74, 3.54, 0.7, 0.06), 0, eaveBase + eaveHeight, 0)
 
   const roofDepth = 3.1
   const wingHeight = 1.05
-  place(roofWingPrism(5.5, wingHeight, 0.5, roofDepth), roof, 0, seamTop, 0)
-  place(archPrism(2.9, 0.9, 0.55, roofDepth), roof, 0, seamTop + wingHeight, 0)
+  collect(roof, roofWingPrism(5.5, wingHeight, 0.5, roofDepth), 0, seamTop, 0)
+  collect(roof, archPrism(2.9, 0.9, 0.55, roofDepth), 0, seamTop + wingHeight, 0)
 
   const bandHeight = 0.5
   const hoodBase = seamTop + bandHeight + 0.05
-  place(chamferedPrism(4.3, 0.9, 0.25, bandHeight), canopy, 0, seamTop, 1.4)
-  place(new THREE.BoxGeometry(3.04, 0.05, 0.62), seam, 0, hoodBase - 0.025, 1.5)
-  place(archPrism(3, 1, 0.42, 0.6), canopy, 0, hoodBase, 1.5)
+  collect(canopy, chamferedPrism(4.3, 0.9, 0.25, bandHeight), 0, seamTop, 1.4)
+  collect(seam, new THREE.BoxGeometry(3.04, 0.05, 0.62), 0, hoodBase - 0.025, 1.5)
+  collect(canopy, archPrism(3, 1, 0.42, 0.6), 0, hoodBase, 1.5)
 
   const crestY = eaveBase + eaveHeight + 0.03
   const disc = (radius: number, material: THREE.Material, z: number) => {
     const geometry = new THREE.CylinderGeometry(radius, radius, 0.06, 20)
     geometry.rotateX(Math.PI / 2)
-    place(geometry, material, 0, crestY, z)
+    collect(material, geometry, 0, crestY, z)
   }
   disc(0.52, seam, 1.88)
   disc(0.46, crestWhite, 1.92)
   disc(0.3, crestRed, 1.96)
   disc(0.2, seam, 1.98)
   disc(0.14, crestWhite, 2.01)
+
+  const center = new THREE.Group()
+  for (const [material, geos] of buckets.entries()) {
+    const merged = geos.length === 1 ? geos[0]! : mergeGeometries(geos)
+    if (merged) {
+      if (geos.length > 1) geos.forEach((geo) => geo.dispose())
+      center.add(new THREE.Mesh(merged, material))
+    } else {
+      geos.forEach((geo) => center.add(new THREE.Mesh(geo, material)))
+    }
+  }
   return center
 }
 
@@ -252,6 +288,9 @@ export const createMeadowTileTexture = (
 
 const FOOT_SCAN_PX = 64
 const FOOT_ALPHA = 20
+let footScanCanvas: HTMLCanvasElement | null = null
+let footScanCtx: CanvasRenderingContext2D | null = null
+const footGapCache = new WeakMap<object, number>()
 
 /** The empty share of an RGBA image below its lowest visible pixel, from 0 (feet on the edge) to 1 */
 export const findFootGap = (rgba: ArrayLike<number>, width: number, height: number): number => {
@@ -265,14 +304,25 @@ export const findFootGap = (rgba: ArrayLike<number>, width: number, height: numb
 
 /** How much empty space a sprite image has under its feet, as a share of its height */
 export const measureFootGap = (image: CanvasImageSource): number => {
-  const canvas = document.createElement('canvas')
-  canvas.width = FOOT_SCAN_PX
-  canvas.height = FOOT_SCAN_PX
-  const ctx = canvas.getContext('2d', { willReadFrequently: true })
-  if (!ctx) return 0
+  if (typeof image === 'object' && image !== null) {
+    const cached = footGapCache.get(image)
+    if (cached !== undefined) return cached
+  }
+  if (!footScanCanvas) {
+    footScanCanvas = document.createElement('canvas')
+    footScanCanvas.width = FOOT_SCAN_PX
+    footScanCanvas.height = FOOT_SCAN_PX
+    footScanCtx = footScanCanvas.getContext('2d', { willReadFrequently: true })
+  }
+  if (!footScanCtx) return 0
   try {
-    ctx.drawImage(image, 0, 0, FOOT_SCAN_PX, FOOT_SCAN_PX)
-    return findFootGap(ctx.getImageData(0, 0, FOOT_SCAN_PX, FOOT_SCAN_PX).data, FOOT_SCAN_PX, FOOT_SCAN_PX)
+    footScanCtx.clearRect(0, 0, FOOT_SCAN_PX, FOOT_SCAN_PX)
+    footScanCtx.drawImage(image, 0, 0, FOOT_SCAN_PX, FOOT_SCAN_PX)
+    const gap = findFootGap(footScanCtx.getImageData(0, 0, FOOT_SCAN_PX, FOOT_SCAN_PX).data, FOOT_SCAN_PX, FOOT_SCAN_PX)
+    if (typeof image === 'object' && image !== null) {
+      footGapCache.set(image, gap)
+    }
+    return gap
   } catch {
     return 0
   }
@@ -297,9 +347,13 @@ export const loadSpriteTexture = async (
   return texture
 }
 
-/** Free every geometry, material and texture under `root` */
+/** Free every light shadow target, geometry, material and texture under `root` */
 export const disposeObjectTree = (root: THREE.Object3D) => {
   root.traverse((object) => {
+    if ((object as THREE.Light).isLight) {
+      ;(object as THREE.Light).dispose()
+      return
+    }
     const mesh = object as THREE.Mesh
     if (!mesh.isMesh) return
     mesh.geometry.dispose()
@@ -350,16 +404,25 @@ export type Roamer = {
 export const createRoamerShadowParts = (size: number) => {
   const placeholderTexture = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1)
   placeholderTexture.needsUpdate = true
+  const geometry = new THREE.CircleGeometry(size * 0.36, 16)
+  const material = new THREE.MeshBasicMaterial({
+    color: readToken('meadow-outline', '#14221d'),
+    transparent: true,
+    opacity: 0.22,
+    depthWrite: false
+  })
+  const spriteGeometry = new THREE.PlaneGeometry(size, size)
   return {
-    geometry: new THREE.CircleGeometry(size * 0.36, 16),
-    material: new THREE.MeshBasicMaterial({
-      color: readToken('meadow-outline', '#14221d'),
-      transparent: true,
-      opacity: 0.22,
-      depthWrite: false
-    }),
-    spriteGeometry: new THREE.PlaneGeometry(size, size),
-    placeholderTexture
+    geometry,
+    material,
+    spriteGeometry,
+    placeholderTexture,
+    dispose: () => {
+      geometry.dispose()
+      material.dispose()
+      spriteGeometry.dispose()
+      placeholderTexture.dispose()
+    }
   }
 }
 
@@ -376,7 +439,6 @@ export type CreateRoamerOptions = {
   isAlive: () => boolean
   /** Optional hook to defer reveal into a per-frame upload budget */
   onTextureReady?: (roamer: Roamer, texture: THREE.Texture) => void
-  onTextureLoaded?: () => void
 }
 
 export const placeRoamer = (roamer: Roamer, hop: number) => {
@@ -448,7 +510,6 @@ export const createRoamer = (parent: THREE.Object3D, options: CreateRoamerOption
     } else {
       revealRoamer(roamer, texture, prefersReducedMotion())
     }
-    options.onTextureLoaded?.()
   })
   return roamer
 }

@@ -123,11 +123,13 @@ export const createHd2dPipeline = (
 
   const composer = new EffectComposer(
     renderer,
-    options.samples
-      ? new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: options.samples })
-      : undefined
+    new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: options.samples ?? 0 })
   )
-  composer.setPixelRatio(renderer.getPixelRatio())
+  // RenderPass always draws into renderTarget2 (readBuffer); two swapping passes (tiltH + tiltGrade) mean
+  // renderTarget1 only receives 2D fullscreen quads and never needs MSAA or a depth buffer.
+  composer.renderTarget1.dispose()
+  composer.renderTarget1 = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false })
+  composer.writeBuffer = composer.renderTarget1
   composer.setSize(width, height)
   composer.addPass(new RenderPass(scene, camera))
 
