@@ -7,6 +7,7 @@
       v-if="isWebGLSupported"
       ref="containerRef"
       class="home-garden__stage"
+      :class="{ 'is-ready': isReady }"
       role="img"
       :aria-label="stageLabel"
       @pointerdown="handlePointerDown"
@@ -47,7 +48,7 @@ const props = defineProps<{
 
 const containerRef = ref<HTMLElement | null>(null)
 
-const { isWebGLSupported, handlePointerDown, handlePointerMove, handlePointerUp } = useShinyGardenScene({
+const { isWebGLSupported, isReady, handlePointerDown, handlePointerMove, handlePointerUp } = useShinyGardenScene({
   containerRef,
   roamerIds: props.roamerIds,
   progress: toRef(props, 'progress'),
@@ -74,6 +75,16 @@ const stageLabel = computed(() => {
     // Sideways drags turn the island; vertical drags still scroll the page
     touch-action: pan-y;
     cursor: grab;
+    opacity: 0;
+    transition: opacity $DurBase $EaseOut;
+
+    &.is-ready {
+      opacity: 1;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
 
     :deep(canvas) {
       display: block;

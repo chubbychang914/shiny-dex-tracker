@@ -17,6 +17,23 @@ export const computeRubberBandOffset = (rawDelta: number, hasTarget: boolean): n
   return sign * maxOffset * (1 - Math.exp(-abs / 90))
 }
 
+/**
+ * Extracts signed box-step wheel delta (+ = next/right, - = prev/left).
+ * Horizontal wheel/trackpad always steps; vertical wheel steps when at the corresponding vertical scroll edge.
+ */
+export const getBoxWheelDelta = (deltaX: number, deltaY: number, atTopEdge: boolean, atBottomEdge: boolean): number => {
+  if (deltaX !== 0 && Math.abs(deltaX) >= Math.abs(deltaY)) {
+    return deltaX
+  }
+  if (deltaY > 0 && atBottomEdge) {
+    return deltaY
+  }
+  if (deltaY < 0 && atTopEdge) {
+    return deltaY
+  }
+  return 0
+}
+
 /** Returns grid dimensions [rows, cols] for GSAP 2D grid stagger */
 export const getBoxGridShape = (itemCount: number, layoutType: 'default' | 'mini'): [number, number] => {
   const cols = layoutType === 'mini' ? 6 : 4

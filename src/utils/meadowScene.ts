@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { getPokemonSpriteUrl } from '@/utils/helpers'
+import { prefersReducedMotion } from '@/utils/helpers'
+import { preloadSpriteImage } from '@/utils/spritePreload'
 import { toPixelTexture, type PokemonCenterTextureSet } from '@/utils/pokemonCenterTexture'
 import type { SpriteType } from '@/types'
 
@@ -28,7 +29,10 @@ export const addBox = (
 }
 
 /** A tiered pixel tree, matching the 2D meadow's trees */
-export const buildVoxelTree = (gradientMap: THREE.Texture, textures: PokemonCenterTextureSet): THREE.Group => {
+export const buildVoxelTree = (
+  gradientMap: THREE.Texture,
+  textures: Pick<PokemonCenterTextureSet, 'treeFoliage' | 'treeTrunk'>
+): THREE.Group => {
   const trunk = new THREE.MeshToonMaterial({ gradientMap, map: textures.treeTrunk })
   const foliage = new THREE.MeshToonMaterial({ gradientMap, map: textures.treeFoliage })
   const tree = new THREE.Group()
@@ -39,11 +43,16 @@ export const buildVoxelTree = (gradientMap: THREE.Texture, textures: PokemonCent
   return tree
 }
 
+const meadowTileImageCache = new Map<string, HTMLImageElement>()
+
 /**
  * The DOM meadow's SVG tile (reset.scss) on a repeating pixel texture, so 3D grass matches the 2D page.
- * The texture starts as plain `surface-0` and the tufts appear once the SVG decodes.
+ * Decoded SVGs are cached by URL so revisits draw tufts synchronously without a flat-green flash.
  */
-export const createMeadowTileTexture = (isAlive: () => boolean = () => true): THREE.CanvasTexture => {
+export const createMeadowTileTexture = (
+  isAlive: () => boolean = () => true,
+  onReady?: () => void
+): THREE.CanvasTexture => {
   const canvas = document.createElement('canvas')
   canvas.width = MEADOW_TILE_PX * 2
   canvas.height = MEADOW_TILE_PX * 2
@@ -59,41 +68,54 @@ export const createMeadowTileTexture = (isAlive: () => boolean = () => true): TH
   texture.wrapT = THREE.RepeatWrapping
 
   const match = /url\((["'])(.*?)\1\)/.exec(readToken('meadow-ground-image', ''))
-  if (ctx && match?.[2]) {
-    const img = new Image()
-    img.onload = () => {
-      if (!isAlive()) return
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
-      texture.needsUpdate = true
-    }
-    img.src = match[2]
+  const url = match?.[2]
+  if (!ctx || !url) {
+    onReady?.()
+    return texture
   }
+
+  const cached = meadowTileImageCache.get(url)
+  if (cached) {
+    ctx.drawImage(cached, 0, 0, canvas.width, canvas.height)
+    texture.needsUpdate = true
+    onReady?.()
+    return texture
+  }
+
+  const img = new Image()
+  img.onload = async () => {
+    try {
+      await img.decode?.()
+    } catch {
+      // SVG data URLs already finished decoding at onload in browsers without async SVG decode
+    }
+    meadowTileImageCache.set(url, img)
+    if (!isAlive()) return
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+    texture.needsUpdate = true
+    onReady?.()
+  }
+  img.onerror = () => {
+    if (isAlive()) onReady?.()
+  }
+  img.src = url
   return texture
 }
 
 /** A shiny sprite as a texture (pixel styles stay crisp); falls back to official artwork, else null */
-export const loadSpriteTexture = (id: number, style: SpriteType): Promise<THREE.Texture | null> =>
-  new Promise((resolve) => {
-    const img = new Image()
-    img.crossOrigin = 'anonymous'
-    img.decoding = 'async'
-    img.onload = () => {
-      const texture = new THREE.Texture(img)
-      texture.colorSpace = THREE.SRGBColorSpace
-      if (style === 'default' || style === 'showdown') {
-        texture.magFilter = THREE.NearestFilter
-        texture.minFilter = THREE.NearestFilter
-        texture.generateMipmaps = false
-      }
-      texture.needsUpdate = true
-      resolve(texture)
-    }
-    img.onerror = () => {
-      if (style === 'artwork') resolve(null)
-      else loadSpriteTexture(id, 'artwork').then(resolve)
-    }
-    img.src = getPokemonSpriteUrl(id, style)
-  })
+export const loadSpriteTexture = async (id: number, style: SpriteType): Promise<THREE.Texture | null> => {
+  const img = await preloadSpriteImage(id, style)
+  if (!img) return null
+  const texture = new THREE.Texture(img)
+  texture.colorSpace = THREE.SRGBColorSpace
+  if (style === 'default') {
+    texture.magFilter = THREE.NearestFilter
+    texture.minFilter = THREE.NearestFilter
+    texture.generateMipmaps = false
+  }
+  texture.needsUpdate = true
+  return texture
+}
 
 /** Free every geometry, material and texture under `root` */
 export const disposeObjectTree = (root: THREE.Object3D) => {
@@ -124,6 +146,14 @@ export const disposeRenderer = (renderer: THREE.WebGLRenderer) => {
 // ******************************
 export type RoamPoint = { x: number; z: number }
 
+const ROAMER_APPEAR_SECONDS = 0.28
+
+const easeOutBack = (t: number): number => {
+  const c = 1.6
+  const x = Math.min(1, Math.max(0, t)) - 1
+  return 1 + (c + 1) * x * x * x + c * x * x
+}
+
 export type Roamer = {
   sprite: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>
   shadow: THREE.Mesh
@@ -132,18 +162,26 @@ export type Roamer = {
   restSeconds: number
   phase: number
   size: number
+  /** -1 while loading, 0..1 while springing into view, 1 once settled */
+  appearProgress: number
 }
 
-/** A soft round blob shadow, shared by a scene's roamers */
-export const createRoamerShadowParts = (size: number) => ({
-  geometry: new THREE.CircleGeometry(size * 0.36, 16),
-  material: new THREE.MeshBasicMaterial({
-    color: readToken('meadow-outline', '#0b1a16'),
-    transparent: true,
-    opacity: 0.22,
-    depthWrite: false
-  })
-})
+/** Shared geometry, blob shadow, and 1×1 transparent placeholder texture for a scene's roamers */
+export const createRoamerShadowParts = (size: number) => {
+  const placeholderTexture = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1)
+  placeholderTexture.needsUpdate = true
+  return {
+    geometry: new THREE.CircleGeometry(size * 0.36, 16),
+    material: new THREE.MeshBasicMaterial({
+      color: readToken('meadow-outline', '#0b1a16'),
+      transparent: true,
+      opacity: 0.22,
+      depthWrite: false
+    }),
+    spriteGeometry: new THREE.PlaneGeometry(size, size),
+    placeholderTexture
+  }
+}
 
 export type CreateRoamerOptions = {
   id: number
@@ -155,6 +193,8 @@ export type CreateRoamerOptions = {
   shadowParts: ReturnType<typeof createRoamerShadowParts>
   /** False once the scene is disposed, so a late texture is freed instead of used */
   isAlive: () => boolean
+  /** Optional hook to defer reveal into a per-frame upload budget */
+  onTextureReady?: (roamer: Roamer, texture: THREE.Texture) => void
   onTextureLoaded?: () => void
 }
 
@@ -163,17 +203,46 @@ export const placeRoamer = (roamer: Roamer, hop: number) => {
   roamer.shadow.position.set(roamer.position.x, 0.01, roamer.position.z)
 }
 
-/** A shiny sprite plane and its blob shadow, added to `parent`; it shows once its texture loads */
+/** Bind a loaded texture and reveal both sprite and shadow (no shader recompile since map was bound at init) */
+export const revealRoamer = (roamer: Roamer, texture: THREE.Texture, instant = false) => {
+  roamer.sprite.material.map = texture
+  roamer.sprite.visible = true
+  roamer.shadow.visible = true
+  if (instant) {
+    roamer.appearProgress = 1
+    roamer.sprite.scale.setScalar(1)
+    roamer.shadow.scale.setScalar(1)
+  } else {
+    roamer.appearProgress = 0
+    roamer.sprite.scale.setScalar(0.01)
+    roamer.shadow.scale.setScalar(0.01)
+  }
+}
+
+/** Advance a roamer's pop-in spring until it settles at full scale */
+export const stepRoamerAppear = (roamer: Roamer, delta: number) => {
+  if (roamer.appearProgress < 0 || roamer.appearProgress >= 1) return
+  roamer.appearProgress = Math.min(1, roamer.appearProgress + delta / ROAMER_APPEAR_SECONDS)
+  roamer.sprite.scale.setScalar(Math.max(0.01, easeOutBack(roamer.appearProgress)))
+  roamer.shadow.scale.setScalar(Math.max(0.01, roamer.appearProgress))
+}
+
+/** A shiny sprite plane and its blob shadow, added to `parent`; both stay hidden until the texture arrives */
 export const createRoamer = (parent: THREE.Object3D, options: CreateRoamerOptions): Roamer => {
   const start = options.pickPoint()
   const goal = options.pickPoint()
-  const material = new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.08 })
-  const sprite = new THREE.Mesh(new THREE.PlaneGeometry(options.size, options.size), material)
+  const material = new THREE.MeshBasicMaterial({
+    map: options.shadowParts.placeholderTexture,
+    transparent: true,
+    alphaTest: 0.08
+  })
+  const sprite = new THREE.Mesh(options.shadowParts.spriteGeometry, material)
   // HD-2D: the pixel sprite casts a real sun shadow (alphaTest cuts it to the silhouette)
   sprite.castShadow = true
   sprite.visible = false
   const shadow = new THREE.Mesh(options.shadowParts.geometry, options.shadowParts.material)
   shadow.rotation.x = -Math.PI / 2
+  shadow.visible = false
   parent.add(sprite, shadow)
 
   const roamer: Roamer = {
@@ -183,7 +252,8 @@ export const createRoamer = (parent: THREE.Object3D, options: CreateRoamerOption
     goal: new THREE.Vector3(goal.x, 0, goal.z),
     restSeconds: Math.random() * 2,
     phase: options.phase,
-    size: options.size
+    size: options.size,
+    appearProgress: -1
   }
   placeRoamer(roamer, 0)
 
@@ -192,9 +262,11 @@ export const createRoamer = (parent: THREE.Object3D, options: CreateRoamerOption
       texture?.dispose()
       return
     }
-    material.map = texture
-    material.needsUpdate = true
-    sprite.visible = true
+    if (options.onTextureReady) {
+      options.onTextureReady(roamer, texture)
+    } else {
+      revealRoamer(roamer, texture, prefersReducedMotion())
+    }
     options.onTextureLoaded?.()
   })
   return roamer
@@ -210,6 +282,8 @@ export const stepRoamer = (
   speed: number,
   pickPoint: () => RoamPoint
 ) => {
+  if (roamer.appearProgress < 0) return
+  stepRoamerAppear(roamer, delta)
   if (roamer.restSeconds > 0) {
     roamer.restSeconds -= delta
     placeRoamer(roamer, 0)

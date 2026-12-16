@@ -8,6 +8,7 @@ import {
   createPixelTreeFoliageCanvas,
   createPokemonCenterTextureSet,
   createToonGradientMap,
+  createTreeTextureSet,
   getPokemonCenterPalette
 } from '@/utils/pokemonCenterTexture'
 
@@ -70,5 +71,16 @@ describe('pokemonCenterTexture', () => {
       textures.dispose()
       gradientMap.dispose()
     }).not.toThrow()
+  })
+
+  it('builds a lightweight tree-only texture set for dark and light modes and disposes cleanly', () => {
+    for (const mode of ['dark', 'light'] as const) {
+      const trees = createTreeTextureSet(mode)
+      expect(trees.treeFoliage.magFilter).toBe(THREE.NearestFilter)
+      expect(trees.treeTrunk.magFilter).toBe(THREE.NearestFilter)
+      expect(trees.treeFoliage.colorSpace).toBe(THREE.SRGBColorSpace)
+      expect(trees.treeTrunk.colorSpace).toBe(THREE.SRGBColorSpace)
+      expect(() => trees.dispose()).not.toThrow()
+    }
   })
 })

@@ -1,0 +1,73 @@
+import { getPokemonSpriteUrl } from '@/utils/helpers'
+import type { SpriteType } from '@/types'
+
+export const MAX_CACHED_SPRITE_IMAGES = 64
+
+const imageCache = new Map<string, Promise<HTMLImageElement | null>>()
+
+const touchLru = (key: string, promise: Promise<HTMLImageElement | null>) => {
+  imageCache.delete(key)
+  imageCache.set(key, promise)
+  if (imageCache.size > MAX_CACHED_SPRITE_IMAGES) {
+    const oldest = imageCache.keys().next().value
+    if (oldest !== undefined) imageCache.delete(oldest)
+  }
+}
+
+const loadImageElement = (url: string): Promise<HTMLImageElement | null> =>
+  new Promise((resolve) => {
+    const img = new Image()
+    img.crossOrigin = 'anonymous'
+    img.decoding = 'async'
+    img.onload = async () => {
+      try {
+        await img.decode?.()
+      } catch {
+        // Certain browsers may reject decode() even though the image loaded
+      }
+      resolve(img)
+    }
+    img.onerror = () => resolve(null)
+    img.src = url
+  })
+
+/**
+ * Fetch and decode a shiny Pokémon sprite off the main thread, deduplicating concurrent requests and
+ * keeping a bounded LRU cache of decoded images (falls back to official artwork on 404).
+ */
+export const preloadSpriteImage = (id: number, style: SpriteType): Promise<HTMLImageElement | null> => {
+  const key = `${style}:${id}`
+  const existing = imageCache.get(key)
+  if (existing) {
+    touchLru(key, existing)
+    return existing
+  }
+
+  let pending: Promise<HTMLImageElement | null> | null = null
+  pending = (async (): Promise<HTMLImageElement | null> => {
+    const img = await loadImageElement(getPokemonSpriteUrl(id, style))
+    if (img) return img
+    if (style !== 'artwork') {
+      const fallback = await preloadSpriteImage(id, 'artwork')
+      if (fallback) return fallback
+    }
+    if (imageCache.get(key) === pending) {
+      imageCache.delete(key)
+    }
+    return null
+  })()
+
+  touchLru(key, pending)
+  return pending
+}
+
+/** Kick off parallel sprite downloads + decoding for a batch of Pokémon IDs */
+export const preloadSpriteImages = (ids: readonly number[], style: SpriteType): void => {
+  for (const id of ids) {
+    void preloadSpriteImage(id, style)
+  }
+}
+
+export const clearSpriteImageCache = (): void => {
+  imageCache.clear()
+}

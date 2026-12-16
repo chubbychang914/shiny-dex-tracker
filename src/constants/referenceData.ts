@@ -251,7 +251,7 @@ export const GAME_GROUP_LIST: readonly GameGroupMeta[] = [
 ]
 
 /** Home's shiny garden shows at most this many of your caught shinies, picked at random each visit */
-export const GARDEN_MAX_ROAMERS = 10
+export const GARDEN_MAX_ROAMERS = 6
 
 export const GAME_CARD_VISUALS: Readonly<Record<Exclude<DexGroup, 'national'>, GameCardVisualMeta>> = {
   plza: { subtitle: 'Kalos · Lumiose City', mascotIds: [718] },

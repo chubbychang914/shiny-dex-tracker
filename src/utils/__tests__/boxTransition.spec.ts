@@ -3,7 +3,8 @@ import {
   BOX_PULL_BOUNDARY_MAX_PX,
   BOX_PULL_MAX_PX,
   computeRubberBandOffset,
-  getBoxGridShape
+  getBoxGridShape,
+  getBoxWheelDelta
 } from '@/utils/boxTransition'
 
 describe('boxTransition utilities', () => {
@@ -30,5 +31,19 @@ describe('boxTransition utilities', () => {
     expect(getBoxGridShape(30, 'mini')).toEqual([5, 6])
     expect(getBoxGridShape(7, 'mini')).toEqual([2, 6])
     expect(getBoxGridShape(0, 'mini')).toEqual([1, 6])
+  })
+
+  it('extracts horizontal wheel deltas and edge-aware vertical wheel deltas', () => {
+    expect(getBoxWheelDelta(0, 0, true, true)).toBe(0)
+
+    // Horizontal wheel/trackpad always steps regardless of vertical scroll edges
+    expect(getBoxWheelDelta(80, 10, false, false)).toBe(80)
+    expect(getBoxWheelDelta(-80, -80, false, false)).toBe(-80)
+
+    // Vertical wheel steps right (down) at bottom edge and left (up) at top edge
+    expect(getBoxWheelDelta(0, 100, true, true)).toBe(100)
+    expect(getBoxWheelDelta(0, 100, true, false)).toBe(0)
+    expect(getBoxWheelDelta(0, -100, true, true)).toBe(-100)
+    expect(getBoxWheelDelta(0, -100, false, true)).toBe(0)
   })
 })

@@ -139,7 +139,7 @@ let isProgrammaticScroll = false
 let programmaticTimer: ReturnType<typeof setTimeout> | null = null
 
 const spriteStyle = computed(() => userPreferencesStore.spriteStyle)
-const isPixelSpriteStyle = computed(() => spriteStyle.value === 'default' || spriteStyle.value === 'showdown')
+const isPixelSpriteStyle = computed(() => spriteStyle.value === 'default')
 
 // ******************************
 // METHODS

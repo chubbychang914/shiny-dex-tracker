@@ -55,7 +55,7 @@ describe('useCaughtPokemonStore', () => {
     setActivePinia(createPinia())
   })
 
-  it('tracks caught status independently per game group (HOME-style)', () => {
+  it('tracks caught status per game group (HOME-style) and syncs game catches to National Dex', () => {
     const caughtStore = useCaughtPokemonStore()
 
     expect(caughtStore.isCaught('sv', 25)).toBe(false)
@@ -66,7 +66,12 @@ describe('useCaughtPokemonStore', () => {
 
     expect(caughtStore.isCaught('sv', 25)).toBe(true)
     expect(caughtStore.isCaught('swsh', 25)).toBe(false)
-    expect(caughtStore.isCaught('national', 25)).toBe(false)
+    expect(caughtStore.isCaught('national', 25)).toBe(true)
+
+    caughtStore.toggleCaught('national', 1)
+    expect(caughtStore.isCaught('national', 1)).toBe(true)
+    expect(caughtStore.isCaught('sv', 1)).toBe(false)
+    expect(caughtStore.isCaught('swsh', 1)).toBe(false)
   })
 
   it('shares caught progress across DLC dexes in the same game group', () => {
@@ -85,7 +90,7 @@ describe('useCaughtPokemonStore', () => {
     // Catch Alolan Vulpix in SV (Blueberry)
     caughtStore.toggleCaught('sv', 10103)
     expect(caughtStore.getDexProgress('blueberry')).toEqual({ caught: 1, total: 3 })
-    expect(caughtStore.getDexProgress('national')).toEqual({ caught: 0, total: 4 })
+    expect(caughtStore.getDexProgress('national')).toEqual({ caught: 2, total: 4 })
   })
 
   it('persists caught state to v2 storage and restores cleanly', () => {
@@ -124,11 +129,9 @@ describe('useCaughtPokemonStore', () => {
     expect(localStorage.getItem(CAUGHT_STORAGE_KEY_V2)).not.toBeNull()
   })
 
-  it('auto-syncs game dex catches to National Dex when enabled without uncatching National on removal', () => {
-    const prefsStore = useUserPreferencesStore()
+  it('auto-syncs game dex catches to National Dex by default without uncatching National on removal', () => {
     const caughtStore = useCaughtPokemonStore()
 
-    prefsStore.setAutoSyncToNational(true)
     caughtStore.toggleCaught('sv', 25)
 
     expect(caughtStore.isCaught('sv', 25)).toBe(true)
@@ -152,7 +155,7 @@ describe('useCaughtPokemonStore', () => {
     prefsStore.setHomeStrictDex(true)
     expect(caughtStore.getDexProgress('blueberry')).toEqual({ caught: 0, total: 2 })
     // National Dex is never trimmed by HOME strict game rules
-    expect(caughtStore.getDexProgress('national')).toEqual({ caught: 0, total: 4 })
+    expect(caughtStore.getDexProgress('national')).toEqual({ caught: 1, total: 4 })
   })
 
   it('exports and imports JSON backups in merge and replace modes, and supports resets', () => {
@@ -190,7 +193,7 @@ describe('useCaughtPokemonStore', () => {
 
     // Import backup in replace mode removes swsh entry not in backup
     const replaceResult = caughtStore.importBackupPayload(backup, 'replace')
-    expect(replaceResult.importedEntries).toBe(2)
+    expect(replaceResult.importedEntries).toBe(4)
     expect(caughtStore.isCaught('swsh', 10103)).toBe(false)
     expect(caughtStore.isCaught('sv', 25)).toBe(true)
     expect(caughtStore.totalUniqueCaught).toBe(2)

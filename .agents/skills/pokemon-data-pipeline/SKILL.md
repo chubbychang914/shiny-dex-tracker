@@ -56,11 +56,10 @@ When evolving the catalog schema (such as adding regional forms or switching to 
 
 ### Sprites & Fallback
 - `getPokemonSpriteUrl(id, spriteType)` builds URLs under `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon`:
-  - `'showdown'` -> `/other/showdown/shiny/${id}.gif`
   - `'artwork'` -> `/other/official-artwork/shiny/${id}.png`
   - `'home'` -> `/other/home/shiny/${id}.png`
   - `'default'` -> `/shiny/${id}.png`
-- `PokemonCard.vue` defaults to `entry.spriteType ?? 'showdown'` and falls back once to `'artwork'` on `@error` (resetting `useFallbackArtwork` when `singlePokemonData.id` changes).
+- `PokemonCard.vue` uses `userPreferencesStore.spriteStyle` (default `'default'`) and falls back once to `'artwork'` on `@error` (resetting `useFallbackArtwork` when `singlePokemonData.id` changes).
 - External PokeAPI sprite URLs are cached offline via Workbox `CacheFirst` (`pokemon-sprites`) in `vite.config.ts`. If the sprite host or URL prefix changes, note the matching `urlPattern` in `vite.config.ts` (do not edit `vite.config.ts` unless explicitly asked).
 
 ## Verification

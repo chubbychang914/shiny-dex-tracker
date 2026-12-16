@@ -387,6 +387,22 @@ export type PokemonCenterTextureSet = {
   dispose: () => void
 }
 
+export type TreeTextureSet = Pick<PokemonCenterTextureSet, 'treeFoliage' | 'treeTrunk' | 'dispose'>
+
+/** Tree-only textures for scenes without a Pokémon Center building (Home shiny garden) */
+export const createTreeTextureSet = (mode: ThemeMode): TreeTextureSet => {
+  const treeFoliage = toPixelTexture(createPixelTreeFoliageCanvas(mode))
+  const treeTrunk = toPixelTexture(createPixelTreeTrunkCanvas(mode))
+  return {
+    treeFoliage,
+    treeTrunk,
+    dispose: () => {
+      treeFoliage.dispose()
+      treeTrunk.dispose()
+    }
+  }
+}
+
 export const createPokemonCenterTextureSet = (mode: ThemeMode): PokemonCenterTextureSet => {
   const frontWall = toPixelTexture(createCenterFrontWallCanvas(mode))
   const frontEmissive = toPixelTexture(createCenterFrontEmissiveCanvas(mode))

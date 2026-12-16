@@ -16,7 +16,7 @@ export type PokemonEntry = {
   types: readonly string[]                 // Lowercase type slugs
   originRegion: string                     // Origin region slug (e.g. 'kanto', 'hisui', 'paldea')
   isRegionalVariant: boolean               // Places base species before regional variants in dex sort
-  spriteType?: SpriteType                  // Optional override ('showdown' | 'artwork' | 'home' | 'default')
+  spriteType?: SpriteType                  // Optional override ('artwork' | 'home' | 'default')
   dexMap: Readonly<Record<string, number>> // Map of pokedexName -> dex entry number
 }
 ```
@@ -165,10 +165,9 @@ Managed by `src/stores/userPreferences/settings.ts`:
 
 ```json
 {
-  "spriteStyle": "showdown",
-  "uncaughtCardStyle": "default",
+  "spriteStyle": "default",
+  "uncaughtCardStyle": "dimmed",
   "showCardLabels": true,
-  "autoSyncToNational": false,
   "homeStrictDex": false,
   "confirmBeforeUncatch": false,
   "hiddenGameGroups": [],
@@ -187,9 +186,8 @@ Managed by `src/stores/userPreferences/settings.ts`:
 Resolved via `getPokemonSpriteUrl(id, spriteType)` (`src/utils/helpers.ts`) under:
 `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon`
 
-- `'showdown'` (default in `PokemonCard.vue`): `/other/showdown/shiny/${id}.gif`
 - `'artwork'` (automatic `@error` fallback in `PokemonCard.vue`): `/other/official-artwork/shiny/${id}.png`
 - `'home'`: `/other/home/shiny/${id}.png`
-- `'default'`: `/shiny/${id}.png`
+- `'default'` (default sprite style): `/shiny/${id}.png`
 
 Cached offline by Workbox (`CacheFirst`, cache name `pokemon-sprites`, max `3000` entries, 1-year TTL) in `vite.config.ts`.

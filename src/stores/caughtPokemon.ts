@@ -136,14 +136,13 @@ export const useCaughtPokemonStore = defineStore('caughtPokemon', () => {
   // ACTIONS
   // ******************************
   const toggleCaught = (group: DexGroup, pokemonId: number): boolean => {
-    const userPreferencesStore = useUserPreferencesStore()
     const groupMap = caughtByGroup.value[group]
     const caught = !groupMap[pokemonId]
     const now = Date.now()
 
     if (caught) {
       groupMap[pokemonId] = { isShiny: true, timestamp: now }
-      if (group !== 'national' && userPreferencesStore.autoSyncToNational && !caughtByGroup.value.national[pokemonId]) {
+      if (group !== 'national' && !caughtByGroup.value.national[pokemonId]) {
         caughtByGroup.value.national[pokemonId] = { isShiny: true, timestamp: now }
       }
     } else {

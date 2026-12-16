@@ -6,7 +6,7 @@ import { defineComponent } from 'vue'
 import _HomeView from '@/views/_HomeView.vue'
 import { useCaughtPokemonStore } from '@/stores/caughtPokemon'
 import { useUserPreferencesStore } from '@/stores/userPreferences/settings'
-import { GAME_GROUP_LIST } from '@/constants/referenceData'
+import { GAME_GROUP_LIST, GARDEN_MAX_ROAMERS } from '@/constants/referenceData'
 import { getRandomCaughtIds } from '@/utils/helpers'
 
 const createTestRouter = async () => {
@@ -52,14 +52,19 @@ describe('_HomeView', () => {
     expect(wrapper.findAll('.game-row').map((row) => row.attributes('data-game-scope'))).not.toContain('pla')
   })
 
-  it('picks a random set of catches across games for the garden, each Pokémon once, up to the limit', () => {
+  it('picks a random set of catches across games for the garden, each Pokémon once, up to the 6-Pokémon limit', () => {
+    expect(GARDEN_MAX_ROAMERS).toBe(6)
     const entry = (timestamp: number) => ({ isShiny: true as const, timestamp })
     const groups = { national: { 1: entry(1000), 7: entry(500) }, sv: { 4: entry(2000) }, swsh: { 1: entry(3000) } }
+    const largeGroups = {
+      national: Object.fromEntries([1, 4, 7, 25, 133, 150, 151, 249].map((id, i) => [id, entry(i + 1)]))
+    }
 
     // random() = 0 always takes the next one in place; 0.99 always swaps in the last
     expect(getRandomCaughtIds(groups, 2, () => 0)).toEqual([1, 7])
     expect(getRandomCaughtIds(groups, 2, () => 0.99)).toEqual([4, 1])
-    expect(getRandomCaughtIds(groups, 10).sort()).toEqual([1, 4, 7])
-    expect(getRandomCaughtIds({}, 10)).toEqual([])
+    expect(getRandomCaughtIds(groups, GARDEN_MAX_ROAMERS).sort()).toEqual([1, 4, 7])
+    expect(getRandomCaughtIds(largeGroups, GARDEN_MAX_ROAMERS)).toHaveLength(6)
+    expect(getRandomCaughtIds({}, GARDEN_MAX_ROAMERS)).toEqual([])
   })
 })

@@ -5,7 +5,7 @@ import { DEX_GROUPS } from '@/constants/referenceData'
 
 export const USER_PREFERENCES_STORAGE_KEY = 'pokedex/user-preferences-v1'
 
-const VALID_SPRITE_STYLES: readonly SpriteType[] = ['showdown', 'home', 'artwork', 'default']
+const VALID_SPRITE_STYLES: readonly SpriteType[] = ['home', 'artwork', 'default']
 const VALID_UNCAUGHT_STYLES: readonly UncaughtCardStyle[] = ['default', 'dimmed']
 const VALID_AVATARS: readonly TrainerAvatarId[] = ['pikachu', 'bulbasaur', 'charmander', 'squirtle']
 const HIDEABLE_GAME_GROUPS: readonly DexGroup[] = DEX_GROUPS.filter((g) => g !== 'national')
@@ -14,7 +14,6 @@ export const DEFAULT_USER_PREFERENCES: UserPreferences = {
   spriteStyle: 'default',
   uncaughtCardStyle: 'dimmed',
   showCardLabels: true,
-  autoSyncToNational: false,
   homeStrictDex: false,
   confirmBeforeUncatch: false,
   hiddenGameGroups: [],
@@ -63,10 +62,6 @@ const sanitizePreferences = (raw: unknown): UserPreferences => {
     uncaughtCardStyle,
     showCardLabels:
       typeof input.showCardLabels === 'boolean' ? input.showCardLabels : DEFAULT_USER_PREFERENCES.showCardLabels,
-    autoSyncToNational:
-      typeof input.autoSyncToNational === 'boolean'
-        ? input.autoSyncToNational
-        : DEFAULT_USER_PREFERENCES.autoSyncToNational,
     homeStrictDex:
       typeof input.homeStrictDex === 'boolean' ? input.homeStrictDex : DEFAULT_USER_PREFERENCES.homeStrictDex,
     confirmBeforeUncatch:
@@ -110,7 +105,6 @@ export const useUserPreferencesStore = defineStore('userPreferences', () => {
   const spriteStyle = computed(() => preferences.value.spriteStyle)
   const uncaughtCardStyle = computed(() => preferences.value.uncaughtCardStyle)
   const showCardLabels = computed(() => preferences.value.showCardLabels)
-  const autoSyncToNational = computed(() => preferences.value.autoSyncToNational)
   const homeStrictDex = computed(() => preferences.value.homeStrictDex)
   const confirmBeforeUncatch = computed(() => preferences.value.confirmBeforeUncatch)
   const trainerName = computed(() => preferences.value.trainerName)
@@ -144,10 +138,6 @@ export const useUserPreferencesStore = defineStore('userPreferences', () => {
     updatePreferences({ showCardLabels: value })
   }
 
-  const setAutoSyncToNational = (value: boolean) => {
-    updatePreferences({ autoSyncToNational: value })
-  }
-
   const setHomeStrictDex = (value: boolean) => {
     updatePreferences({ homeStrictDex: value })
   }
@@ -176,7 +166,6 @@ export const useUserPreferencesStore = defineStore('userPreferences', () => {
     spriteStyle,
     uncaughtCardStyle,
     showCardLabels,
-    autoSyncToNational,
     homeStrictDex,
     confirmBeforeUncatch,
     trainerName,
@@ -186,7 +175,6 @@ export const useUserPreferencesStore = defineStore('userPreferences', () => {
     setSpriteStyle,
     setUncaughtCardStyle,
     setShowCardLabels,
-    setAutoSyncToNational,
     setHomeStrictDex,
     setConfirmBeforeUncatch,
     setTrainerName,

@@ -97,6 +97,7 @@ import { useThemeStore } from '@/stores/userPreferences/theme'
 import { useUserPreferencesStore } from '@/stores/userPreferences/settings'
 import { useGameProgress } from '@/composables/useGameProgress'
 import { getRandomCaughtIds, toPercent } from '@/utils/helpers'
+import { preloadSpriteImages } from '@/utils/spritePreload'
 import AppIcon from '@/components/atoms/AppIcon.vue'
 
 // three.js stays out of the main bundle: the garden loads after Home renders
@@ -115,6 +116,8 @@ const isNationalComplete = computed(() => nationalTotal.value > 0 && nationalCau
 
 // A fresh random handful of your shinies each time Home opens (the garden's cast is fixed while it is shown)
 const roamerIds = getRandomCaughtIds(caughtStore.caughtByGroup, GARDEN_MAX_ROAMERS)
+// Start fetching & decoding sprites right away so they overlap with the lazy three.js chunk load
+preloadSpriteImages(roamerIds, userPreferencesStore.spriteStyle)
 </script>
 
 <style lang="scss" scoped>
@@ -184,7 +187,7 @@ const roamerIds = getRandomCaughtIds(caughtStore.caughtByGroup, GARDEN_MAX_ROAME
 
 .home-garden-slot {
   height: clamp(240px, 38dvh, 340px);
-  margin: 0 (-$Space4);
+  margin: 0 calc(#{$Space4} * -1);
 }
 
 .home-games {
@@ -215,7 +218,9 @@ const roamerIds = getRandomCaughtIds(caughtStore.caughtByGroup, GARDEN_MAX_ROAME
 
   &__icons {
     display: flex;
+    align-items: center;
     gap: 2px;
+    width: 58px; // 2 × 28px icons + 2px gap so 1-icon games align with 2-icon games
     flex-shrink: 0;
 
     img {

@@ -72,21 +72,30 @@ describe('DexLayout', () => {
     expect(prevButton().attributes('aria-label')).toBe('Previous box, Box 1')
     expect(nextButton().attributes('aria-label')).toBe('Next box, Box 3')
 
-    // Keyboard ArrowDown -> Box 3 (remaining 3 Pokémon)
-    await wrapper.find('.dex-layout').trigger('keydown.down')
+    // Keyboard ArrowRight -> Box 3 (remaining 3 Pokémon)
+    await wrapper.find('.dex-layout').trigger('keydown.right')
     await flushGsapTransition()
 
     expect(wrapper.find('.diorama-caption').text()).toBe('#0033–#0035 · 0 / 3')
     expect(wrapper.findAll('.pokemon-tile')).toHaveLength(3)
     expect(nextButton().attributes('disabled')).toBeDefined()
 
-    // Keyboard ArrowUp -> Box 2
-    await wrapper.find('.dex-layout').trigger('keydown.up')
+    // Keyboard ArrowLeft -> Box 2
+    await wrapper.find('.dex-layout').trigger('keydown.left')
     await flushGsapTransition()
     expect(wrapper.find('.diorama-caption').text()).toBe('#0017–#0032 · 0 / 16')
+
+    // Keyboard ArrowDown / ArrowUp still step boxes as well
+    await wrapper.find('.dex-layout').trigger('keydown.down')
+    await flushGsapTransition()
+    expect(wrapper.find('.box-pager__label').text()).toBe('Box 3 / 3')
+
+    await wrapper.find('.dex-layout').trigger('keydown.up')
+    await flushGsapTransition()
+    expect(wrapper.find('.box-pager__label').text()).toBe('Box 2 / 3')
   })
 
-  it('lets a new swipe or step start mid-transition, landing the box it was heading to first', async () => {
+  it('switches boxes on horizontal drag, ignores vertical drag, and lands mid-transition swipes', async () => {
     const wrapper = mount(DexLayout, {
       props: {
         pokemonList: makePokemonList(60),
@@ -96,18 +105,16 @@ describe('DexLayout', () => {
     const label = () => wrapper.find('.box-pager__label').text()
 
     // Two quick steps without waiting for the first animation: both count
-    await wrapper.find('.dex-layout').trigger('keydown.down')
-    await wrapper.find('.dex-layout').trigger('keydown.down')
+    await wrapper.find('.dex-layout').trigger('keydown.right')
+    await wrapper.find('.dex-layout').trigger('keydown.right')
     await flushGsapTransition()
     expect(label()).toBe('Box 3 / 4')
 
-    // A drag mid-transition is not ignored: the running step lands, the drag goes on from there
-    await wrapper.find('.dex-layout').trigger('keydown.up')
+    // A horizontal drag mid-transition is not ignored: the running step lands, the drag goes on from there
+    await wrapper.find('.dex-layout').trigger('keydown.left')
     const stage = wrapper.find('.meadow-box-stage').element
-    const fire = (type: string, clientY: number) =>
-      stage.dispatchEvent(
-        Object.assign(new MouseEvent(type, { clientX: 50, clientY, bubbles: true }), { pointerId: 1 })
-      )
+    const fire = (type: string, clientX: number, clientY = 50) =>
+      stage.dispatchEvent(Object.assign(new MouseEvent(type, { clientX, clientY, bubbles: true }), { pointerId: 1 }))
     fire('pointerdown', 300)
     fire('pointermove', 200)
     await flushPromises()
@@ -116,9 +123,27 @@ describe('DexLayout', () => {
     fire('pointerup', 200)
     await flushGsapTransition()
     expect(label()).toBe('Box 3 / 4')
+
+    // Horizontal drag right returns to Box 2
+    fire('pointerdown', 100)
+    fire('pointermove', 200)
+    await flushPromises()
+    expect(label()).toBe('Release for Box 2')
+    fire('pointerup', 200)
+    await flushGsapTransition()
+    expect(label()).toBe('Box 2 / 4')
+
+    // Vertical-only drag does not switch boxes
+    fire('pointerdown', 150, 300)
+    fire('pointermove', 150, 100)
+    await flushPromises()
+    expect(label()).toBe('Box 2 / 4')
+    fire('pointerup', 150, 100)
+    await flushGsapTransition()
+    expect(label()).toBe('Box 2 / 4')
   })
 
-  it('switches 1 box on wheel detent with cooldown, ignores light wheel nudges, and handles BoxJumpDrawer', async () => {
+  it('switches 1 box on horizontal or vertical wheel detent with cooldown, ignores light nudges, and handles BoxJumpDrawer', async () => {
     const layoutStore = useLayoutStore()
     const bottomDrawerStore = useBottomDrawerStore()
     const dexBoxStore = useDexBoxStore()
@@ -137,15 +162,26 @@ describe('DexLayout', () => {
 
     const stage = wrapper.find('.meadow-box-stage')
 
-    // Light wheel nudge below commit threshold stays on Box 1 and bounces back
-    await stage.trigger('wheel', { deltaY: 40, deltaX: 0 })
+    // Light horizontal wheel nudge below commit threshold stays on Box 1 and bounces back
+    await stage.trigger('wheel', { deltaX: 40, deltaY: 0 })
     vi.advanceTimersByTime(200)
     await flushGsapTransition()
     expect(dexBoxStore.getBoxIndex('national')).toBe(0)
 
-    // Strong wheel scroll crosses threshold -> moves strictly 1 box despite extra inertia wheel ticks
-    await stage.trigger('wheel', { deltaY: 130, deltaX: 0 })
-    await stage.trigger('wheel', { deltaY: 150, deltaX: 0 })
+    // Strong horizontal wheel scroll crosses threshold -> moves strictly 1 box despite extra inertia ticks
+    await stage.trigger('wheel', { deltaX: 130, deltaY: 0 })
+    await stage.trigger('wheel', { deltaX: 150, deltaY: 0 })
+    await flushGsapTransition()
+    expect(dexBoxStore.getBoxIndex('national')).toBe(1)
+
+    // Vertical wheel down advances right (Box 3) and vertical wheel up returns left (Box 2) after cooldown
+    vi.advanceTimersByTime(400)
+    await stage.trigger('wheel', { deltaX: 0, deltaY: 130 })
+    await flushGsapTransition()
+    expect(dexBoxStore.getBoxIndex('national')).toBe(2)
+
+    vi.advanceTimersByTime(400)
+    await stage.trigger('wheel', { deltaX: 0, deltaY: -130 })
     await flushGsapTransition()
     expect(dexBoxStore.getBoxIndex('national')).toBe(1)
 

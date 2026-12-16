@@ -15,7 +15,6 @@ export type UserPreferences = {
   spriteStyle: SpriteType
   uncaughtCardStyle: UncaughtCardStyle
   showCardLabels: boolean
-  autoSyncToNational: boolean
   homeStrictDex: boolean
   confirmBeforeUncatch: boolean
   hiddenGameGroups: DexGroup[]
@@ -30,7 +29,7 @@ export type DexGroup = 'national' | 'lgpe' | 'bdsp' | 'swsh' | 'pla' | 'sv' | 'p
 
 export type SortOption = 'number-asc' | 'number-desc' | 'name-asc' | 'name-desc'
 
-export type SpriteType = 'showdown' | 'artwork' | 'home' | 'default'
+export type SpriteType = 'artwork' | 'home' | 'default'
 
 export type DexFiltersType = {
   sortBy: SortOption

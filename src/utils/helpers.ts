@@ -62,8 +62,6 @@ export const formatLegacyPokemonName = (
 /** Resolve shiny sprite URL for a given sprite type */
 export const getPokemonSpriteUrl = (id: number, spriteType: SpriteType): string => {
   switch (spriteType) {
-    case 'showdown':
-      return `${SPRITE_BASE_URL}/other/showdown/shiny/${id}.gif`
     case 'artwork':
       return `${SPRITE_BASE_URL}/other/official-artwork/shiny/${id}.png`
     case 'home':
@@ -116,14 +114,22 @@ export const prefersReducedMotion = (): boolean => {
   return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
 }
 
+let cachedWebGLAvailable: boolean | null = null
+
 /** Whether this browser can make a WebGL context (kept out of the three.js chunks so views can check cheaply) */
 export const isWebGLAvailable = (): boolean => {
+  if (cachedWebGLAvailable !== null) return cachedWebGLAvailable
   try {
     const canvas = document.createElement('canvas')
-    return !!(window.WebGLRenderingContext && (canvas.getContext('webgl2') || canvas.getContext('webgl')))
+    const gl = window.WebGLRenderingContext ? canvas.getContext('webgl2') || canvas.getContext('webgl') : null
+    if (gl && 'getExtension' in gl) {
+      ;(gl as WebGLRenderingContext).getExtension('WEBGL_lose_context')?.loseContext()
+    }
+    cachedWebGLAvailable = Boolean(gl)
   } catch {
-    return false
+    cachedWebGLAvailable = false
   }
+  return cachedWebGLAvailable
 }
 
 /** Lightweight typed debounce utility (replaces lodash/debounce) */

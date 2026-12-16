@@ -307,7 +307,7 @@ let closeTimer: ReturnType<typeof setTimeout> | null = null
 // ******************************
 const originEntry = computed<PokemonEntry>(() => target!.entry)
 const spriteStyle = computed(() => userPreferencesStore.spriteStyle)
-const isPixelStyle = computed(() => spriteStyle.value === 'default' || spriteStyle.value === 'showdown')
+const isPixelStyle = computed(() => spriteStyle.value === 'default')
 const useStage = computed(() => !isStageUnsupported.value)
 const familyIds = computed(() => stages.value?.map((stage) => stage.id) ?? null)
 

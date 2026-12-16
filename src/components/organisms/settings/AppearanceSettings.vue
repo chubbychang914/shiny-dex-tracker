@@ -93,7 +93,6 @@ const modeOptions: { value: ThemeMode; label: string }[] = THEME_MODES.map((mode
 
 const spriteStyleOptions: { value: SpriteType; label: string; description: string }[] = [
   { value: 'home', label: 'HOME 3D', description: 'Clean 3D render' },
-  { value: 'showdown', label: 'Animated', description: 'Moving sprite' },
   { value: 'artwork', label: 'Artwork', description: 'Official art' },
   { value: 'default', label: 'Pixel', description: 'Classic sprite' }
 ]
@@ -114,7 +113,7 @@ const handleToggleDimUncaught = (dimmed: boolean) => {
 <style lang="scss" scoped>
 .sprite-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: $Space2;
 }
 

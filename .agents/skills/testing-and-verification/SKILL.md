@@ -58,7 +58,7 @@ Run the checks relevant to your change (and at least a smoke pass across core ro
 1. **Console & Network**: Confirm zero uncaught console errors, Vue warnings, or failed app asset/JSON requests (including `/raw-pokemon-data.json`).
 2. **Home (`/`)**: Confirm the Home placeholder renders cleanly on the twilight tufted meadow without console errors.
 3. **National Dex (`/national-dex`) & Game Dex (`/game-dex` -> `/game-dex/<pokedexName>`)**:
-   - Confirm Pokémon cards render with shiny sprites (and fallback artwork works if a showdown GIF is missing).
+   - Confirm Pokémon cards render with shiny sprites (and fallback artwork works if a sprite is missing).
    - Toggle a Pokémon's caught state -> confirm `.is-caught` animation/styling applies.
    - **Reload the page** -> confirm caught state persists in `localStorage` (`pokedex/caught-data-v2`) and shared DLC dexes (e.g., `paldea` & `kitakami` in group `sv`) reflect the same caught Pokémon.
 4. **Search, Filters & Bottom Drawer**:

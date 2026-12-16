@@ -15,6 +15,7 @@ import {
   disposeObjectTree,
   disposeRenderer,
   stepRoamer,
+  stepRoamerAppear,
   type Roamer
 } from '@/utils/meadowScene'
 import {
@@ -121,6 +122,7 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
   let timer: THREE.Timer | null = null
   let hd2d: Hd2dPipeline | null = null
   let centerTextures: PokemonCenterTextureSet | null = null
+  let roamerParts: ReturnType<typeof createRoamerShadowParts> | null = null
   let outlineMaterial: LineMaterial | null = null
   let lamp: THREE.PointLight | null = null
   let sun: THREE.DirectionalLight | null = null
@@ -196,7 +198,7 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
   // ******************************
   const buildRooms = (gradientMap: THREE.Texture) => {
     if (!scene || !centerTextures || !renderer || !outlineMaterial) return
-    const shadowParts = createRoamerShadowParts(ROAMER_SIZE)
+    roamerParts = createRoamerShadowParts(ROAMER_SIZE)
     const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
     options.faces.value.forEach((face, i) => {
       const diorama = buildRoomDiorama(
@@ -223,7 +225,7 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
             size: ROAMER_SIZE,
             phase: idx * 1.9 + i,
             pickPoint: () => pickRoomPoint(Math.random(), Math.random()),
-            shadowParts,
+            shadowParts: roamerParts!,
             isAlive: () => !isDisposed,
             onTextureLoaded: invalidate
           })
@@ -517,6 +519,7 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
       const walks = !isReducedMotion && Math.abs(slot - position) < 1.1
       room.roamers.forEach((roamer) => {
         if (walks) stepRoamer(roamer, delta, elapsed, ROAM_SPEED, () => pickRoomPoint(Math.random(), Math.random()))
+        else if (!isReducedMotion) stepRoamerAppear(roamer, delta)
         roamer.sprite.quaternion.copy(camera!.quaternion)
       })
     })
@@ -717,6 +720,8 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
     // Outlines are meshes too (LineSegments2), so this frees them and their shared material
     if (scene) disposeObjectTree(scene)
     hd2d?.dispose()
+    roamerParts?.placeholderTexture.dispose()
+    roamerParts = null
     centerTextures?.dispose()
     if (renderer) {
       renderer.domElement.removeEventListener('webglcontextlost', handleContextLost)

@@ -116,7 +116,6 @@ describe('usePokeApiDataStore & helpers', () => {
   })
 
   it('builds deterministic shiny sprite URLs per SpriteType', () => {
-    expect(getPokemonSpriteUrl(25, 'showdown')).toContain('/other/showdown/shiny/25.gif')
     expect(getPokemonSpriteUrl(1025, 'artwork')).toContain('/other/official-artwork/shiny/1025.png')
     expect(getPokemonSpriteUrl(1025, 'home')).toContain('/other/home/shiny/1025.png')
     expect(getPokemonSpriteUrl(25, 'default')).toContain('/shiny/25.png')

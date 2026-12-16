@@ -1,17 +1,6 @@
 <template>
   <SettingsSection title="Pokémon HOME rules">
     <SettingsRow
-      title="Auto-sync to National Dex"
-      description="Catching in any game also registers National Dex"
-    >
-      <SettingsToggle
-        :model-value="userPreferencesStore.autoSyncToNational"
-        label="Toggle Auto-Sync to National Dex"
-        @update:model-value="userPreferencesStore.setAutoSyncToNational"
-      />
-    </SettingsRow>
-
-    <SettingsRow
       title="HOME strict dex count"
       :description="homeStrictDescription"
     >

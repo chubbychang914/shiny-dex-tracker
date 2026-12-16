@@ -1,20 +1,17 @@
 import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { GARDEN_MAX_ROAMERS } from '@/constants/referenceData'
 import { isWebGLAvailable, prefersReducedMotion } from '@/utils/helpers'
+import { createToonGradientMap, createTreeTextureSet, type TreeTextureSet } from '@/utils/pokemonCenterTexture'
 import {
-  createPokemonCenterTextureSet,
-  createToonGradientMap,
-  type PokemonCenterTextureSet
-} from '@/utils/pokemonCenterTexture'
-import {
-  buildVoxelTree,
   createMeadowTileTexture,
   createRoamer,
   createRoamerShadowParts,
   disposeObjectTree,
   disposeRenderer,
   readToken,
+  revealRoamer,
   stepRoamer,
   type Roamer
 } from '@/utils/meadowScene'
@@ -67,7 +64,9 @@ export type ShinyGardenOptions = {
 // ******************************
 export const useShinyGardenScene = (options: ShinyGardenOptions) => {
   const isWebGLSupported = ref(isWebGLAvailable())
+  const isReady = ref(false)
   const isReducedMotion = prefersReducedMotion()
+  const maxUploadsPerFrame = options.spriteStyle === 'home' || options.spriteStyle === 'artwork' ? 1 : 2
 
   let renderer: THREE.WebGLRenderer | null = null
   let scene: THREE.Scene | null = null
@@ -75,18 +74,21 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
   let timer: THREE.Timer | null = null
   let resizeObserver: ResizeObserver | null = null
   let intersectionObserver: IntersectionObserver | null = null
-  let centerTextures: PokemonCenterTextureSet | null = null
+  let treeTextures: TreeTextureSet | null = null
+  let roamerParts: ReturnType<typeof createRoamerShadowParts> | null = null
   let rim: THREE.Mesh<THREE.TorusGeometry, THREE.MeshToonMaterial> | null = null
   let badge: THREE.Group | null = null
   let hd2d: Hd2dPipeline | null = null
+  let readyFallbackTimer: ReturnType<typeof setTimeout> | null = null
   let isDisposed = false
   let isOnScreen = true
   const roamers: Roamer[] = []
+  const pendingReveals: { roamer: Roamer; texture: THREE.Texture }[] = []
 
   let yaw = 0.5
   let targetYaw = 0.5
-  let dist = 13
-  let targetDist = 13
+  let dist = 16
+  let targetDist = 16
   const pointers = new Map<number, { x: number; y: number }>()
   let pinchStartDistance = 0
   let pinchStartDist = 0
@@ -97,10 +99,25 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
   const toonOf = (gradientMap: THREE.Texture, params: THREE.MeshToonMaterialParameters) =>
     new THREE.MeshToonMaterial({ gradientMap, ...params })
 
-  const buildIsland = (gradientMap: THREE.Texture) => {
+  const mergeNormalized = (geometries: THREE.BufferGeometry[]): THREE.BufferGeometry => {
+    const parts = geometries.map((geometry) => {
+      const flat = geometry.index ? geometry.toNonIndexed() : geometry
+      if (flat !== geometry) geometry.dispose()
+      flat.clearGroups()
+      return flat
+    })
+    const merged = parts.length === 1 ? parts[0]! : mergeGeometries(parts)
+    if (merged) {
+      if (parts.length > 1) parts.forEach((part) => part.dispose())
+      return merged
+    }
+    return parts[0]!
+  }
+
+  const buildIsland = (gradientMap: THREE.Texture, onGrassReady: () => void) => {
     const island = new THREE.Group()
 
-    const grass = createMeadowTileTexture(() => !isDisposed)
+    const grass = createMeadowTileTexture(() => !isDisposed, onGrassReady)
     grass.repeat.set(5, 5)
     const top = new THREE.Mesh(new THREE.CylinderGeometry(ISLAND_RADIUS, ISLAND_RADIUS, 0.5, 12), [
       toonOf(gradientMap, { color: readToken('meadow-tree-mid', '#3b7a4f') }),
@@ -110,21 +127,56 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
     top.position.y = -0.25
     island.add(top)
 
-    // A chunky earth underside, stepped like pixel art
-    const earth = toonOf(gradientMap, { color: readToken('meadow-trunk', '#6b4a32') })
+    // A chunky earth underside, stepped like pixel art and merged into one mesh
+    const earthMaterial = toonOf(gradientMap, { color: readToken('meadow-trunk', '#6b4a32') })
     const stepRadii: [number, number, number][] = [
       [ISLAND_RADIUS - 0.1, ISLAND_RADIUS - 0.9, 0.9],
       [ISLAND_RADIUS - 0.9, 2.2, 1.2],
       [2.2, 0.6, 1.1]
     ]
     let y = -0.5
-    stepRadii.forEach(([radiusTop, radiusBottom, height]) => {
-      const step = new THREE.Mesh(new THREE.CylinderGeometry(radiusTop, radiusBottom, height, 10), earth)
-      step.position.y = y - height / 2
-      island.add(step)
+    const stepGeometries = stepRadii.map(([radiusTop, radiusBottom, height]) => {
+      const step = new THREE.CylinderGeometry(radiusTop, radiusBottom, height, 10)
+      step.translate(0, y - height / 2, 0)
       y -= height
+      return step
     })
+    island.add(new THREE.Mesh(mergeNormalized(stepGeometries), earthMaterial))
     return island
+  }
+
+  const buildTrees = (gradientMap: THREE.Texture, textures: TreeTextureSet) => {
+    const treeSpots: [number, number, number][] = [
+      [-3.4, -2.6, 0.75],
+      [3.3, -2.9, 0.85],
+      [-3.9, 1.6, 0.65],
+      [3.8, 1.9, 0.7]
+    ]
+    const trunks: THREE.BufferGeometry[] = []
+    const foliage: THREE.BufferGeometry[] = []
+    const foliageTiers: [[number, number, number], number][] = [
+      [[1.75, 0.78, 1.75], 1.45],
+      [[1.35, 0.68, 1.35], 2.15],
+      [[0.85, 0.52, 0.85], 2.7]
+    ]
+    for (const [x, z, scale] of treeSpots) {
+      const trunk = new THREE.BoxGeometry(0.5, 1.1, 0.5)
+      trunk.scale(scale, scale, scale)
+      trunk.translate(x, 0.55 * scale, z)
+      trunks.push(trunk)
+      for (const [size, posY] of foliageTiers) {
+        const tier = new THREE.BoxGeometry(...size)
+        tier.scale(scale, scale, scale)
+        tier.translate(x, posY * scale, z)
+        foliage.push(tier)
+      }
+    }
+    const trees = new THREE.Group()
+    trees.add(
+      new THREE.Mesh(mergeNormalized(trunks), toonOf(gradientMap, { map: textures.treeTrunk })),
+      new THREE.Mesh(mergeNormalized(foliage), toonOf(gradientMap, { map: textures.treeFoliage }))
+    )
+    return trees
   }
 
   /** A Poké Ball medal on a stand; its gold rim fills with overall progress */
@@ -191,9 +243,19 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
 
   const pickGardenPoint = () => pickRoamPoint(Math.random(), Math.random())
 
+  const flushPendingReveals = (limit: number) => {
+    let uploaded = 0
+    while (uploaded < limit && pendingReveals.length > 0) {
+      const next = pendingReveals.shift()!
+      renderer?.initTexture(next.texture)
+      revealRoamer(next.roamer, next.texture, isReducedMotion)
+      uploaded += 1
+    }
+  }
+
   const buildRoamers = () => {
     if (!scene) return
-    const shadowParts = createRoamerShadowParts(ROAMER_SIZE)
+    roamerParts = createRoamerShadowParts(ROAMER_SIZE)
     options.roamerIds.slice(0, GARDEN_MAX_ROAMERS).forEach((id, idx) => {
       roamers.push(
         createRoamer(scene!, {
@@ -202,10 +264,14 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
           size: ROAMER_SIZE,
           phase: idx * 1.7,
           pickPoint: pickGardenPoint,
-          shadowParts,
+          shadowParts: roamerParts!,
           isAlive: () => !isDisposed,
-          onTextureLoaded: () => {
-            if (isReducedMotion) renderFrame()
+          onTextureReady: (roamer, texture) => {
+            pendingReveals.push({ roamer, texture })
+            if (isReducedMotion) {
+              flushPendingReveals(Infinity)
+              renderFrame()
+            }
           }
         })
       )
@@ -222,6 +288,7 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' })
     } catch {
       isWebGLSupported.value = false
+      isReady.value = true
       return
     }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
@@ -243,32 +310,47 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
     })
     addHd2dLights(renderer, scene, options.mode, ISLAND_RADIUS + 1)
 
+    let grassReady = false
+    let warmedUp = false
+    const markReady = () => {
+      if (!isDisposed && grassReady && warmedUp) isReady.value = true
+    }
+
     const gradientMap = createToonGradientMap()
-    centerTextures = createPokemonCenterTextureSet(options.mode)
-    const island = buildIsland(gradientMap)
+    treeTextures = createTreeTextureSet(options.mode)
+    const island = buildIsland(gradientMap, () => {
+      grassReady = true
+      markReady()
+      if (isReducedMotion && warmedUp) renderFrame()
+    })
     const badgeStand = buildBadge(gradientMap)
+    const trees = buildTrees(gradientMap, treeTextures)
     castShadows(island)
     castShadows(badgeStand)
-    scene.add(island, badgeStand)
-
-    const treeSpots: [number, number, number][] = [
-      [-3.4, -2.6, 0.75],
-      [3.3, -2.9, 0.85],
-      [-3.9, 1.6, 0.65],
-      [3.8, 1.9, 0.7]
-    ]
-    treeSpots.forEach(([x, z, scale]) => {
-      const tree = buildVoxelTree(gradientMap, centerTextures!)
-      tree.position.set(x, 0, z)
-      tree.scale.setScalar(scale)
-      castShadows(tree)
-      scene!.add(tree)
-    })
+    castShadows(trees)
+    scene.add(island, badgeStand, trees)
 
     buildRoamers()
 
     timer = new THREE.Timer()
     timer.connect(document)
+
+    // Pre-compile color & alpha-tested shadow shaders before any shiny texture arrives
+    const probeRoamer = roamers[0]
+    const hideProbeAfterWarmup = Boolean(probeRoamer && probeRoamer.appearProgress < 0)
+    if (hideProbeAfterWarmup) probeRoamer!.sprite.visible = true
+    renderer.compile(scene, camera)
+    renderFrame()
+    if (hideProbeAfterWarmup && probeRoamer!.appearProgress < 0) probeRoamer!.sprite.visible = false
+
+    warmedUp = true
+    markReady()
+    if (!isReady.value) {
+      readyFallbackTimer = setTimeout(() => {
+        if (!isDisposed) isReady.value = true
+      }, 120)
+    }
+
     syncLoop()
 
     if (typeof ResizeObserver !== 'undefined') {
@@ -302,6 +384,8 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
     const delta = Math.min(0.05, timer.getDelta())
     const elapsed = timer.getElapsed()
 
+    flushPendingReveals(isReducedMotion ? Infinity : maxUploadsPerFrame)
+
     const damp = isReducedMotion ? 1 : 1 - Math.exp(-8 * delta)
     yaw += (targetYaw - yaw) * damp
     dist += (targetDist - dist) * damp
@@ -310,7 +394,7 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
       1 + Math.sin(PITCH) * dist,
       Math.cos(yaw) * Math.cos(PITCH) * dist
     )
-    camera.lookAt(0, 0.6, 0)
+    camera.lookAt(0, 0.1, 0)
 
     if (!isReducedMotion) {
       roamers.forEach((roamer) => stepRoamer(roamer, delta, elapsed, ROAM_SPEED, pickGardenPoint))
@@ -380,6 +464,13 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
 
   const dispose = () => {
     isDisposed = true
+    if (readyFallbackTimer) {
+      clearTimeout(readyFallbackTimer)
+      readyFallbackTimer = null
+    }
+    while (pendingReveals.length > 0) {
+      pendingReveals.pop()!.texture.dispose()
+    }
     document.removeEventListener('visibilitychange', syncLoop)
     resizeObserver?.disconnect()
     intersectionObserver?.disconnect()
@@ -387,7 +478,10 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
     if (scene) disposeObjectTree(scene)
     hd2d?.dispose()
     hd2d = null
-    centerTextures?.dispose()
+    roamerParts?.placeholderTexture.dispose()
+    roamerParts = null
+    treeTextures?.dispose()
+    treeTextures = null
     if (renderer) {
       renderer.domElement.removeEventListener('webglcontextlost', handleContextLost)
       disposeRenderer(renderer)
@@ -406,12 +500,15 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
   })
 
   onMounted(() => {
-    if (!isWebGLSupported.value) return
+    if (!isWebGLSupported.value) {
+      isReady.value = true
+      return
+    }
     buildScene()
     document.addEventListener('visibilitychange', syncLoop)
   })
 
   onBeforeUnmount(dispose)
 
-  return { isWebGLSupported, handlePointerDown, handlePointerMove, handlePointerUp }
+  return { isWebGLSupported, isReady, handlePointerDown, handlePointerMove, handlePointerUp }
 }

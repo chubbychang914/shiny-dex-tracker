@@ -16,13 +16,12 @@ describe('useUserPreferencesStore', () => {
   it('initializes with default preferences and persists changes across reloads', () => {
     const store1 = useUserPreferencesStore()
     expect(store1.spriteStyle).toBe(DEFAULT_USER_PREFERENCES.spriteStyle)
-    expect(store1.autoSyncToNational).toBe(false)
+    expect(store1.uncaughtCardStyle).toBe('dimmed')
     expect(store1.homeStrictDex).toBe(false)
 
     store1.setSpriteStyle('home')
-    store1.setUncaughtCardStyle('dimmed')
+    store1.setUncaughtCardStyle('default')
     store1.setShowCardLabels(false)
-    store1.setAutoSyncToNational(true)
     store1.setHomeStrictDex(true)
     store1.setConfirmBeforeUncatch(true)
     store1.setTrainerName('Red')
@@ -34,21 +33,21 @@ describe('useUserPreferencesStore', () => {
     setActivePinia(createPinia())
     const store2 = useUserPreferencesStore()
     expect(store2.spriteStyle).toBe('home')
-    expect(store2.uncaughtCardStyle).toBe('dimmed')
+    expect(store2.uncaughtCardStyle).toBe('default')
     expect(store2.showCardLabels).toBe(false)
-    expect(store2.autoSyncToNational).toBe(true)
     expect(store2.homeStrictDex).toBe(true)
     expect(store2.confirmBeforeUncatch).toBe(true)
     expect(store2.trainerName).toBe('Red')
     expect(store2.trainerAvatar).toBe('charmander')
   })
 
-  it('recovers gracefully from corrupt or invalid localStorage values', () => {
+  it('recovers gracefully from corrupt, legacy, or invalid localStorage values', () => {
     localStorage.setItem(
       USER_PREFERENCES_STORAGE_KEY,
       JSON.stringify({
-        spriteStyle: 'invalid-style',
+        spriteStyle: 'showdown',
         uncaughtCardStyle: 'unknown',
+        autoSyncToNational: false,
         trainerAvatar: 'mewtwo',
         trainerName: '   ',
         hiddenGameGroups: ['national', 'sv', 'not-a-group', 'sv']
@@ -58,6 +57,7 @@ describe('useUserPreferencesStore', () => {
     const store = useUserPreferencesStore()
     expect(store.spriteStyle).toBe('default')
     expect(store.uncaughtCardStyle).toBe('dimmed')
+    expect('autoSyncToNational' in store.preferences).toBe(false)
     expect(store.trainerAvatar).toBe('pikachu')
     expect(store.trainerName).toBe('Trainer')
     expect(store.preferences.hiddenGameGroups).toEqual(['sv'])

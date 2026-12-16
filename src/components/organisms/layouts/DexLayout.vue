@@ -4,8 +4,10 @@
     tabindex="0"
     aria-label="Pokémon PC Box"
     @keydown.down.prevent="handleStepKey('next')"
+    @keydown.right.prevent="handleStepKey('next')"
     @keydown.page-down.prevent="handleStepKey('next')"
     @keydown.up.prevent="handleStepKey('prev')"
+    @keydown.left.prevent="handleStepKey('prev')"
     @keydown.page-up.prevent="handleStepKey('prev')"
   >
     <PixelDioramaHeader
@@ -79,6 +81,7 @@ import {
   BOX_WHEEL_SETTLE_MS,
   computeRubberBandOffset,
   getBoxGridShape,
+  getBoxWheelDelta,
   type BoxTransitionDirection
 } from '@/utils/boxTransition'
 import type { BoxSummaryItem, PokemonEntry } from '@/types'
@@ -120,7 +123,7 @@ const isTransitioning = ref(false)
 let activePointerId: number | null = null
 let pointerStartX = 0
 let pointerStartY = 0
-let isDraggingVertical = false
+let isDraggingHorizontal = false
 let suppressNextClick = false
 let clickSuppressTimer: ReturnType<typeof setTimeout> | null = null
 let wheelAccumulated = 0
@@ -252,7 +255,7 @@ const resetPullState = (animateBounceBack: boolean) => {
   if (animateBounceBack && !prefersReducedMotion()) {
     activePullTween?.kill()
     activePullTween = gsap.to(gridRef.value, {
-      y: 0,
+      x: 0,
       duration: 0.42,
       ease: 'elastic.out(1, 0.55)',
       overwrite: 'auto',
@@ -262,7 +265,7 @@ const resetPullState = (animateBounceBack: boolean) => {
       }
     })
   } else {
-    gsap.set(gridRef.value, { y: 0, clearProps: 'transform' })
+    gsap.set(gridRef.value, { x: 0, clearProps: 'transform' })
   }
 }
 
@@ -295,11 +298,11 @@ const transitionToBox = (targetIndex: number, direction: BoxTransitionDirection)
   const token = ++transitionToken
   const currentTiles = Array.from(gridRef.value.querySelectorAll<HTMLElement>('.pokemon-cards-container__inner'))
   const [rows, cols] = getBoxGridShape(currentTiles.length, layoutType.value)
-  const exitY = direction === 'next' ? -18 : 18
+  const exitX = direction === 'next' ? -18 : 18
 
   activePullTween?.kill()
   activePullTween = gsap.to(gridRef.value, {
-    y: direction === 'next' ? -10 : 10,
+    x: direction === 'next' ? -10 : 10,
     duration: 0.14,
     ease: 'power2.in',
     overwrite: 'auto',
@@ -309,7 +312,7 @@ const transitionToBox = (targetIndex: number, direction: BoxTransitionDirection)
   })
 
   activeExitTween = gsap.to(currentTiles, {
-    y: exitY,
+    x: exitX,
     opacity: 0,
     scale: 0.94,
     duration: 0.11,
@@ -317,7 +320,7 @@ const transitionToBox = (targetIndex: number, direction: BoxTransitionDirection)
     stagger: {
       amount: 0.06,
       grid: [rows, cols],
-      axis: 'y',
+      axis: 'x',
       from: direction === 'next' ? 'start' : 'end'
     },
     onComplete: async () => {
@@ -334,20 +337,20 @@ const transitionToBox = (targetIndex: number, direction: BoxTransitionDirection)
         return
       }
 
-      gsap.set(gridRef.value, { y: 0, clearProps: 'transform' })
+      gsap.set(gridRef.value, { x: 0, clearProps: 'transform' })
       const nextTiles = Array.from(gridRef.value.querySelectorAll<HTMLElement>('.pokemon-cards-container__inner'))
       const [nextRows, nextCols] = getBoxGridShape(nextTiles.length, layoutType.value)
-      const enterFromY = direction === 'next' ? 22 : -22
+      const enterFromX = direction === 'next' ? 22 : -22
 
       activeEnterTween = gsap.fromTo(
         nextTiles,
         {
-          y: enterFromY,
+          x: enterFromX,
           opacity: 0,
           scale: 0.92
         },
         {
-          y: 0,
+          x: 0,
           opacity: 1,
           scale: 1,
           duration: 0.21,
@@ -355,7 +358,7 @@ const transitionToBox = (targetIndex: number, direction: BoxTransitionDirection)
           stagger: {
             amount: 0.07,
             grid: [nextRows, nextCols],
-            axis: 'y',
+            axis: 'x',
             from: direction === 'next' ? 'start' : 'end'
           },
           clearProps: 'transform,opacity',
@@ -432,7 +435,7 @@ const handlePointerDown = (event: PointerEvent) => {
   activePointerId = event.pointerId
   pointerStartX = event.clientX
   pointerStartY = event.clientY
-  isDraggingVertical = false
+  isDraggingHorizontal = false
 }
 
 const handlePointerMove = (event: PointerEvent) => {
@@ -440,26 +443,24 @@ const handlePointerMove = (event: PointerEvent) => {
   const dx = event.clientX - pointerStartX
   const dy = event.clientY - pointerStartY
 
-  if (!isDraggingVertical) {
-    if (Math.abs(dy) < BOX_DRAG_START_PX || Math.abs(dy) <= Math.abs(dx) * 1.2) return
-    if (dy < 0 && !isAtBottomEdge()) return
-    if (dy > 0 && !isAtTopEdge()) return
+  if (!isDraggingHorizontal) {
+    if (Math.abs(dx) < BOX_DRAG_START_PX || Math.abs(dx) <= Math.abs(dy) * 1.2) return
 
     // A swipe right after the last one: land that box now and drag on from it (no wait for the animation)
     finishTransition()
-    isDraggingVertical = true
+    isDraggingHorizontal = true
     suppressNextClick = true
     ;(event.currentTarget as HTMLElement | null)?.setPointerCapture?.(event.pointerId)
   }
 
-  const dir: BoxTransitionDirection = dy < 0 ? 'next' : 'prev'
+  const dir: BoxTransitionDirection = dx < 0 ? 'next' : 'prev'
   const hasTarget = dir === 'next' ? hasNextBox.value : hasPrevBox.value
   pullDirection.value = hasTarget ? dir : null
-  armedDirection.value = hasTarget && Math.abs(dy) >= BOX_PULL_COMMIT_PX ? dir : null
+  armedDirection.value = hasTarget && Math.abs(dx) >= BOX_PULL_COMMIT_PX ? dir : null
 
   if (gridRef.value && !prefersReducedMotion()) {
-    const visualY = computeRubberBandOffset(dy, hasTarget)
-    gsap.set(gridRef.value, { y: visualY })
+    const visualX = computeRubberBandOffset(dx, hasTarget)
+    gsap.set(gridRef.value, { x: visualX })
   }
 }
 
@@ -480,8 +481,8 @@ const handlePointerEnd = (event: PointerEvent) => {
   }
   activePointerId = null
 
-  if (!isDraggingVertical) return
-  isDraggingVertical = false
+  if (!isDraggingHorizontal) return
+  isDraggingHorizontal = false
   scheduleClickSuppressionClear()
 
   if (armedDirection.value === 'next' && hasNextBox.value) {
@@ -495,8 +496,8 @@ const handlePointerEnd = (event: PointerEvent) => {
 
 const handlePointerCancel = () => {
   activePointerId = null
-  if (!isDraggingVertical) return
-  isDraggingVertical = false
+  if (!isDraggingHorizontal) return
+  isDraggingHorizontal = false
   scheduleClickSuppressionClear()
   resetPullState(true)
 }
@@ -513,15 +514,14 @@ const handleStageClickCapture = (event: MouseEvent) => {
 }
 
 const handleTouchMove = (event: TouchEvent) => {
-  if (isDraggingVertical && event.cancelable) {
+  if (isDraggingHorizontal && event.cancelable) {
     event.preventDefault()
   }
 }
 
 const handleWheel = (event: WheelEvent) => {
-  if (event.deltaY === 0 || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return
-  if (event.deltaY > 0 && !isAtBottomEdge()) return
-  if (event.deltaY < 0 && !isAtTopEdge()) return
+  const delta = getBoxWheelDelta(event.deltaX, event.deltaY, isAtTopEdge(), isAtBottomEdge())
+  if (delta === 0) return
 
   if (event.cancelable) {
     event.preventDefault()
@@ -529,10 +529,10 @@ const handleWheel = (event: WheelEvent) => {
 
   if (isTransitioning.value || Date.now() < wheelCooldownUntil) return
 
-  if (wheelAccumulated !== 0 && Math.sign(wheelAccumulated) !== Math.sign(event.deltaY)) {
-    wheelAccumulated = event.deltaY
+  if (wheelAccumulated !== 0 && Math.sign(wheelAccumulated) !== Math.sign(delta)) {
+    wheelAccumulated = delta
   } else {
-    wheelAccumulated += event.deltaY
+    wheelAccumulated += delta
   }
 
   const dir: BoxTransitionDirection = wheelAccumulated > 0 ? 'next' : 'prev'
@@ -540,9 +540,9 @@ const handleWheel = (event: WheelEvent) => {
   pullDirection.value = hasTarget ? dir : null
 
   if (gridRef.value && !prefersReducedMotion()) {
-    const visualY = computeRubberBandOffset(-wheelAccumulated, hasTarget)
+    const visualX = computeRubberBandOffset(-wheelAccumulated, hasTarget)
     activePullTween = gsap.to(gridRef.value, {
-      y: visualY,
+      x: visualX,
       duration: 0.1,
       ease: 'power2.out',
       overwrite: 'auto'
@@ -626,7 +626,7 @@ onDeactivated(() => {
   // Leaving mid-transition still lands on the box it was heading to
   finishTransition()
   activePointerId = null
-  isDraggingVertical = false
+  isDraggingHorizontal = false
   suppressNextClick = false
   resetPullState(false)
 })
@@ -663,7 +663,8 @@ onBeforeUnmount(() => {
   align-items: center;
   overflow-y: auto; // only scrolls when tiles hit their minimum size
   overflow-x: hidden;
-  overscroll-behavior-y: contain;
+  overscroll-behavior: contain;
+  touch-action: pan-y; // sideways drags switch boxes; vertical drags still scroll if tiles hit min size
 }
 
 // Grid width = the smallest of: stage width, max width, and the width at which a full box fills the stage height.
