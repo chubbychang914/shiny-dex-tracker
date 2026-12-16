@@ -61,19 +61,33 @@
     <div class="danger-zone">
       <div class="danger-zone__title">Danger zone</div>
       <div class="danger-zone__single">
-        <select
-          v-model="selectedResetGroup"
-          class="danger-zone__select"
-          aria-label="Select Pokédex group to reset"
-        >
-          <option
-            v-for="group in resetGroupOptions"
-            :key="group.value"
-            :value="group.value"
+        <div class="danger-zone__select-wrap">
+          <label
+            for="reset-dex-group"
+            class="sr-only"
           >
-            {{ group.label }} ({{ caughtPokemonStore.getGroupCaughtCount(group.value) }})
-          </option>
-        </select>
+            Select Pokédex group to reset
+          </label>
+          <select
+            id="reset-dex-group"
+            v-model="selectedResetGroup"
+            name="reset-dex-group"
+            class="danger-zone__select"
+          >
+            <option
+              v-for="group in resetGroupOptions"
+              :key="group.value"
+              :value="group.value"
+            >
+              {{ group.label }} ({{ caughtPokemonStore.getGroupCaughtCount(group.value) }})
+            </option>
+          </select>
+          <AppIcon
+            name="chevron"
+            :size="16"
+            class="danger-zone__select-icon"
+          />
+        </div>
         <button
           type="button"
           class="danger-zone__outline-btn"
@@ -98,6 +112,7 @@ import { ref } from 'vue'
 import { GAME_GROUP_LIST } from '@/constants/referenceData'
 import { useCaughtPokemonStore, type ImportBackupMode } from '@/stores/caughtPokemon'
 import { useSettingsActions, type SettingsStatusType } from '@/composables/useSettingsActions'
+import AppIcon from '@/components/atoms/AppIcon.vue'
 import BaseButton from '@/components/atoms/BaseButton.vue'
 import SettingsSection from '@/components/molecules/settings/SettingsSection.vue'
 import SettingsRow from '@/components/molecules/settings/SettingsRow.vue'
@@ -214,17 +229,98 @@ const handleResetSingleGroup = () => {
     gap: $Space2;
   }
 
-  &__select {
+  &__select-wrap {
+    position: relative;
     flex: 1;
     min-width: 0;
+  }
+
+  &__select {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
     min-height: $SizeTap;
-    padding: 0 $Space3;
+    padding: 0 38px 0 $Space4;
     border-radius: $RadiusMd;
     background-color: $Surface1;
     border: 1px solid $BorderStrong;
     color: $Ink;
+    appearance: none;
+    -webkit-appearance: none;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
     @include text-body;
     @include focus-ring;
+
+    option {
+      background-color: $Surface2;
+      color: $Ink;
+    }
+
+    @supports (appearance: base-select) {
+      &,
+      &::picker(select) {
+        appearance: base-select;
+      }
+
+      align-items: center;
+      padding: 0 38px 0 $Space4;
+
+      &::picker-icon {
+        display: none;
+      }
+
+      &:open + .danger-zone__select-icon {
+        transform: translateY(-50%) rotate(-90deg);
+      }
+
+      &::picker(select) {
+        margin-block: $Space1;
+        padding: $Space1;
+        border: 1px solid $BorderStrong;
+        border-radius: $RadiusCard;
+        background-color: $Surface2;
+        color: $Ink;
+        box-shadow: $ShadowOverlay;
+        @include text-body;
+      }
+
+      option {
+        min-height: 40px;
+        padding: $Space2 $Space3;
+        border-radius: calc(#{$RadiusCard} - 4px);
+        background-color: transparent;
+        color: $Ink;
+        cursor: pointer;
+
+        &:hover,
+        &:focus-visible {
+          background-color: $Surface1;
+        }
+
+        &:checked {
+          background-color: $AccentSoft;
+          color: $AccentInk;
+          font-weight: 700;
+        }
+
+        &::checkmark {
+          color: $AccentInk;
+        }
+      }
+    }
+  }
+
+  &__select-icon {
+    position: absolute;
+    top: 50%;
+    right: 14px;
+    transform: translateY(-50%) rotate(90deg);
+    color: $InkMuted;
+    pointer-events: none;
+    transition: transform $DurFast $EaseOut;
   }
 
   &__outline-btn {

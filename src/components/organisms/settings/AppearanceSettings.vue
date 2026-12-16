@@ -14,7 +14,7 @@
 
     <SettingsRow
       title="Sprite style"
-      description="Choose how shiny sprites render on Dex cards"
+      description="Choose how Pokémon sprites render on Dex cards"
       stacked
     >
       <div class="sprite-grid">
@@ -31,6 +31,17 @@
           <span class="option-card__desc">{{ sprite.description }}</span>
         </button>
       </div>
+    </SettingsRow>
+
+    <SettingsRow
+      title="Sprite colors"
+      description="Show shiny or normal sprites"
+    >
+      <SettingsSegmentedControl
+        :model-value="spriteColor"
+        :options="spriteColorOptions"
+        @update:model-value="handleSpriteColorChange"
+      />
     </SettingsRow>
 
     <SettingsRow
@@ -69,6 +80,7 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useThemeStore } from '@/stores/userPreferences/theme'
 import { useLayoutStore } from '@/stores/userPreferences/layout'
 import { useUserPreferencesStore } from '@/stores/userPreferences/settings'
@@ -91,11 +103,20 @@ const modeOptions: { value: ThemeMode; label: string }[] = THEME_MODES.map((mode
   label: mode.name
 }))
 
+type SpriteColorOption = 'shiny' | 'normal'
+
 const spriteStyleOptions: { value: SpriteType; label: string; description: string }[] = [
   { value: 'home', label: 'HOME 3D', description: 'Clean 3D render' },
   { value: 'artwork', label: 'Artwork', description: 'Official art' },
   { value: 'default', label: 'Pixel', description: 'Classic sprite' }
 ]
+
+const spriteColorOptions: { value: SpriteColorOption; label: string }[] = [
+  { value: 'shiny', label: 'Shiny' },
+  { value: 'normal', label: 'Normal' }
+]
+
+const spriteColor = computed<SpriteColorOption>(() => (userPreferencesStore.showShinySprites ? 'shiny' : 'normal'))
 
 const gridLayoutOptions: { value: GridLayoutType; label: string }[] = [
   { value: 'default', label: '4×4' },
@@ -105,6 +126,10 @@ const gridLayoutOptions: { value: GridLayoutType; label: string }[] = [
 // ******************************
 // METHODS
 // ******************************
+const handleSpriteColorChange = (value: SpriteColorOption) => {
+  userPreferencesStore.setShowShinySprites(value === 'shiny')
+}
+
 const handleToggleDimUncaught = (dimmed: boolean) => {
   userPreferencesStore.setUncaughtCardStyle(dimmed ? 'dimmed' : 'default')
 }

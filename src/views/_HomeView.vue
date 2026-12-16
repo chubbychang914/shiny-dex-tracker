@@ -34,6 +34,7 @@
         :roamer-ids="roamerIds"
         :progress="nationalTotal ? nationalCaught / nationalTotal : 0"
         :sprite-style="userPreferencesStore.spriteStyle"
+        :is-shiny="userPreferencesStore.showShinySprites"
         :mode="themeStore.themeMode"
       />
     </div>
@@ -118,7 +119,7 @@ const isNationalComplete = computed(() => nationalTotal.value > 0 && nationalCau
 // A fresh random handful of your shinies each time Home opens (the garden's cast is fixed while it is shown)
 const roamerIds = getRandomCaughtIds(caughtStore.caughtByGroup, GARDEN_MAX_ROAMERS)
 // Start fetching & decoding sprites right away so they overlap with the lazy three.js chunk load
-preloadSpriteImages(roamerIds, userPreferencesStore.spriteStyle)
+preloadSpriteImages(roamerIds, userPreferencesStore.spriteStyle, userPreferencesStore.showShinySprites)
 
 // Defer mounting the 3D garden until after first paint so Three.js doesn't compete with initial render
 const isGardenMounted = ref(false)

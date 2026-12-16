@@ -32,11 +32,11 @@ const loadImageElement = (url: string): Promise<HTMLImageElement | null> =>
   })
 
 /**
- * Fetch and decode a shiny Pokémon sprite off the main thread, deduplicating concurrent requests and
+ * Fetch and decode a Pokémon sprite off the main thread, deduplicating concurrent requests and
  * keeping a bounded LRU cache of decoded images (falls back to official artwork on 404).
  */
-export const preloadSpriteImage = (id: number, style: SpriteType): Promise<HTMLImageElement | null> => {
-  const key = `${style}:${id}`
+export const preloadSpriteImage = (id: number, style: SpriteType, isShiny = true): Promise<HTMLImageElement | null> => {
+  const key = `${style}:${isShiny ? 'shiny' : 'normal'}:${id}`
   const existing = imageCache.get(key)
   if (existing) {
     touchLru(key, existing)
@@ -45,10 +45,10 @@ export const preloadSpriteImage = (id: number, style: SpriteType): Promise<HTMLI
 
   let pending: Promise<HTMLImageElement | null> | null = null
   pending = (async (): Promise<HTMLImageElement | null> => {
-    const img = await loadImageElement(getPokemonSpriteUrl(id, style))
+    const img = await loadImageElement(getPokemonSpriteUrl(id, style, isShiny))
     if (img) return img
     if (style !== 'artwork') {
-      const fallback = await preloadSpriteImage(id, 'artwork')
+      const fallback = await preloadSpriteImage(id, 'artwork', isShiny)
       if (fallback) return fallback
     }
     if (imageCache.get(key) === pending) {
@@ -62,9 +62,9 @@ export const preloadSpriteImage = (id: number, style: SpriteType): Promise<HTMLI
 }
 
 /** Kick off parallel sprite downloads + decoding for a batch of Pokémon IDs */
-export const preloadSpriteImages = (ids: readonly number[], style: SpriteType): void => {
+export const preloadSpriteImages = (ids: readonly number[], style: SpriteType, isShiny = true): void => {
   for (const id of ids) {
-    void preloadSpriteImage(id, style)
+    void preloadSpriteImage(id, style, isShiny)
   }
 }
 

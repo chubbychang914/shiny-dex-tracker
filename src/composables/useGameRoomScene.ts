@@ -86,6 +86,7 @@ export type GameRoomSceneOptions = {
   /** Start framed in the top stats header band (e.g., deep link to ?view=stats) */
   initialOpen?: boolean
   spriteStyle: SpriteType
+  isShiny?: boolean
   mode: ThemeMode
   /** The row committed to a game (an index into `faces`): on release or an arrow, while it is still sliding there */
   onSelect: (index: number) => void
@@ -235,6 +236,7 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
           createRoamer(root, {
             id,
             spriteStyle: options.spriteStyle,
+            isShiny: options.isShiny,
             size: ROAMER_SIZE,
             phase: idx * 1.9 + i,
             pickPoint: pickRoomRoamPoint,

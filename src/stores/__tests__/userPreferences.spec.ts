@@ -16,10 +16,12 @@ describe('useUserPreferencesStore', () => {
   it('initializes with default preferences and persists changes across reloads', () => {
     const store1 = useUserPreferencesStore()
     expect(store1.spriteStyle).toBe(DEFAULT_USER_PREFERENCES.spriteStyle)
+    expect(store1.showShinySprites).toBe(true)
     expect(store1.uncaughtCardStyle).toBe('dimmed')
     expect(store1.homeStrictDex).toBe(false)
 
     store1.setSpriteStyle('home')
+    store1.setShowShinySprites(false)
     store1.setUncaughtCardStyle('default')
     store1.setShowCardLabels(false)
     store1.setHomeStrictDex(true)
@@ -33,6 +35,7 @@ describe('useUserPreferencesStore', () => {
     setActivePinia(createPinia())
     const store2 = useUserPreferencesStore()
     expect(store2.spriteStyle).toBe('home')
+    expect(store2.showShinySprites).toBe(false)
     expect(store2.uncaughtCardStyle).toBe('default')
     expect(store2.showCardLabels).toBe(false)
     expect(store2.homeStrictDex).toBe(true)
@@ -46,6 +49,7 @@ describe('useUserPreferencesStore', () => {
       USER_PREFERENCES_STORAGE_KEY,
       JSON.stringify({
         spriteStyle: 'showdown',
+        showShinySprites: 'normal',
         uncaughtCardStyle: 'unknown',
         autoSyncToNational: false,
         trainerAvatar: 'mewtwo',
@@ -56,6 +60,7 @@ describe('useUserPreferencesStore', () => {
 
     const store = useUserPreferencesStore()
     expect(store.spriteStyle).toBe('default')
+    expect(store.showShinySprites).toBe(true)
     expect(store.uncaughtCardStyle).toBe('dimmed')
     expect('autoSyncToNational' in store.preferences).toBe(false)
     expect(store.trainerAvatar).toBe('pikachu')

@@ -103,9 +103,13 @@ export const createMeadowTileTexture = (
   return texture
 }
 
-/** A shiny sprite as a texture (pixel styles stay crisp); falls back to official artwork, else null */
-export const loadSpriteTexture = async (id: number, style: SpriteType): Promise<THREE.Texture | null> => {
-  const img = await preloadSpriteImage(id, style)
+/** A Pokémon sprite as a texture (pixel styles stay crisp); falls back to official artwork, else null */
+export const loadSpriteTexture = async (
+  id: number,
+  style: SpriteType,
+  isShiny = true
+): Promise<THREE.Texture | null> => {
+  const img = await preloadSpriteImage(id, style, isShiny)
   if (!img) return null
   const texture = new THREE.Texture(img)
   texture.colorSpace = THREE.SRGBColorSpace
@@ -187,6 +191,7 @@ export const createRoamerShadowParts = (size: number) => {
 export type CreateRoamerOptions = {
   id: number
   spriteStyle: SpriteType
+  isShiny?: boolean
   size: number
   phase: number
   /** A random walkable point in the parent's space */
@@ -258,7 +263,7 @@ export const createRoamer = (parent: THREE.Object3D, options: CreateRoamerOption
   }
   placeRoamer(roamer, 0)
 
-  void loadSpriteTexture(options.id, options.spriteStyle).then((texture) => {
+  void loadSpriteTexture(options.id, options.spriteStyle, options.isShiny ?? true).then((texture) => {
     if (!options.isAlive() || !texture) {
       texture?.dispose()
       return

@@ -13,6 +13,7 @@ export type TrainerAvatarId = 'pikachu' | 'bulbasaur' | 'charmander' | 'squirtle
 
 export type UserPreferences = {
   spriteStyle: SpriteType
+  showShinySprites: boolean
   uncaughtCardStyle: UncaughtCardStyle
   showCardLabels: boolean
   homeStrictDex: boolean

@@ -12,6 +12,7 @@ const HIDEABLE_GAME_GROUPS: readonly DexGroup[] = DEX_GROUPS.filter((g) => g !==
 
 export const DEFAULT_USER_PREFERENCES: UserPreferences = {
   spriteStyle: 'default',
+  showShinySprites: true,
   uncaughtCardStyle: 'dimmed',
   showCardLabels: true,
   homeStrictDex: false,
@@ -59,6 +60,8 @@ const sanitizePreferences = (raw: unknown): UserPreferences => {
 
   return {
     spriteStyle,
+    showShinySprites:
+      typeof input.showShinySprites === 'boolean' ? input.showShinySprites : DEFAULT_USER_PREFERENCES.showShinySprites,
     uncaughtCardStyle,
     showCardLabels:
       typeof input.showCardLabels === 'boolean' ? input.showCardLabels : DEFAULT_USER_PREFERENCES.showCardLabels,
@@ -103,6 +106,7 @@ export const useUserPreferencesStore = defineStore('userPreferences', () => {
   // GETTERS
   // ******************************
   const spriteStyle = computed(() => preferences.value.spriteStyle)
+  const showShinySprites = computed(() => preferences.value.showShinySprites)
   const uncaughtCardStyle = computed(() => preferences.value.uncaughtCardStyle)
   const showCardLabels = computed(() => preferences.value.showCardLabels)
   const homeStrictDex = computed(() => preferences.value.homeStrictDex)
@@ -128,6 +132,10 @@ export const useUserPreferencesStore = defineStore('userPreferences', () => {
 
   const setSpriteStyle = (style: SpriteType) => {
     updatePreferences({ spriteStyle: style })
+  }
+
+  const setShowShinySprites = (value: boolean) => {
+    updatePreferences({ showShinySprites: value })
   }
 
   const setUncaughtCardStyle = (style: UncaughtCardStyle) => {
@@ -164,6 +172,7 @@ export const useUserPreferencesStore = defineStore('userPreferences', () => {
   return {
     preferences,
     spriteStyle,
+    showShinySprites,
     uncaughtCardStyle,
     showCardLabels,
     homeStrictDex,
@@ -173,6 +182,7 @@ export const useUserPreferencesStore = defineStore('userPreferences', () => {
     isGameGroupHidden,
     updatePreferences,
     setSpriteStyle,
+    setShowShinySprites,
     setUncaughtCardStyle,
     setShowCardLabels,
     setHomeStrictDex,

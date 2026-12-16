@@ -192,7 +192,7 @@ const syncImageLoadedState = () => {
 }
 
 watch(
-  () => [props.singlePokemonData.id, userPreferencesStore.spriteStyle] as const,
+  () => [props.singlePokemonData.id, userPreferencesStore.spriteStyle, userPreferencesStore.showShinySprites] as const,
   () => {
     useFallbackArtwork.value = false
   }
@@ -218,7 +218,11 @@ const resolvedSpriteStyle = computed(() => {
 const isPixelSprite = computed(() => resolvedSpriteStyle.value === 'default')
 
 const pokemonCardImage = computed(() => {
-  return getPokemonSpriteUrl(props.singlePokemonData.id, resolvedSpriteStyle.value)
+  return getPokemonSpriteUrl(
+    props.singlePokemonData.id,
+    resolvedSpriteStyle.value,
+    userPreferencesStore.showShinySprites
+  )
 })
 
 watch(pokemonCardImage, () => {

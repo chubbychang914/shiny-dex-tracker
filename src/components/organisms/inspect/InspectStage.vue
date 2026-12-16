@@ -21,6 +21,7 @@ const props = defineProps<{
   focusId: number
   caughtIds: ReadonlySet<number>
   spriteStyle: SpriteType
+  isShiny: boolean
   mode: ThemeMode
   originRect: InspectOriginRect | null
   restFocusY: number
@@ -41,6 +42,7 @@ const { isWebGLSupported, handlePointerDown, handlePointerMove, handlePointerUp,
     focusId: toRef(props, 'focusId'),
     caughtIds: toRef(props, 'caughtIds'),
     spriteStyle: props.spriteStyle,
+    isShiny: props.isShiny,
     mode: props.mode,
     originRect: props.originRect,
     restFocusY: props.restFocusY,

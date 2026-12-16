@@ -56,6 +56,7 @@ export type ShinyGardenOptions = {
   /** Overall shiny progress, 0..1: fills the badge's gold rim */
   progress: Ref<number>
   spriteStyle: SpriteType
+  isShiny?: boolean
   mode: ThemeMode
 }
 
@@ -262,6 +263,7 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
         createRoamer(scene!, {
           id,
           spriteStyle: options.spriteStyle,
+          isShiny: options.isShiny,
           size: ROAMER_SIZE,
           phase: idx * 1.7,
           pickPoint: pickGardenPoint,

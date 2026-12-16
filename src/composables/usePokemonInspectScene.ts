@@ -96,6 +96,7 @@ export type InspectSceneOptions = {
   focusId: Ref<number>
   caughtIds: Ref<ReadonlySet<number>>
   spriteStyle: SpriteType
+  isShiny?: boolean
   mode: ThemeMode
   originRect: InspectOriginRect | null
   /** Where the focused Pokémon rests, as a fraction of the view height (the card covers the rest) */
@@ -258,7 +259,7 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
       // The inspected Pokémon is there from the first frame; its family rises in after the scenery
       if (id !== options.originId) risers.push({ object: group, delay: 0.5 + Math.abs(idx - originIndex) * 0.06 })
 
-      void loadSpriteTexture(id, options.spriteStyle).then((texture) => {
+      void loadSpriteTexture(id, options.spriteStyle, options.isShiny ?? true).then((texture) => {
         if (isDisposed || !texture) {
           texture?.dispose()
           return

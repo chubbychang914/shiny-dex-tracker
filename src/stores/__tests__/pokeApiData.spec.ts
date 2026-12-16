@@ -116,10 +116,14 @@ describe('usePokeApiDataStore & helpers', () => {
     ).toBe('Iron Valiant')
   })
 
-  it('builds deterministic shiny sprite URLs per SpriteType', () => {
+  it('builds deterministic shiny and normal sprite URLs per SpriteType', () => {
     expect(getPokemonSpriteUrl(1025, 'artwork')).toContain('/other/official-artwork/shiny/1025.png')
     expect(getPokemonSpriteUrl(1025, 'home')).toContain('/other/home/shiny/1025.png')
     expect(getPokemonSpriteUrl(25, 'default')).toContain('/shiny/25.png')
+
+    expect(getPokemonSpriteUrl(1025, 'artwork', false)).toMatch(/\/other\/official-artwork\/1025\.png$/)
+    expect(getPokemonSpriteUrl(1025, 'home', false)).toMatch(/\/other\/home\/1025\.png$/)
+    expect(getPokemonSpriteUrl(25, 'default', false)).toMatch(/\/pokemon\/25\.png$/)
   })
 
   it('indexes entries by ID and memoizes getCountedDexEntries across homeStrictDex toggles', () => {

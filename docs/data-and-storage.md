@@ -166,6 +166,7 @@ Managed by `src/stores/userPreferences/settings.ts`:
 ```json
 {
   "spriteStyle": "default",
+  "showShinySprites": true,
   "uncaughtCardStyle": "dimmed",
   "showCardLabels": true,
   "homeStrictDex": false,
@@ -183,11 +184,11 @@ Managed by `src/stores/userPreferences/settings.ts`:
 
 ## 4. Sprite URLs & Offline Cache
 
-Resolved via `getPokemonSpriteUrl(id, spriteType)` (`src/utils/helpers.ts`) under:
+Resolved via `getPokemonSpriteUrl(id, spriteType, isShiny = true)` (`src/utils/helpers.ts`) under:
 `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon`
 
-- `'artwork'` (automatic `@error` fallback in `PokemonCard.vue`): `/other/official-artwork/shiny/${id}.png`
-- `'home'`: `/other/home/shiny/${id}.png`
-- `'default'` (default sprite style): `/shiny/${id}.png`
+- `'artwork'` (automatic `@error` fallback in `PokemonCard.vue`): `/other/official-artwork/shiny/${id}.png` (or `/other/official-artwork/${id}.png` when `isShiny` is `false`)
+- `'home'`: `/other/home/shiny/${id}.png` (or `/other/home/${id}.png` when `isShiny` is `false`)
+- `'default'` (default sprite style): `/shiny/${id}.png` (or `/${id}.png` when `isShiny` is `false`)
 
 Cached offline by Workbox (`CacheFirst`, cache name `pokemon-sprites`, max `3000` entries, 1-year TTL) in `vite.config.ts`.

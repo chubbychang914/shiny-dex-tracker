@@ -59,16 +59,17 @@ export const formatLegacyPokemonName = (
   return formattedName
 }
 
-/** Resolve shiny sprite URL for a given sprite type */
-export const getPokemonSpriteUrl = (id: number, spriteType: SpriteType): string => {
+/** Resolve sprite URL for a given sprite type and shiny/normal variant */
+export const getPokemonSpriteUrl = (id: number, spriteType: SpriteType, isShiny = true): string => {
+  const variant = isShiny ? 'shiny/' : ''
   switch (spriteType) {
     case 'artwork':
-      return `${SPRITE_BASE_URL}/other/official-artwork/shiny/${id}.png`
+      return `${SPRITE_BASE_URL}/other/official-artwork/${variant}${id}.png`
     case 'home':
-      return `${SPRITE_BASE_URL}/other/home/shiny/${id}.png`
+      return `${SPRITE_BASE_URL}/other/home/${variant}${id}.png`
     case 'default':
     default:
-      return `${SPRITE_BASE_URL}/shiny/${id}.png`
+      return `${SPRITE_BASE_URL}/${variant}${id}.png`
   }
 }
 

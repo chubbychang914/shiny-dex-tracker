@@ -177,4 +177,27 @@ describe('PokemonCard', () => {
     await flushPromises()
     expect(caughtStore.isCaught('national', 25)).toBe(true)
   })
+
+  it('switches between shiny and normal sprite URLs and resets artwork fallback when showShinySprites changes', async () => {
+    const prefsStore = useUserPreferencesStore()
+    const wrapper = mount(PokemonCard, {
+      props: { singlePokemonData: pikachu, layoutType: 'default', pokedexName: 'national', dexGroup: 'national' }
+    })
+
+    const sprite = wrapper.find('.pokemon-tile__sprite')
+    expect(sprite.attributes('src')).toContain('/shiny/25.png')
+
+    // Trigger fallback to shiny official artwork
+    await sprite.trigger('error')
+    expect(sprite.attributes('src')).toContain('/other/official-artwork/shiny/25.png')
+
+    // Switching to normal sprites resets fallback back to the active spriteStyle (default)
+    prefsStore.setShowShinySprites(false)
+    await flushPromises()
+    expect(sprite.attributes('src')).toMatch(/\/pokemon\/25\.png$/)
+
+    prefsStore.setShowShinySprites(true)
+    await flushPromises()
+    expect(sprite.attributes('src')).toContain('/shiny/25.png')
+  })
 })

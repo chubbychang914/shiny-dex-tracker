@@ -43,6 +43,7 @@ const props = defineProps<{
   roamerIds: readonly number[]
   progress: number
   spriteStyle: SpriteType
+  isShiny: boolean
   mode: ThemeMode
 }>()
 
@@ -53,6 +54,7 @@ const { isWebGLSupported, isReady, handlePointerDown, handlePointerMove, handleP
   roamerIds: props.roamerIds,
   progress: toRef(props, 'progress'),
   spriteStyle: props.spriteStyle,
+  isShiny: props.isShiny,
   mode: props.mode
 })
 

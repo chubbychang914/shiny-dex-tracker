@@ -15,6 +15,7 @@
         :active="true"
         :stats-open="isStatsOpen"
         :sprite-style="userPreferencesStore.spriteStyle"
+        :is-shiny="userPreferencesStore.showShinySprites"
         :mode="themeStore.themeMode"
         :inert="flipState !== 'front'"
         :aria-hidden="flipState === 'back'"
@@ -144,7 +145,7 @@ const isStatsOpen = computed(() => flipState.value === 'opening' || flipState.va
 // The rooms read colours, sprites and their game list once, so they rebuild when any of them change
 const roomsKey = computed(
   () =>
-    `${themeStore.themeMode}|${userPreferencesStore.spriteStyle}|${visibleGameChapters.value.map((c) => c.game.group).join(',')}`
+    `${themeStore.themeMode}|${userPreferencesStore.spriteStyle}|${userPreferencesStore.showShinySprites}|${visibleGameChapters.value.map((c) => c.game.group).join(',')}`
 )
 
 // ******************************

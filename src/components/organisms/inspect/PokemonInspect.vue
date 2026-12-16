@@ -19,6 +19,7 @@
       :focus-id="focusId"
       :caught-ids="caughtIds"
       :sprite-style="spriteStyle"
+      :is-shiny="showShinySprites"
       :mode="themeStore.themeMode"
       :origin-rect="target.originRect"
       :rest-focus-y="REST_FOCUS_Y"
@@ -32,7 +33,7 @@
       class="inspect__flat"
     >
       <img
-        :src="getPokemonSpriteUrl(focusId, spriteStyle)"
+        :src="getPokemonSpriteUrl(focusId, spriteStyle, showShinySprites)"
         :class="{ 'is-pixel': isPixelStyle }"
         alt=""
       />
@@ -148,7 +149,7 @@
               <img
                 class="evo-list__sprite"
                 :class="{ 'is-pixel': isPixelStyle }"
-                :src="getPokemonSpriteUrl(stage.id, spriteStyle)"
+                :src="getPokemonSpriteUrl(stage.id, spriteStyle, showShinySprites)"
                 alt=""
                 loading="lazy"
               />
@@ -308,6 +309,7 @@ let closeTimer: ReturnType<typeof setTimeout> | null = null
 // ******************************
 const originEntry = computed<PokemonEntry>(() => target!.entry)
 const spriteStyle = computed(() => userPreferencesStore.spriteStyle)
+const showShinySprites = computed(() => userPreferencesStore.showShinySprites)
 const isPixelStyle = computed(() => spriteStyle.value === 'default')
 const useStage = computed(() => !isStageUnsupported.value)
 const familyIds = computed(() => stages.value?.map((stage) => stage.id) ?? null)

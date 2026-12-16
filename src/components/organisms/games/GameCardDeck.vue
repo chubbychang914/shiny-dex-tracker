@@ -37,7 +37,7 @@
             :key="mascotId"
             class="game-card__mascot"
             :class="{ 'is-pixel': isPixelSpriteStyle }"
-            :src="getPokemonSpriteUrl(mascotId, spriteStyle)"
+            :src="getPokemonSpriteUrl(mascotId, spriteStyle, showShinySprites)"
             alt=""
             draggable="false"
           />
@@ -139,6 +139,7 @@ let isProgrammaticScroll = false
 let programmaticTimer: ReturnType<typeof setTimeout> | null = null
 
 const spriteStyle = computed(() => userPreferencesStore.spriteStyle)
+const showShinySprites = computed(() => userPreferencesStore.showShinySprites)
 const isPixelSpriteStyle = computed(() => spriteStyle.value === 'default')
 
 // ******************************

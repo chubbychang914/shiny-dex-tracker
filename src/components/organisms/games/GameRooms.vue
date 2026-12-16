@@ -138,6 +138,7 @@ const props = defineProps<{
   /** True while the rising stats sheet is open: reframes the front room into the top header band */
   statsOpen: boolean
   spriteStyle: SpriteType
+  isShiny: boolean
   mode: ThemeMode
 }>()
 
@@ -180,6 +181,7 @@ const { handlePointerDown, handlePointerMove, handlePointerUp, goTo, goBy, setAc
     initialIndex: props.activeIndex,
     initialOpen: props.statsOpen,
     spriteStyle: props.spriteStyle,
+    isShiny: props.isShiny,
     mode: props.mode,
     onSelect: (index) => emit('update:activeIndex', index),
     onOpen: () => emit('open', props.activeIndex),

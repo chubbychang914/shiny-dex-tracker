@@ -136,4 +136,25 @@ describe('spritePreload', () => {
     void preloadSpriteImage(2, 'default')
     expect(createdImages.length).toBe(before + 1)
   })
+
+  it('caches shiny and normal sprites independently and falls back to normal official artwork', async () => {
+    const shinyPromise = preloadSpriteImage(25, 'home', true)
+    const normalPromise = preloadSpriteImage(25, 'home', false)
+
+    expect(shinyPromise).not.toBe(normalPromise)
+    expect(createdImages).toHaveLength(2)
+    expect(createdImages[0]!.src).toContain('/other/home/shiny/25.png')
+    expect(createdImages[1]!.src).toMatch(/\/other\/home\/25\.png$/)
+
+    createdImages[0]!.onload?.()
+    // Normal home 404 triggers normal official-artwork fallback
+    createdImages[1]!.onerror?.()
+    await Promise.resolve()
+    expect(createdImages).toHaveLength(3)
+    expect(createdImages[2]!.src).toMatch(/\/other\/official-artwork\/25\.png$/)
+
+    createdImages[2]!.onload?.()
+    await expect(shinyPromise).resolves.toBe(createdImages[0])
+    await expect(normalPromise).resolves.toBe(createdImages[2])
+  })
 })

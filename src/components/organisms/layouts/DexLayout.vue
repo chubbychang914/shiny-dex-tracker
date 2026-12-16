@@ -606,6 +606,7 @@ const scheduleAdjacentBoxPreload = () => {
   if (nav.connection?.saveData) return
 
   const style = userPreferencesStore.spriteStyle
+  const isShiny = userPreferencesStore.showShinySprites
   const current = boxIndex.value
   const size = boxSize.value
   const total = totalBoxes.value
@@ -625,7 +626,7 @@ const scheduleAdjacentBoxPreload = () => {
         ids.push(list[i]!.id)
       }
     }
-    if (ids.length > 0) preloadSpriteImages(ids, style)
+    if (ids.length > 0) preloadSpriteImages(ids, style, isShiny)
   }
 
   if (typeof window.requestIdleCallback === 'function') {
@@ -691,9 +692,18 @@ watch(
   }
 )
 
-watch([boxIndex, () => props.pokemonList, () => userPreferencesStore.spriteStyle], scheduleAdjacentBoxPreload, {
-  flush: 'post'
-})
+watch(
+  [
+    boxIndex,
+    () => props.pokemonList,
+    () => userPreferencesStore.spriteStyle,
+    () => userPreferencesStore.showShinySprites
+  ],
+  scheduleAdjacentBoxPreload,
+  {
+    flush: 'post'
+  }
+)
 
 onMounted(() => {
   stageRef.value?.addEventListener('touchmove', handleTouchMove, { passive: false })
