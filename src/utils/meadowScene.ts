@@ -44,7 +44,69 @@ export const buildVoxelTree = (
   return tree
 }
 
-/** Toon-shaded 3D pixel-art Pokémon Center with glowing night windows and Poké Ball roof crest */
+const chamferedPrism = (
+  width: number,
+  depth: number,
+  chamfer: number,
+  height: number,
+  bottomScale = 1
+): THREE.BufferGeometry => {
+  const w = width / 2
+  const d = depth / 2
+  const shape = new THREE.Shape()
+  shape.moveTo(-w + chamfer, -d)
+  shape.lineTo(w - chamfer, -d)
+  shape.lineTo(w, -d + chamfer)
+  shape.lineTo(w, d - chamfer)
+  shape.lineTo(w - chamfer, d)
+  shape.lineTo(-w + chamfer, d)
+  shape.lineTo(-w, d - chamfer)
+  shape.lineTo(-w, -d + chamfer)
+  shape.closePath()
+  const geometry = new THREE.ExtrudeGeometry(shape, { depth: height, bevelEnabled: false })
+  geometry.rotateX(-Math.PI / 2)
+  if (bottomScale !== 1) {
+    const position = geometry.attributes.position!
+    for (let i = 0; i < position.count; i++) {
+      if (position.getY(i) > height / 2) continue
+      position.setX(i, position.getX(i) * bottomScale)
+      position.setZ(i, position.getZ(i) * bottomScale)
+    }
+    geometry.computeVertexNormals()
+  }
+  return geometry
+}
+
+const archPrism = (width: number, topWidth: number, height: number, depth: number): THREE.BufferGeometry => {
+  const w = width / 2
+  const t = topWidth / 2
+  const shape = new THREE.Shape()
+  shape.moveTo(-w, 0)
+  shape.lineTo(w, 0)
+  shape.bezierCurveTo(w, height * 0.62, t + (w - t) * 0.45, height, t, height)
+  shape.lineTo(-t, height)
+  shape.bezierCurveTo(-t - (w - t) * 0.45, height, -w, height * 0.62, -w, 0)
+  const geometry = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 5 })
+  geometry.translate(0, 0, -depth / 2)
+  return geometry
+}
+
+const roofWingPrism = (width: number, height: number, chamfer: number, depth: number): THREE.BufferGeometry => {
+  const w = width / 2
+  const shape = new THREE.Shape()
+  shape.moveTo(-w, 0)
+  shape.lineTo(w, 0)
+  shape.lineTo(w, height - chamfer)
+  shape.lineTo(w - chamfer, height)
+  shape.lineTo(-w + chamfer, height)
+  shape.lineTo(-w, height - chamfer)
+  shape.closePath()
+  const geometry = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false })
+  geometry.translate(0, 0, -depth / 2)
+  return geometry
+}
+
+/** Toon-shaded 3D pixel-art Pokémon Center shaped like PixelPokemonCenter.vue, with glowing night windows */
 export const buildPokemonCenter = (
   gradientMap: THREE.Texture,
   textures: PokemonCenterTextureSet,
@@ -53,7 +115,8 @@ export const buildPokemonCenter = (
   const palette = getPokemonCenterPalette(mode)
   const isDark = mode === 'dark'
   const toon = (params: THREE.MeshToonMaterialParameters) => new THREE.MeshToonMaterial({ gradientMap, ...params })
-  const wallCap = toon({ color: palette.wallShade })
+  const plinth = toon({ color: palette.wallShade })
+  const wall = toon({ color: palette.wall })
   const frontWall = toon({
     map: textures.frontWall,
     emissiveMap: textures.frontEmissive,
@@ -66,32 +129,65 @@ export const buildPokemonCenter = (
     emissive: 0xffffff,
     emissiveIntensity: isDark ? 0.9 : 0
   })
-  const canopyFront = toon({ map: textures.canopyFront })
-  const canopySide = toon({ map: textures.canopySide })
-  const canopySolid = toon({ color: palette.canopy })
-  const domeFront = toon({ map: textures.domeFront })
-  const domeTop = toon({ map: textures.domeTop })
-  // A Poké Ball crest is always Poké Ball red (README: ball-trim never changes)
-  const crestTop = toon({ color: readToken('ball-trim', palette.crestRed) })
-  const crestBand = toon({ color: palette.crestWhite })
+  const canopy = toon({ color: palette.canopy })
+  const roof = toon({ map: textures.roofRibs })
   const seam = toon({ color: palette.outline })
+  // A Poké Ball crest is always Poké Ball red (README: ball-trim never changes)
+  const crestRed = toon({ color: readToken('ball-trim', palette.crestRed) })
+  const crestWhite = toon({ color: palette.crestWhite })
 
   const center = new THREE.Group()
-  addBox(center, [5.4, 0.36, 3.2], [0, 0.18, 0], wallCap)
-  addBox(center, [5, 2.08, 2.8], [0, 1.4, 0], [sideWall, sideWall, wallCap, wallCap, frontWall, sideWall])
-  addBox(
-    center,
-    [5.54, 0.62, 3.36],
-    [0, 2.75, 0],
-    [canopySide, canopySide, canopySolid, canopySolid, canopyFront, canopySide]
-  )
-  addBox(center, [1.5, 0.38, 0.24], [0, 3.16, 1.56], canopySolid)
-  addBox(center, [0.92, 0.2, 0.12], [0, 2.94, 1.74], crestTop)
-  addBox(center, [0.92, 0.18, 0.12], [0, 2.66, 1.74], crestBand)
-  addBox(center, [0.96, 0.1, 0.14], [0, 2.8, 1.75], seam)
-  const dome = [domeFront, domeFront, domeTop, domeTop, domeFront, domeFront]
-  addBox(center, [4.9, 0.48, 2.84], [0, 3.3, 0], dome)
-  addBox(center, [3.5, 0.44, 2.14], [0, 3.74, 0], dome)
+  const place = (geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number) => {
+    const mesh = new THREE.Mesh(geometry, material)
+    mesh.position.set(x, y, z)
+    center.add(mesh)
+    return mesh
+  }
+
+  const wallWidth = 5
+  const wallDepth = 2.8
+  const wallChamfer = 0.45
+  const wallBase = 0.2
+  const wallHeight = 1.85
+  const wallMid = wallBase + wallHeight / 2
+  place(chamferedPrism(5.3, 3.1, 0.6, wallBase), plinth, 0, 0, 0)
+  place(chamferedPrism(wallWidth, wallDepth, wallChamfer, wallHeight), wall, 0, wallBase, 0)
+  place(new THREE.PlaneGeometry(wallWidth - wallChamfer * 2, wallHeight), frontWall, 0, wallMid, wallDepth / 2 + 0.006)
+  const sideWidth = wallDepth - wallChamfer * 2
+  const sideOffset = wallWidth / 2 + 0.006
+  place(new THREE.PlaneGeometry(sideWidth, wallHeight), sideWall, -sideOffset, wallMid, 0).rotation.y = -Math.PI / 2
+  place(new THREE.PlaneGeometry(sideWidth, wallHeight), sideWall, sideOffset, wallMid, 0).rotation.y = Math.PI / 2
+  place(new THREE.PlaneGeometry(sideWidth, wallHeight), sideWall, 0, wallMid, -wallDepth / 2 - 0.006).rotation.y =
+    Math.PI
+
+  const eaveBase = 2
+  const eaveHeight = 0.42
+  const seamTop = eaveBase + eaveHeight + 0.06
+  place(chamferedPrism(5.7, 3.5, 0.7, eaveHeight, 0.9), canopy, 0, eaveBase, 0)
+  place(chamferedPrism(5.74, 3.54, 0.7, 0.06), seam, 0, eaveBase + eaveHeight, 0)
+
+  const roofDepth = 3.1
+  const wingHeight = 1.05
+  place(roofWingPrism(5.5, wingHeight, 0.5, roofDepth), roof, 0, seamTop, 0)
+  place(archPrism(2.9, 0.9, 0.55, roofDepth), roof, 0, seamTop + wingHeight, 0)
+
+  const bandHeight = 0.5
+  const hoodBase = seamTop + bandHeight + 0.05
+  place(chamferedPrism(4.3, 0.9, 0.25, bandHeight), canopy, 0, seamTop, 1.4)
+  place(new THREE.BoxGeometry(3.04, 0.05, 0.62), seam, 0, hoodBase - 0.025, 1.5)
+  place(archPrism(3, 1, 0.42, 0.6), canopy, 0, hoodBase, 1.5)
+
+  const crestY = eaveBase + eaveHeight + 0.03
+  const disc = (radius: number, material: THREE.Material, z: number) => {
+    const geometry = new THREE.CylinderGeometry(radius, radius, 0.06, 20)
+    geometry.rotateX(Math.PI / 2)
+    place(geometry, material, 0, crestY, z)
+  }
+  disc(0.52, seam, 1.88)
+  disc(0.46, crestWhite, 1.92)
+  disc(0.3, crestRed, 1.96)
+  disc(0.2, seam, 1.98)
+  disc(0.14, crestWhite, 2.01)
   return center
 }
 

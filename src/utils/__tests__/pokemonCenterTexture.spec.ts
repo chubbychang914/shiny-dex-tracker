@@ -1,10 +1,9 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import * as THREE from 'three'
 import {
-  createCenterCanopyFrontCanvas,
-  createCenterDomeFrontCanvas,
   createCenterFrontEmissiveCanvas,
   createCenterFrontWallCanvas,
+  createCenterRoofRibCanvas,
   createCobbleTileCanvas,
   createCobbleTileTexture,
   createGrassTileTexture,
@@ -40,10 +39,9 @@ describe('pokemonCenterTexture', () => {
   })
 
   it('creates pixel canvases with expected dimensions even when 2D context is null', () => {
-    expect(createCenterFrontWallCanvas('dark')).toMatchObject({ width: 64, height: 28 })
-    expect(createCenterFrontEmissiveCanvas('dark')).toMatchObject({ width: 64, height: 28 })
-    expect(createCenterCanopyFrontCanvas('dark')).toMatchObject({ width: 64, height: 12 })
-    expect(createCenterDomeFrontCanvas('dark')).toMatchObject({ width: 64, height: 20 })
+    expect(createCenterFrontWallCanvas('dark')).toMatchObject({ width: 50, height: 22 })
+    expect(createCenterFrontEmissiveCanvas('dark')).toMatchObject({ width: 50, height: 22 })
+    expect(createCenterRoofRibCanvas('dark')).toMatchObject({ width: 8, height: 1 })
     expect(createPixelTreeFoliageCanvas('dark')).toMatchObject({ width: 16, height: 16 })
   })
 
@@ -58,7 +56,7 @@ describe('pokemonCenterTexture', () => {
 
   it('configures NearestFilter and sRGB colorSpace on texture set and disposes cleanly', () => {
     const textures = createPokemonCenterTextureSet('dark')
-    const sample = [textures.frontWall, textures.canopyFront, textures.domeFront, textures.treeFoliage]
+    const sample = [textures.frontWall, textures.roofRibs, textures.treeFoliage]
 
     for (const tex of sample) {
       expect(tex.magFilter).toBe(THREE.NearestFilter)
