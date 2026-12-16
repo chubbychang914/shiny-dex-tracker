@@ -40,7 +40,7 @@
       v-if="!roamerIds.length"
       class="home-garden__prompt"
     >
-      Catch your first shiny and it moves into town.
+      Catch your first shiny and it moves into the meadow.
     </p>
   </div>
 </template>
@@ -55,7 +55,6 @@ import type { SpriteType, ThemeMode } from '@/types'
 const props = withDefaults(
   defineProps<{
     roamerIds: readonly number[]
-    progress: number
     caught?: number
     total?: number
     percent?: number
@@ -81,7 +80,6 @@ const containerRef = ref<HTMLElement | null>(null)
 const { isWebGLSupported, isReady, handlePointerDown, handlePointerMove, handlePointerUp } = useShinyGardenScene({
   containerRef,
   roamerIds: props.roamerIds,
-  progress: toRef(props, 'progress'),
   spriteStyle: props.spriteStyle,
   isShiny: props.isShiny,
   mode: props.mode,
@@ -91,8 +89,8 @@ const { isWebGLSupported, isReady, handlePointerDown, handlePointerMove, handleP
 
 const stageLabel = computed(() => {
   const count = props.roamerIds.length
-  const who = count ? `${count} of your shiny Pokémon roam` : 'An empty town square waits'
-  return `${who} around a Pokémon Center ringed by a golden progress border that is ${Math.round(props.progress * 100)}% filled. Drag to rotate, pinch to zoom, or tap a shiny to inspect.`
+  const who = count ? `${count} of your shiny Pokémon roam` : 'An empty meadow island waits'
+  return `${who} around a Pokémon Center on a pale stone courtyard enclosed by a low split-rail fence with a front Poké Ball gate. Drag to rotate, pinch to zoom, or tap a shiny to inspect.`
 })
 </script>
 

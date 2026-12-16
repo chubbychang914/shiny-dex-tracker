@@ -7,7 +7,6 @@
       <HomeGarden
         v-if="isGardenMounted"
         :roamer-ids="roamerIds"
-        :progress="nationalTotal ? nationalCaught / nationalTotal : 0"
         :caught="nationalCaught"
         :total="nationalTotal"
         :percent="nationalPercent"

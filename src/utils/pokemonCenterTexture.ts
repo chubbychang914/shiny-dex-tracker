@@ -148,6 +148,18 @@ export const toPixelTexture = (canvas: HTMLCanvasElement): THREE.CanvasTexture =
   return texture
 }
 
+/**
+ * A pixel texture that stays steady when it shrinks or tilts away: still nearest (crisp) up close, but mipmapped
+ * and anisotropic from afar, so floor tiles don't sparkle while the camera moves.
+ */
+export const steadyPixelTexture = <T extends THREE.Texture>(texture: T): T => {
+  texture.minFilter = THREE.LinearMipmapLinearFilter
+  texture.generateMipmaps = true
+  texture.anisotropy = 4
+  texture.needsUpdate = true
+  return texture
+}
+
 /** Front facade (64×28): eaves shade, dark outline trim, sliding glass door, and P.C sign */
 export const createCenterFrontWallCanvas = (mode: ThemeMode): HTMLCanvasElement => {
   const { canvas, ctx } = createPixelCanvas(64, 28)
@@ -423,6 +435,91 @@ export const createPixelGrassCanvas = (mode: ThemeMode): HTMLCanvasElement => {
 /** A repeating pixel grass texture (drawn synchronously, so 3D grass never flashes flat) */
 export const createGrassTileTexture = (mode: ThemeMode): THREE.CanvasTexture => {
   const texture = toPixelTexture(createPixelGrassCanvas(mode))
+  texture.wrapS = THREE.RepeatWrapping
+  texture.wrapT = THREE.RepeatWrapping
+  return texture
+}
+
+const LUSH_GRASS_PALETTES: Record<ThemeMode, { base: string; tuft: string; hi: string; dotA: string; dotB: string }> = {
+  dark: {
+    base: '#3b8740',
+    tuft: '#2a632f',
+    hi: '#5aa852',
+    dotA: '#78a898',
+    dotB: '#f5c451'
+  },
+  light: {
+    base: '#5aa84f',
+    tuft: '#3e823b',
+    hi: '#7ec968',
+    dotA: '#f2c6d2',
+    dotB: '#fff1a8'
+  }
+}
+
+/** Vibrant meadow turf tile (32×32) for the Home shiny garden island */
+export const createLushGrassCanvas = (mode: ThemeMode): HTMLCanvasElement => {
+  const { canvas, ctx } = createPixelCanvas(32, 32)
+  if (!ctx) return canvas
+  const g = LUSH_GRASS_PALETTES[mode]
+
+  fillPixel(ctx, 0, 0, 32, 32, g.base)
+  // Paint soft dappled highlights cleanly over base
+  ctx.globalAlpha = 0.24
+  fillPixel(ctx, 2, 2, 10, 8, g.hi)
+  fillPixel(ctx, 18, 17, 10, 8, g.hi)
+  ctx.globalAlpha = 1
+
+  const tufts: [number, number][] = [
+    [5, 6],
+    [22, 21],
+    [14, 13],
+    [27, 3]
+  ]
+  for (const [x, y] of tufts) {
+    fillPixel(ctx, x, y + 1, 1, 2, g.tuft)
+    fillPixel(ctx, x + 2, y, 1, 3, g.tuft)
+    fillPixel(ctx, x + 4, y + 1, 1, 2, g.tuft)
+  }
+  fillPixel(ctx, 7, 6, 1, 1, g.hi)
+  fillPixel(ctx, 24, 21, 1, 1, g.hi)
+  fillPixel(ctx, 9, 25, 2, 1, g.hi)
+  fillPixel(ctx, 19, 4, 1, 1, g.hi)
+  fillPixel(ctx, 15, 3, 1, 1, g.dotA)
+  fillPixel(ctx, 3, 26, 1, 1, g.dotB)
+  fillPixel(ctx, 29, 14, 1, 1, g.dotA)
+  return canvas
+}
+
+/** Repeating mipmapped lush grass texture for the Home shiny garden */
+export const createLushGrassTileTexture = (mode: ThemeMode): THREE.CanvasTexture => {
+  const texture = steadyPixelTexture(toPixelTexture(createLushGrassCanvas(mode)))
+  texture.wrapS = THREE.RepeatWrapping
+  texture.wrapT = THREE.RepeatWrapping
+  return texture
+}
+
+/** A small pixel cobble tile (16×16) shared by stone rooms and the Home showcase */
+export const createCobbleTileCanvas = (base: THREE.Color): HTMLCanvasElement => {
+  const { canvas, ctx } = createPixelCanvas(16, 16)
+  if (!ctx) return canvas
+  ctx.fillStyle = `#${base.clone().multiplyScalar(0.78).getHexString()}`
+  ctx.fillRect(0, 0, 16, 16)
+  ctx.fillStyle = `#${base.getHexString()}`
+  const stones: [number, number, number, number][] = [
+    [1, 1, 6, 5],
+    [9, 1, 6, 4],
+    [1, 8, 4, 7],
+    [7, 7, 8, 4],
+    [7, 12, 8, 3]
+  ]
+  stones.forEach(([x, y, w, h]) => ctx.fillRect(x, y, w, h))
+  return canvas
+}
+
+/** A repeating mipmapped cobblestone texture for 3D stone floors */
+export const createCobbleTileTexture = (base: THREE.Color): THREE.CanvasTexture => {
+  const texture = steadyPixelTexture(toPixelTexture(createCobbleTileCanvas(base)))
   texture.wrapS = THREE.RepeatWrapping
   texture.wrapT = THREE.RepeatWrapping
   return texture

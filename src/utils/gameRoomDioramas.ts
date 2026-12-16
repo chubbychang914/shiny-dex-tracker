@@ -4,7 +4,15 @@ import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js'
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js'
 import { addBox, buildVoxelTree, readToken } from '@/utils/meadowScene'
-import { createGrassTileTexture, toPixelTexture, type TreeTextureSet } from '@/utils/pokemonCenterTexture'
+import {
+  createCobbleTileTexture,
+  createGrassTileTexture,
+  steadyPixelTexture,
+  toPixelTexture,
+  type TreeTextureSet
+} from '@/utils/pokemonCenterTexture'
+
+export { steadyPixelTexture }
 import { ROOM_SIZE, SLAB_HEIGHT, WALL_HEIGHT, WALL_THICKNESS } from '@/utils/gameRoomRow'
 import type { DexGroup, ThemeMode } from '@/types'
 
@@ -76,44 +84,6 @@ const glow = (gradientMap: THREE.Texture, color: THREE.Color, intensity = 0.7) =
 
 const woodColor = (tokenReader: (name: string, fallback: string) => string) =>
   tokenColor('meadow-trunk', '#6b4a32', tokenReader)
-
-/**
- * A pixel texture that stays steady when it shrinks or tilts away: still nearest (crisp) up close, but mipmapped
- * and anisotropic from afar, so floor tiles don't sparkle while the drum turns.
- */
-export const steadyPixelTexture = <T extends THREE.Texture>(texture: T): T => {
-  texture.minFilter = THREE.LinearMipmapLinearFilter
-  texture.generateMipmaps = true
-  texture.anisotropy = 4
-  texture.needsUpdate = true
-  return texture
-}
-
-/** A small pixel cobble tile for stone floors */
-const createCobbleTexture = (base: THREE.Color): THREE.CanvasTexture => {
-  const canvas = document.createElement('canvas')
-  canvas.width = 16
-  canvas.height = 16
-  const c = canvas.getContext('2d')
-  if (c) {
-    c.imageSmoothingEnabled = false
-    c.fillStyle = `#${base.clone().multiplyScalar(0.78).getHexString()}`
-    c.fillRect(0, 0, 16, 16)
-    c.fillStyle = `#${base.getHexString()}`
-    const stones: [number, number, number, number][] = [
-      [1, 1, 6, 5],
-      [9, 1, 6, 4],
-      [1, 8, 4, 7],
-      [7, 7, 8, 4],
-      [7, 12, 8, 3]
-    ]
-    stones.forEach(([x, y, w, h]) => c.fillRect(x, y, w, h))
-  }
-  const texture = steadyPixelTexture(toPixelTexture(canvas))
-  texture.wrapS = THREE.RepeatWrapping
-  texture.wrapT = THREE.RepeatWrapping
-  return texture
-}
 
 // ******************************
 // BACKDROPS: a low-res painted flat per game, seen through the window (sky above, the game's skyline below)
@@ -402,7 +372,7 @@ const buildRoomShell = (
     floorMaterial = toon(gradientMap, { map: grass })
   } else {
     const stone = tokenColor('meadow-wall-shade', '#acc2bb', ctx.readToken).lerp(gameColor, 0.22)
-    floorMaterial = toon(gradientMap, { map: createCobbleTexture(stone) })
+    floorMaterial = toon(gradientMap, { map: createCobbleTileTexture(stone) })
   }
   const floorGeometry = new THREE.PlaneGeometry(ROOM_SIZE, ROOM_SIZE)
   // World-sized UVs, so the tiles keep their size whatever the room's size

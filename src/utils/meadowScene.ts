@@ -331,13 +331,26 @@ export const createRoamer = (parent: THREE.Object3D, options: CreateRoamerOption
 
 const toGoal = new THREE.Vector3()
 
-/** Walk towards the goal with little hops, rest a moment there, then pick a new goal */
+const segmentClosestDistanceToOrigin = (ax: number, az: number, bx: number, bz: number): number => {
+  const dx = bx - ax
+  const dz = bz - az
+  const lenSq = dx * dx + dz * dz
+  if (lenSq <= 1e-12) return Math.hypot(ax, az)
+  const t = Math.min(1, Math.max(0, -(ax * dx + az * dz) / lenSq))
+  return Math.hypot(ax + t * dx, az + t * dz)
+}
+
+/**
+ * Walk towards the goal with little hops, rest a moment there, then pick a new goal.
+ * When `minRadius > 0`, steer along a polar arc around the central circle and clamp radially so nothing clips inside.
+ */
 export const stepRoamer = (
   roamer: Roamer,
   delta: number,
   elapsed: number,
   speed: number,
-  pickPoint: () => RoamPoint
+  pickPoint: () => RoamPoint,
+  minRadius = 0
 ) => {
   if (roamer.appearProgress < 0) return
   stepRoamerAppear(roamer, delta)
@@ -354,6 +367,42 @@ export const stepRoamer = (
     roamer.restSeconds = 1 + Math.random() * 2.5
     return
   }
-  roamer.position.addScaledVector(toGoal.normalize(), Math.min(distance, speed * delta))
+
+  const stepLen = Math.min(distance, speed * delta)
+  if (
+    minRadius > 0 &&
+    segmentClosestDistanceToOrigin(roamer.position.x, roamer.position.z, roamer.goal.x, roamer.goal.z) < minRadius
+  ) {
+    const curR = Math.max(minRadius, Math.hypot(roamer.position.x, roamer.position.z))
+    const goalR = Math.max(minRadius, Math.hypot(roamer.goal.x, roamer.goal.z))
+    const curAngle = Math.atan2(roamer.position.z, roamer.position.x)
+    const goalAngle = Math.atan2(roamer.goal.z, roamer.goal.x)
+    let deltaAngle = Math.atan2(Math.sin(goalAngle - curAngle), Math.cos(goalAngle - curAngle))
+    if (Math.abs(Math.abs(deltaAngle) - Math.PI) < 1e-4) {
+      deltaAngle = Math.sin(roamer.phase) >= 0 ? Math.PI : -Math.PI
+    }
+    const absDelta = Math.abs(deltaAngle)
+    const angularStep = Math.min(absDelta, stepLen / curR)
+    const nextAngle = curAngle + Math.sign(deltaAngle || 1) * angularStep
+    const frac = absDelta > 1e-6 ? Math.min(1, angularStep / absDelta) : 1
+    const nextR = Math.max(minRadius, curR + (goalR - curR) * frac)
+    roamer.position.set(Math.cos(nextAngle) * nextR, 0, Math.sin(nextAngle) * nextR)
+  } else {
+    roamer.position.addScaledVector(toGoal.normalize(), stepLen)
+  }
+
+  if (minRadius > 0) {
+    const radius = Math.hypot(roamer.position.x, roamer.position.z)
+    if (radius < minRadius) {
+      if (radius <= 1e-6) {
+        roamer.position.set(minRadius, 0, 0)
+      } else {
+        const scale = minRadius / radius
+        roamer.position.x *= scale
+        roamer.position.z *= scale
+      }
+    }
+  }
+
   placeRoamer(roamer, Math.abs(Math.sin(elapsed * 9 + roamer.phase)) * 0.1)
 }

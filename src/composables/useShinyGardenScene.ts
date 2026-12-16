@@ -4,10 +4,12 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { GARDEN_MAX_ROAMERS } from '@/constants/referenceData'
 import { isWebGLAvailable, prefersReducedMotion } from '@/utils/helpers'
 import {
-  createGrassTileTexture,
+  createCobbleTileTexture,
+  createLushGrassTileTexture,
   createPokemonCenterTextureSet,
   createToonGradientMap,
   getPokemonCenterPalette,
+  type PokemonCenterPalette,
   type PokemonCenterTextureSet
 } from '@/utils/pokemonCenterTexture'
 import {
@@ -16,6 +18,7 @@ import {
   createRoamerShadowParts,
   disposeObjectTree,
   disposeRenderer,
+  placeRoamer,
   readToken,
   revealRoamer,
   stepRoamer,
@@ -28,17 +31,24 @@ import type { SpriteType, ThemeMode } from '@/types'
 // ******************************
 // CONSTANTS & PURE HELPERS
 // ******************************
-export const ISLAND_RADIUS = 7.4
-/** Walkable meadow ring clear of the central cobblestone courtyard & Pokémon Center */
-export const ROAM_MIN_RADIUS = 2.85
-export const ROAM_MAX_RADIUS = ISLAND_RADIUS - 0.75
-const COURTYARD_RADIUS = 2.35
-const RING_RADIUS = 2.48
-const ROAMER_SIZE = 1.55
+export const ISLAND_RADIUS = 8.0
+export const CURB_OUTER_RADIUS = ISLAND_RADIUS + 0.38
+/** Walkable meadow ring clear of the central courtyard & Pokémon Center */
+export const ROAM_MIN_RADIUS = 3.5
+export const ROAM_MAX_RADIUS = ISLAND_RADIUS - 1.55
+export const FENCE_RADIUS = 7.35
+export const FENCE_POST_COUNT = 20
+export const GATE_ANGLE = Math.PI / 2
+const COURTYARD_RADIUS = 2.65
+const CENTER_SCALE = 0.66
+const ROAMER_SIZE = 1.85
+export const ROAMER_MIN_SPACING = 2.0
 const ROAM_SPEED = 0.65
+const FOV = 36
 const MIN_DIST = 15
-const MAX_DIST = 30
-const INITIAL_DIST = 24.5
+const MAX_DIST = 32
+const INITIAL_DIST = 23.8
+const MAX_HORIZONTAL_FILL = 0.955
 const INITIAL_YAW = 0.22
 const PITCH = 0.56
 const TAP_MAX_MOVE_PX = 8
@@ -46,7 +56,34 @@ const TAP_INSPECT_DELAY_MS = 180
 const TAP_HOP_SECONDS = 0.42
 const SPARKLE_LIFE_SECONDS = 0.44
 
-/** A point on the town square's walkable meadow ring, from two numbers in [0, 1) */
+export type FencePostSpec = {
+  x: number
+  z: number
+  angle: number
+  isGatePillar: boolean
+}
+
+export type FenceSegmentSpec = {
+  start: FencePostSpec
+  end: FencePostSpec
+  midX: number
+  midZ: number
+  length: number
+  rotationY: number
+}
+
+export type FenceLayout = {
+  posts: FencePostSpec[]
+  segments: FenceSegmentSpec[]
+  gate: {
+    leftPillar: FencePostSpec
+    rightPillar: FencePostSpec
+    span: number
+    angle: number
+  }
+}
+
+/** A point on the town square's walkable ring, from two numbers in [0, 1) */
 export const pickRoamPoint = (u: number, v: number): { x: number; z: number } => {
   const angle = u * Math.PI * 2
   // sqrt spreads points evenly over the ring's area instead of bunching near the courtyard
@@ -56,20 +93,126 @@ export const pickRoamPoint = (u: number, v: number): { x: number; z: number } =>
   return { x: Math.cos(angle) * radius, z: Math.sin(angle) * radius }
 }
 
-/** The courtyard's gold rim covers this much of a full turn */
-export const badgeArc = (progress: number): number => Math.PI * 2 * Math.min(1, Math.max(0, progress))
+/** Circular fence posts, connecting bays, and front gate pillars around the meadow perimeter */
+export const getFenceLayout = (): FenceLayout => {
+  const posts: FencePostSpec[] = []
+  for (let i = 0; i < FENCE_POST_COUNT; i++) {
+    const angle = GATE_ANGLE + ((i + 0.5) / FENCE_POST_COUNT) * Math.PI * 2
+    posts.push({
+      x: Math.cos(angle) * FENCE_RADIUS,
+      z: Math.sin(angle) * FENCE_RADIUS,
+      angle,
+      isGatePillar: i === 0 || i === FENCE_POST_COUNT - 1
+    })
+  }
+
+  const segments: FenceSegmentSpec[] = []
+  for (let i = 0; i < posts.length - 1; i++) {
+    const start = posts[i]!
+    const end = posts[i + 1]!
+    const dx = end.x - start.x
+    const dz = end.z - start.z
+    segments.push({
+      start,
+      end,
+      midX: (start.x + end.x) * 0.5,
+      midZ: (start.z + end.z) * 0.5,
+      length: Math.hypot(dx, dz),
+      rotationY: Math.atan2(-dz, dx)
+    })
+  }
+
+  const leftPillar = posts[0]!
+  const rightPillar = posts[posts.length - 1]!
+  const span = Math.hypot(rightPillar.x - leftPillar.x, rightPillar.z - leftPillar.z)
+
+  return {
+    posts,
+    segments,
+    gate: { leftPillar, rightPillar, span, angle: GATE_ANGLE }
+  }
+}
+
+/** Keep a ground position inside the walkable meadow ring */
+export const clampToRoamRing = (pos: { x: number; z: number }): void => {
+  const radius = Math.hypot(pos.x, pos.z)
+  if (radius <= 1e-6) {
+    pos.x = ROAM_MIN_RADIUS
+    pos.z = 0
+    return
+  }
+  if (radius < ROAM_MIN_RADIUS || radius > ROAM_MAX_RADIUS) {
+    const clamped = Math.min(ROAM_MAX_RADIUS, Math.max(ROAM_MIN_RADIUS, radius))
+    const scale = clamped / radius
+    pos.x *= scale
+    pos.z *= scale
+  }
+}
+
+/** Push overlapping roamers apart in-place while keeping every position inside the walkable ring */
+export const separateRoamers = (
+  positions: { x: number; z: number }[],
+  minSpacing = ROAMER_MIN_SPACING,
+  iterations = 8
+): void => {
+  const minSpacingSq = minSpacing * minSpacing
+  for (let iter = 0; iter < iterations; iter++) {
+    let anyOverlap = false
+    for (let i = 0; i < positions.length; i++) {
+      const a = positions[i]!
+      for (let j = i + 1; j < positions.length; j++) {
+        const b = positions[j]!
+        const dx = b.x - a.x
+        const dz = b.z - a.z
+        const distSq = dx * dx + dz * dz
+        if (distSq >= minSpacingSq) continue
+
+        anyOverlap = true
+        let nx: number
+        let nz: number
+        let overlap: number
+        if (distSq <= 1e-12) {
+          const angle = i * 2.39996 + j
+          nx = Math.cos(angle)
+          nz = Math.sin(angle)
+          overlap = minSpacing
+        } else {
+          const dist = Math.sqrt(distSq)
+          nx = dx / dist
+          nz = dz / dist
+          overlap = minSpacing - dist
+        }
+
+        const halfPush = overlap * 0.5
+        a.x -= nx * halfPush
+        a.z -= nz * halfPush
+        b.x += nx * halfPush
+        b.z += nz * halfPush
+        clampToRoamRing(a)
+        clampToRoamRing(b)
+      }
+    }
+    if (!anyOverlap) break
+  }
+}
 
 export const clampGardenDistance = (distance: number): number => Math.min(MAX_DIST, Math.max(MIN_DIST, distance))
+
+/** Fit the outer curb within narrow/square viewports so the island never clips horizontally */
+export const fitGardenDistance = (aspect: number): number => {
+  const safeAspect = Math.max(0.5, aspect)
+  const tanHalfFov = Math.tan(THREE.MathUtils.degToRad(FOV / 2))
+  const minHorizDist = CURB_OUTER_RADIUS / (MAX_HORIZONTAL_FILL * safeAspect * tanHalfFov * 1.02)
+  return clampGardenDistance(Math.max(INITIAL_DIST, minHorizDist))
+}
 
 // ******************************
 // TYPES
 // ******************************
 export type ShinyGardenOptions = {
   containerRef: Ref<HTMLElement | null>
-  /** Caught shinies to roam the town square (at most GARDEN_MAX_ROAMERS); fixed for the life of the scene */
+  /** Caught shinies to roam the meadow (at most GARDEN_MAX_ROAMERS); fixed for the life of the scene */
   roamerIds: readonly number[]
-  /** Overall shiny progress, 0..1: fills the courtyard's gold rim */
-  progress: Ref<number>
   spriteStyle: SpriteType
   isShiny?: boolean
   mode: ThemeMode
@@ -83,6 +226,15 @@ type SparkleParticle = {
   mesh: THREE.Mesh
   velocity: THREE.Vector3
   life: number
+}
+
+type AmbientMote = {
+  mesh: THREE.Mesh
+  angle: number
+  radius: number
+  baseY: number
+  speed: number
+  phase: number
 }
 
 // ******************************
@@ -103,9 +255,10 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
   let centerTextures: PokemonCenterTextureSet | null = null
   let grassTexture: THREE.CanvasTexture | null = null
   let roamerParts: ReturnType<typeof createRoamerShadowParts> | null = null
-  let rim: THREE.Mesh<THREE.TorusGeometry, THREE.MeshToonMaterial> | null = null
   let sparkleGeo: THREE.BoxGeometry | null = null
   let sparkleMat: THREE.MeshBasicMaterial | null = null
+  let moteGeo: THREE.BoxGeometry | null = null
+  let moteMat: THREE.MeshBasicMaterial | null = null
   let hd2d: Hd2dPipeline | null = null
   let readyFallbackTimer: ReturnType<typeof setTimeout> | null = null
   let pickTimer: ReturnType<typeof setTimeout> | null = null
@@ -113,14 +266,17 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
   let isOnScreen = true
 
   const roamers: Roamer[] = []
+  const roamerPositions: THREE.Vector3[] = []
   const boostUntil = new Map<Roamer, number>()
   const pendingReveals: { roamer: Roamer; texture: THREE.Texture }[] = []
   const sparkles: SparkleParticle[] = []
+  const motes: AmbientMote[] = []
 
   let yaw = INITIAL_YAW
   let targetYaw = INITIAL_YAW
   let dist = INITIAL_DIST
   let targetDist = INITIAL_DIST
+  let hasUserZoomed = false
   const pointers = new Map<number, { x: number; y: number }>()
   let pinchStartDistance = 0
   let pinchStartDist = 0
@@ -153,185 +309,295 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
     return parts[0]!
   }
 
-  /** Flat grounded circular meadow base framed by a beveled stone curb (no hanging earth cone) */
-  const buildTownBase = (gradientMap: THREE.Texture, grass: THREE.CanvasTexture) => {
-    const base = new THREE.Group()
-    const palette = getPokemonCenterPalette(options.mode)
-    grass.repeat.set(9, 9)
+  const courtyardStoneColor = (): THREE.Color => new THREE.Color(options.mode === 'dark' ? '#d6dcd0' : '#efe5d1')
 
-    const sideMaterial = toonOf(gradientMap, { color: palette.treeMid })
-    const turf = new THREE.Mesh(new THREE.CylinderGeometry(ISLAND_RADIUS, ISLAND_RADIUS, 0.28, 48), [
-      sideMaterial,
+  /** Lush circular pixel-grass island framed by an earthy dirt cutaway rim */
+  const buildTownBase = (gradientMap: THREE.Texture, grass: THREE.CanvasTexture, palette: PokemonCenterPalette) => {
+    const base = new THREE.Group()
+    grass.repeat.set(ISLAND_RADIUS, ISLAND_RADIUS)
+
+    const overhangColor = options.mode === 'dark' ? '#2a632f' : '#3e823b'
+    const grassSideMat = toonOf(gradientMap, { color: overhangColor })
+    const turf = new THREE.Mesh(new THREE.CylinderGeometry(ISLAND_RADIUS, ISLAND_RADIUS + 0.08, 0.16, 48), [
+      grassSideMat,
       toonOf(gradientMap, { map: grass }),
-      sideMaterial
+      grassSideMat
     ])
-    turf.position.y = -0.14
+    turf.position.y = -0.08
     base.add(turf)
 
-    const curb = new THREE.Mesh(
-      new THREE.CylinderGeometry(ISLAND_RADIUS + 0.24, ISLAND_RADIUS + 0.34, 0.26, 48),
-      toonOf(gradientMap, { color: palette.wallDeep })
+    const dirtRim = new THREE.Mesh(
+      new THREE.CylinderGeometry(ISLAND_RADIUS + 0.04, CURB_OUTER_RADIUS, 0.42, 48),
+      toonOf(gradientMap, { color: palette.trunk })
     )
-    curb.position.y = -0.15
-    base.add(curb)
+    dirtRim.position.y = -0.35
+    base.add(dirtRim)
+
+    const soilLip = new THREE.Mesh(
+      new THREE.CylinderGeometry(CURB_OUTER_RADIUS - 0.02, CURB_OUTER_RADIUS - 0.16, 0.12, 48),
+      toonOf(gradientMap, { color: palette.trunkDark })
+    )
+    soilLip.position.y = -0.6
+    base.add(soilLip)
 
     return base
   }
 
-  /** Cobblestone courtyard, glowing gold progress ring and compact 3D Pokémon Center in the middle */
-  const buildCourtyard = (gradientMap: THREE.Texture, textures: PokemonCenterTextureSet) => {
+  /** Warm pale stone courtyard dais and compact 3D Pokémon Center in the middle */
+  const buildCourtyard = (gradientMap: THREE.Texture, textures: PokemonCenterTextureSet, daisColor: THREE.Color) => {
     const group = new THREE.Group()
-    const palette = getPokemonCenterPalette(options.mode)
 
-    const plaza = new THREE.Mesh(
-      new THREE.CylinderGeometry(COURTYARD_RADIUS, COURTYARD_RADIUS + 0.03, 0.04, 36),
-      toonOf(gradientMap, { color: palette.stone })
-    )
-    plaza.position.y = 0.02
+    const daisTexture = createCobbleTileTexture(daisColor)
+    daisTexture.repeat.set(COURTYARD_RADIUS * 2, COURTYARD_RADIUS * 2)
+    const daisSideMat = toonOf(gradientMap, {
+      color: daisColor.clone().multiplyScalar(options.mode === 'dark' ? 0.72 : 0.76)
+    })
+    const daisTopMat = toonOf(gradientMap, { map: daisTexture })
+    const plaza = new THREE.Mesh(new THREE.CylinderGeometry(COURTYARD_RADIUS, COURTYARD_RADIUS + 0.04, 0.05, 40), [
+      daisSideMat,
+      daisTopMat,
+      daisSideMat
+    ])
+    plaza.position.y = 0.025
     group.add(plaza)
 
-    const track = new THREE.Mesh(
-      new THREE.TorusGeometry(RING_RADIUS, 0.055, 6, 64),
-      toonOf(gradientMap, { color: palette.wallShade })
-    )
-    track.rotation.x = Math.PI / 2
-    track.position.y = 0.025
-    group.add(track)
-
-    // Rx(+90°) maps local (sin θ, -cos θ, 0) to (sin θ, 0, -cos θ): starts at 12 o'clock (-Z) and sweeps clockwise
-    const rimHolder = new THREE.Group()
-    rimHolder.rotation.x = Math.PI / 2
-    rimHolder.position.y = 0.04
-    const shiny = readToken('shiny', '#f5c451')
-    rim = new THREE.Mesh(
-      new THREE.TorusGeometry(RING_RADIUS, 0.095, 8, 64, Math.max(0.001, badgeArc(options.progress.value))),
-      toonOf(gradientMap, { color: shiny, emissive: shiny, emissiveIntensity: 0.55 })
-    )
-    rim.rotation.z = -Math.PI / 2
-    rimHolder.add(rim)
-    group.add(rimHolder)
-
     const center = buildPokemonCenter(gradientMap, textures, options.mode)
-    center.scale.setScalar(0.56)
-    center.position.set(0, 0.03, -0.12)
+    center.scale.setScalar(CENTER_SCALE)
+    center.position.set(0, 0.05, -0.14)
     castShadows(center)
     group.add(center)
 
     return group
   }
 
-  /** Low-profile town square details: radiating stepping stones, flower beds, benches and street lamps */
-  const buildTownSquareProps = (gradientMap: THREE.Texture, textures: PokemonCenterTextureSet) => {
-    const props = new THREE.Group()
-    const palette = getPokemonCenterPalette(options.mode)
-    const foliageMat = toonOf(gradientMap, { map: textures.treeFoliage })
-    const woodMat = toonOf(gradientMap, { color: palette.trunk })
-    const stoneMat = toonOf(gradientMap, { color: palette.stone })
-    const outlineMat = toonOf(gradientMap, { color: palette.outline })
+  /** Low cream-white Day Care split-rail fence with open double ranch gate and Poké Ball finials */
+  const buildGardenFence = (gradientMap: THREE.Texture, palette: PokemonCenterPalette): THREE.Group => {
+    const fenceGroup = new THREE.Group()
+    const isDark = options.mode === 'dark'
 
-    // Stepping-stone paths leading from the front sliding door and courtyard sides
+    const railColor = isDark ? '#d9d4c7' : '#f4efe3'
+    const trimColor = isDark ? '#a8a293' : '#cfc6b4'
+    const darkColor = isDark ? '#24332e' : '#364540'
+    const ballRedColor = readToken('ball-trim', palette.crestRed)
+
+    const railGeos: THREE.BufferGeometry[] = []
+    const trimGeos: THREE.BufferGeometry[] = []
+    const darkGeos: THREE.BufferGeometry[] = []
+    const ballRedGeos: THREE.BufferGeometry[] = []
+
+    const layout = getFenceLayout()
+
+    for (const post of layout.posts) {
+      if (post.isGatePillar) continue
+      const shaft = new THREE.BoxGeometry(0.18, 0.64, 0.18)
+      shaft.rotateY(-post.angle)
+      shaft.translate(post.x, 0.32, post.z)
+      railGeos.push(shaft)
+
+      const cap = new THREE.BoxGeometry(0.22, 0.06, 0.22)
+      cap.rotateY(-post.angle)
+      cap.translate(post.x, 0.67, post.z)
+      trimGeos.push(cap)
+    }
+
+    for (const seg of layout.segments) {
+      for (const railY of [0.23, 0.49]) {
+        const rail = new THREE.BoxGeometry(seg.length, 0.085, 0.07)
+        rail.rotateY(seg.rotationY)
+        rail.translate(seg.midX, railY, seg.midZ)
+        railGeos.push(rail)
+      }
+    }
+
+    for (const pillar of [layout.gate.leftPillar, layout.gate.rightPillar]) {
+      const plinth = new THREE.BoxGeometry(0.36, 0.12, 0.36)
+      plinth.translate(pillar.x, 0.06, pillar.z)
+      trimGeos.push(plinth)
+
+      const shaft = new THREE.BoxGeometry(0.26, 0.84, 0.26)
+      shaft.translate(pillar.x, 0.54, pillar.z)
+      railGeos.push(shaft)
+
+      const cap = new THREE.BoxGeometry(0.32, 0.07, 0.32)
+      cap.translate(pillar.x, 0.995, pillar.z)
+      trimGeos.push(cap)
+
+      // Miniature Poké Ball finial atop each gate pillar
+      const lowerHalf = new THREE.BoxGeometry(0.24, 0.09, 0.24)
+      lowerHalf.translate(pillar.x, 1.075, pillar.z)
+      railGeos.push(lowerHalf)
+
+      const centerBand = new THREE.BoxGeometry(0.26, 0.05, 0.26)
+      centerBand.translate(pillar.x, 1.145, pillar.z)
+      darkGeos.push(centerBand)
+
+      const upperHalf = new THREE.BoxGeometry(0.24, 0.09, 0.24)
+      upperHalf.translate(pillar.x, 1.215, pillar.z)
+      ballRedGeos.push(upperHalf)
+
+      const buttonPip = new THREE.BoxGeometry(0.08, 0.08, 0.04)
+      buttonPip.translate(pillar.x, 1.145, pillar.z + 0.13)
+      railGeos.push(buttonPip)
+    }
+
+    const hingeInset = 0.13
+    const leafWidth = 1.0
+
+    const addGateLeaf = (side: -1 | 1) => {
+      const pillar = side < 0 ? layout.gate.leftPillar : layout.gate.rightPillar
+      const hingeX = pillar.x - side * hingeInset
+      const hingeZ = pillar.z
+      const dir = -side
+
+      const placeLocal = (
+        geo: THREE.BufferGeometry,
+        lx: number,
+        ly: number,
+        lz: number,
+        bucket: THREE.BufferGeometry[]
+      ) => {
+        geo.translate(hingeX + lx * dir, ly, hingeZ + lz)
+        bucket.push(geo)
+      }
+
+      placeLocal(new THREE.BoxGeometry(0.09, 0.66, 0.08), 0.045, 0.41, 0, railGeos)
+      placeLocal(new THREE.BoxGeometry(0.09, 0.78, 0.08), leafWidth - 0.045, 0.47, 0, railGeos)
+      placeLocal(new THREE.BoxGeometry(leafWidth - 0.08, 0.085, 0.07), leafWidth * 0.5, 0.22, 0, railGeos)
+      placeLocal(new THREE.BoxGeometry(leafWidth - 0.08, 0.085, 0.07), leafWidth * 0.5, 0.64, 0, railGeos)
+
+      const brace = new THREE.BoxGeometry(0.84, 0.07, 0.055)
+      brace.rotateZ(dir * 0.44)
+      placeLocal(brace, leafWidth * 0.5, 0.43, 0.005, trimGeos)
+
+      for (const strapY of [0.22, 0.64]) {
+        placeLocal(new THREE.BoxGeometry(0.16, 0.05, 0.1), 0.07, strapY, 0, darkGeos)
+      }
+      placeLocal(new THREE.BoxGeometry(0.06, 0.1, 0.11), leafWidth - 0.09, 0.48, 0, darkGeos)
+    }
+
+    addGateLeaf(-1)
+    addGateLeaf(1)
+
+    const addMergedBucket = (geos: THREE.BufferGeometry[], color: THREE.ColorRepresentation) => {
+      if (!geos.length) return
+      const mesh = new THREE.Mesh(mergeNormalized(geos), toonOf(gradientMap, { color }))
+      mesh.castShadow = true
+      mesh.receiveShadow = true
+      fenceGroup.add(mesh)
+    }
+
+    addMergedBucket(railGeos, railColor)
+    addMergedBucket(trimGeos, trimColor)
+    addMergedBucket(darkGeos, darkColor)
+    addMergedBucket(ballRedGeos, ballRedColor)
+
+    return fenceGroup
+  }
+
+  /** Nature props: front stepping-stone walkway through the gate and wildflower tufts inside the fence */
+  const buildMeadowProps = (gradientMap: THREE.Texture, palette: PokemonCenterPalette, daisColor: THREE.Color) => {
+    const props = new THREE.Group()
+    const stoneMat = toonOf(gradientMap, { color: daisColor })
+
+    // Stepping stones leading from the Pokémon Center courtyard out through the front gate
     const stones: [number, number, number, number][] = [
-      [-0.22, 2.85, 0.72, 0.44],
-      [-0.18, 3.65, 0.64, 0.4],
-      [-0.24, 4.45, 0.68, 0.42],
-      [-0.15, 5.25, 0.56, 0.36],
-      [-3.05, 0.05, 0.52, 0.44],
-      [3.05, 0.05, 0.52, 0.44],
-      [0, -3.05, 0.56, 0.42]
+      [-0.12, 3.38, 0.78, 0.46],
+      [0.06, 4.2, 0.72, 0.44],
+      [-0.08, 5.02, 0.76, 0.46],
+      [0.05, 5.84, 0.74, 0.44],
+      [0.0, 6.64, 0.84, 0.46],
+      [0.0, 7.3, 1.12, 0.44]
     ]
     const stoneGeos = stones.map(([x, z, w, d]) => {
       const geo = new THREE.BoxGeometry(w, 0.045, d)
       geo.translate(x, 0.0225, z)
       return geo
     })
-    props.add(new THREE.Mesh(mergeNormalized(stoneGeos), stoneMat))
+    const steppingStones = new THREE.Mesh(mergeNormalized(stoneGeos), stoneMat)
+    steppingStones.receiveShadow = true
+    props.add(steppingStones)
 
-    // Four low pixel flower beds / trimmed hedges tucked near the outer curb
-    const bedAngles = [0.65, -0.65, 2.45, -2.45]
-    const hedgeGeos: THREE.BufferGeometry[] = []
+    // Wildflower tufts tucked neatly inside the fence perimeter away from the front gate
+    const flowerSpots: [number, number][] = [
+      [-5.6, -3.8],
+      [-4.4, 5.2],
+      [2.4, -6.3],
+      [4.4, 5.2],
+      [6.55, -1.6],
+      [-6.55, 1.4]
+    ]
     const flowerByColor = new Map<string, THREE.BufferGeometry[]>()
     const flowerPalette = ['#ff9494', '#f5c451', '#7fe6dc', palette.grassDotA]
-
-    bedAngles.forEach((angle, idx) => {
-      const r = 6.55
-      const bx = Math.cos(angle) * r
-      const bz = Math.sin(angle) * r
-      const hedge = new THREE.BoxGeometry(1.1, 0.28, 0.65)
-      hedge.rotateY(-angle + Math.PI / 2)
-      hedge.translate(bx, 0.14, bz)
-      hedgeGeos.push(hedge)
-
-      for (const offset of [-0.3, 0, 0.3]) {
-        const tx = bx - Math.sin(angle) * offset
-        const tz = bz + Math.cos(angle) * offset
-        const bloom = new THREE.BoxGeometry(0.16, 0.12, 0.16)
-        bloom.translate(tx, 0.34, tz)
-        const color = flowerPalette[(idx + (offset > 0 ? 1 : 0)) % flowerPalette.length]!
+    flowerSpots.forEach(([fx, fz], idx) => {
+      const offsets: [number, number][] = [
+        [0, 0],
+        [0.24, -0.14]
+      ]
+      offsets.forEach(([ox, oz], sub) => {
+        const bloom = new THREE.BoxGeometry(0.18, 0.1, 0.18)
+        bloom.translate(fx + ox, 0.05, fz + oz)
+        const color = flowerPalette[(idx + sub) % flowerPalette.length]!
         const bucket = flowerByColor.get(color) ?? []
         bucket.push(bloom)
         flowerByColor.set(color, bucket)
-      }
+      })
     })
-    props.add(new THREE.Mesh(mergeNormalized(hedgeGeos), foliageMat))
     for (const [color, geos] of flowerByColor.entries()) {
-      props.add(new THREE.Mesh(mergeNormalized(geos), toonOf(gradientMap, { color })))
+      const tuft = new THREE.Mesh(mergeNormalized(geos), toonOf(gradientMap, { color }))
+      tuft.castShadow = true
+      tuft.receiveShadow = true
+      props.add(tuft)
     }
-
-    // Two tiny wooden park benches facing inward on the left and right edges
-    const benchGeos: THREE.BufferGeometry[] = []
-    for (const side of [-1, 1]) {
-      const bx = side * 6.35
-      const seat = new THREE.BoxGeometry(0.42, 0.12, 1.15)
-      seat.translate(bx, 0.24, 0)
-      const back = new THREE.BoxGeometry(0.1, 0.26, 1.15)
-      back.translate(bx + side * 0.16, 0.38, 0)
-      const legFront = new THREE.BoxGeometry(0.32, 0.18, 0.12)
-      legFront.translate(bx, 0.09, 0.42)
-      const legBack = new THREE.BoxGeometry(0.32, 0.18, 0.12)
-      legBack.translate(bx, 0.09, -0.42)
-      benchGeos.push(seat, back, legFront, legBack)
-    }
-    props.add(new THREE.Mesh(mergeNormalized(benchGeos), woodMat))
-
-    // Three slim pixel street lamps spaced around the outer curb
-    const lampAngles = [-2.05, -1.05, 0.95]
-    const lampPostGeos: THREE.BufferGeometry[] = []
-    const lampHeadGeos: THREE.BufferGeometry[] = []
-    for (const angle of lampAngles) {
-      const lx = Math.cos(angle) * 6.85
-      const lz = Math.sin(angle) * 6.85
-      const post = new THREE.BoxGeometry(0.1, 1.25, 0.1)
-      post.translate(lx, 0.625, lz)
-      const cap = new THREE.BoxGeometry(0.24, 0.08, 0.24)
-      cap.translate(lx, 1.46, lz)
-      lampPostGeos.push(post, cap)
-
-      const lantern = new THREE.BoxGeometry(0.18, 0.2, 0.18)
-      lantern.translate(lx, 1.32, lz)
-      lampHeadGeos.push(lantern)
-    }
-    props.add(new THREE.Mesh(mergeNormalized(lampPostGeos), outlineMat))
-    props.add(
-      new THREE.Mesh(
-        mergeNormalized(lampHeadGeos),
-        toonOf(gradientMap, {
-          color: palette.window,
-          emissive: palette.emissiveWarm,
-          emissiveIntensity: palette.windowGlow ? 0.95 : 0
-        })
-      )
-    )
 
     return props
   }
 
-  const updateRim = () => {
-    if (!rim) return
-    rim.geometry.dispose()
-    rim.geometry = new THREE.TorusGeometry(RING_RADIUS, 0.095, 8, 64, Math.max(0.001, badgeArc(options.progress.value)))
+  const buildAmbientMotes = (palette: PokemonCenterPalette) => {
+    if (!scene || isReducedMotion) return
+    moteGeo = new THREE.BoxGeometry(0.09, 0.09, 0.09)
+    moteMat = new THREE.MeshBasicMaterial({
+      color: options.mode === 'dark' ? palette.emissiveBright : palette.grassDotA
+    })
+    for (let i = 0; i < 7; i++) {
+      const mesh = new THREE.Mesh(moteGeo, moteMat)
+      const angle = (i / 7) * Math.PI * 2
+      const radius = 2.4 + (i % 4) * 1.35
+      const baseY = 0.75 + (i % 3) * 0.55
+      mesh.position.set(Math.cos(angle) * radius, baseY, Math.sin(angle) * radius)
+      scene.add(mesh)
+      motes.push({
+        mesh,
+        angle,
+        radius,
+        baseY,
+        speed: 0.16 + (i % 3) * 0.07,
+        phase: i * 1.3
+      })
+    }
   }
 
-  const pickGardenPoint = () => pickRoamPoint(Math.random(), Math.random())
+  const pickGardenPoint = () => {
+    const minSpacingSq = ROAMER_MIN_SPACING * ROAMER_MIN_SPACING
+    let bestPoint = pickRoamPoint(Math.random(), Math.random())
+    let bestMinDistSq = -1
+
+    for (let attempt = 0; attempt < 16; attempt++) {
+      const candidate = attempt === 0 ? bestPoint : pickRoamPoint(Math.random(), Math.random())
+      let minDistSq = Infinity
+      for (const other of roamers) {
+        const dPosSq = (candidate.x - other.position.x) ** 2 + (candidate.z - other.position.z) ** 2
+        const dGoalSq = (candidate.x - other.goal.x) ** 2 + (candidate.z - other.goal.z) ** 2
+        if (dPosSq < minDistSq) minDistSq = dPosSq
+        if (dGoalSq < minDistSq) minDistSq = dGoalSq
+      }
+      if (minDistSq >= minSpacingSq) return candidate
+      if (minDistSq > bestMinDistSq) {
+        bestMinDistSq = minDistSq
+        bestPoint = candidate
+      }
+    }
+    return bestPoint
+  }
 
   const flushPendingReveals = (limit: number) => {
     let uploaded = 0
@@ -366,7 +632,12 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
       })
       roamer.sprite.userData.pokemonId = id
       roamers.push(roamer)
+      roamerPositions.push(roamer.position)
     })
+    separateRoamers(roamerPositions, ROAMER_MIN_SPACING, 16)
+    for (const roamer of roamers) {
+      placeRoamer(roamer, 0)
+    }
   }
 
   const spawnSparkleBurst = (origin: THREE.Vector3) => {
@@ -444,8 +715,12 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
     renderer.domElement.addEventListener('webglcontextlost', handleContextLost)
     container.appendChild(renderer.domElement)
 
+    const initialDist = fitGardenDistance(width / height)
+    dist = initialDist
+    targetDist = initialDist
+
     scene = new THREE.Scene()
-    camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 90)
+    camera = new THREE.PerspectiveCamera(FOV, width / height, 0.1, 90)
     // HD-2D (README): tilt-shift lens and warm grade; the canvas is see-through, so no bloom or vignette
     hd2d = createHd2dPipeline(renderer, scene, camera, {
       width,
@@ -457,20 +732,23 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
     addHd2dLights(renderer, scene, options.mode, ISLAND_RADIUS + 1.5)
 
     const gradientMap = createToonGradientMap()
+    const palette = getPokemonCenterPalette(options.mode)
     centerTextures = createPokemonCenterTextureSet(options.mode)
-    grassTexture = createGrassTileTexture(options.mode)
+    grassTexture = createLushGrassTileTexture(options.mode)
+    const daisColor = courtyardStoneColor()
 
-    const townBase = buildTownBase(gradientMap, grassTexture)
-    const courtyard = buildCourtyard(gradientMap, centerTextures)
-    const townProps = buildTownSquareProps(gradientMap, centerTextures)
+    const townBase = buildTownBase(gradientMap, grassTexture, palette)
+    const courtyard = buildCourtyard(gradientMap, centerTextures, daisColor)
+    const gardenFence = buildGardenFence(gradientMap, palette)
+    const meadowProps = buildMeadowProps(gradientMap, palette, daisColor)
 
     castShadows(townBase)
     courtyard.traverse((obj) => {
       if ((obj as THREE.Mesh).isMesh) obj.receiveShadow = true
     })
-    castShadows(townProps)
 
-    scene.add(townBase, courtyard, townProps)
+    scene.add(townBase, courtyard, gardenFence, meadowProps)
+    buildAmbientMotes(palette)
     buildRoamers()
 
     timer = new THREE.Timer()
@@ -496,6 +774,10 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
         camera.updateProjectionMatrix()
         renderer.setSize(w, h)
         hd2d?.setSize(w, h)
+        if (!hasUserZoomed) {
+          targetDist = fitGardenDistance(w / h)
+          if (isReducedMotion) dist = targetDist
+        }
       })
       resizeObserver.observe(container)
     }
@@ -532,7 +814,27 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
 
     if (!isReducedMotion) {
       for (const roamer of roamers) {
-        stepRoamer(roamer, delta, elapsed, ROAM_SPEED, pickGardenPoint)
+        stepRoamer(roamer, delta, elapsed, ROAM_SPEED, pickGardenPoint, ROAM_MIN_RADIUS)
+      }
+      separateRoamers(roamerPositions)
+      const clearGoalDistSq = (ROAMER_MIN_SPACING * 0.9) ** 2
+      for (const roamer of roamers) {
+        if (roamer.restSeconds <= 0) {
+          for (const other of roamers) {
+            if (other === roamer) continue
+            const dx = roamer.goal.x - other.position.x
+            const dz = roamer.goal.z - other.position.z
+            if (dx * dx + dz * dz < clearGoalDistSq) {
+              const next = pickGardenPoint()
+              roamer.goal.set(next.x, 0, next.z)
+              break
+            }
+          }
+        }
+        roamer.sprite.position.x = roamer.position.x
+        roamer.sprite.position.z = roamer.position.z
+        roamer.shadow.position.x = roamer.position.x
+        roamer.shadow.position.z = roamer.position.z
         const boostEnd = boostUntil.get(roamer)
         if (boostEnd !== undefined) {
           const remaining = boostEnd - elapsed
@@ -542,6 +844,17 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
             const hopOffset = Math.sin((remaining / TAP_HOP_SECONDS) * Math.PI) * 0.65
             roamer.sprite.position.y += hopOffset
           }
+        }
+      }
+      const isDark = options.mode === 'dark'
+      for (const mote of motes) {
+        const a = mote.angle + elapsed * mote.speed
+        const y = mote.baseY + Math.sin(elapsed * 1.6 + mote.phase) * 0.22
+        mote.mesh.position.set(Math.cos(a) * mote.radius, y, Math.sin(a) * mote.radius)
+        if (isDark) {
+          mote.mesh.scale.setScalar(Math.max(0.2, 0.65 + 0.45 * Math.sin(elapsed * 2.8 + mote.phase)))
+        } else {
+          mote.mesh.rotation.set(elapsed * 0.9 + mote.phase, elapsed * 1.2, 0)
         }
       }
       for (let i = sparkles.length - 1; i >= 0; i--) {
@@ -611,6 +924,7 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
       tapMaxMove = Math.max(tapMaxMove, Math.hypot(event.clientX - tapStart.x, event.clientY - tapStart.y))
     }
     if (pointers.size === 2 && pinchStartDistance > 0) {
+      hasUserZoomed = true
       targetDist = clampGardenDistance((pinchStartDist * pinchStartDistance) / Math.max(1, pinchSpan()))
     } else if (pointers.size === 1) {
       targetYaw -= dx * 0.01
@@ -689,6 +1003,14 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
     sparkleGeo = null
     sparkleMat?.dispose()
     sparkleMat = null
+    for (const mote of motes) {
+      mote.mesh.removeFromParent()
+    }
+    motes.length = 0
+    moteGeo?.dispose()
+    moteGeo = null
+    moteMat?.dispose()
+    moteMat = null
     boostUntil.clear()
 
     document.removeEventListener('visibilitychange', syncLoop)
@@ -709,16 +1031,11 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
       disposeRenderer(renderer)
     }
     roamers.length = 0
+    roamerPositions.length = 0
     renderer = null
     scene = null
     camera = null
-    rim = null
   }
-
-  watch(options.progress, () => {
-    updateRim()
-    if (isReducedMotion) renderFrame()
-  })
 
   if (options.paused) {
     watch(options.paused, syncLoop)

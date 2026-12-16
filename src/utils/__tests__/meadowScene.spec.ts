@@ -102,4 +102,55 @@ describe('meadowScene roamers', () => {
     parts.geometry.dispose()
     parts.material.dispose()
   })
+
+  it('steers roamers around the inaccessible central mini-circle when minRadius is set', () => {
+    vi.spyOn(spritePreload, 'preloadSpriteImage').mockReturnValue(new Promise(() => {}))
+    const parent = new THREE.Group()
+    const parts = createRoamerShadowParts(1.5)
+    const minRadius = 3.5
+
+    for (const [start, goal] of [
+      [
+        { x: -4, z: 0 },
+        { x: 4, z: 0 }
+      ],
+      [
+        { x: -3.5, z: 0 },
+        { x: 3.5, z: 0.2 }
+      ]
+    ] as const) {
+      const roamer = createRoamer(parent, {
+        id: 25,
+        spriteStyle: 'default',
+        size: 1.5,
+        phase: 0.4,
+        pickPoint: () => start,
+        shadowParts: parts,
+        isAlive: () => true
+      })
+      const tex = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1)
+      revealRoamer(roamer, tex, true)
+      roamer.restSeconds = 0
+      roamer.position.set(start.x, 0, start.z)
+      roamer.goal.set(goal.x, 0, goal.z)
+
+      let reached = false
+      for (let i = 0; i < 600; i++) {
+        stepRoamer(roamer, 0.05, i * 0.05, 0.65, () => goal, minRadius)
+        const radius = Math.hypot(roamer.position.x, roamer.position.z)
+        expect(radius).toBeGreaterThanOrEqual(minRadius - 1e-6)
+        if (Math.hypot(roamer.position.x - goal.x, roamer.position.z - goal.z) < 0.1) {
+          reached = true
+          break
+        }
+      }
+      expect(reached).toBe(true)
+      tex.dispose()
+    }
+
+    parts.placeholderTexture.dispose()
+    parts.spriteGeometry.dispose()
+    parts.geometry.dispose()
+    parts.material.dispose()
+  })
 })

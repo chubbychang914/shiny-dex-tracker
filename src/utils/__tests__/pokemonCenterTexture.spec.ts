@@ -5,7 +5,11 @@ import {
   createCenterDomeFrontCanvas,
   createCenterFrontEmissiveCanvas,
   createCenterFrontWallCanvas,
+  createCobbleTileCanvas,
+  createCobbleTileTexture,
   createGrassTileTexture,
+  createLushGrassCanvas,
+  createLushGrassTileTexture,
   createPixelGrassCanvas,
   createPixelTreeFoliageCanvas,
   createPokemonCenterTextureSet,
@@ -96,6 +100,37 @@ describe('pokemonCenterTexture', () => {
       expect(grass.wrapT).toBe(THREE.RepeatWrapping)
       expect(grass.colorSpace).toBe(THREE.SRGBColorSpace)
       expect(() => grass.dispose()).not.toThrow()
+    }
+  })
+
+  it('creates repeating mipmapped 16×16 cobblestone textures for stone floors', () => {
+    const base = new THREE.Color('#7eaca2')
+    expect(createCobbleTileCanvas(base)).toMatchObject({ width: 16, height: 16 })
+
+    const cobble = createCobbleTileTexture(base)
+    expect(cobble.magFilter).toBe(THREE.NearestFilter)
+    expect(cobble.minFilter).toBe(THREE.LinearMipmapLinearFilter)
+    expect(cobble.generateMipmaps).toBe(true)
+    expect(cobble.anisotropy).toBe(4)
+    expect(cobble.wrapS).toBe(THREE.RepeatWrapping)
+    expect(cobble.wrapT).toBe(THREE.RepeatWrapping)
+    expect(cobble.colorSpace).toBe(THREE.SRGBColorSpace)
+    expect(() => cobble.dispose()).not.toThrow()
+  })
+
+  it('creates repeating mipmapped 32×32 lush grass textures for dark and light modes', () => {
+    for (const mode of ['dark', 'light'] as const) {
+      expect(createLushGrassCanvas(mode)).toMatchObject({ width: 32, height: 32 })
+
+      const tex = createLushGrassTileTexture(mode)
+      expect(tex.magFilter).toBe(THREE.NearestFilter)
+      expect(tex.minFilter).toBe(THREE.LinearMipmapLinearFilter)
+      expect(tex.generateMipmaps).toBe(true)
+      expect(tex.anisotropy).toBe(4)
+      expect(tex.wrapS).toBe(THREE.RepeatWrapping)
+      expect(tex.wrapT).toBe(THREE.RepeatWrapping)
+      expect(tex.colorSpace).toBe(THREE.SRGBColorSpace)
+      expect(() => tex.dispose()).not.toThrow()
     }
   })
 })
