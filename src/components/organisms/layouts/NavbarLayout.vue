@@ -205,7 +205,11 @@ const navigateToGames = () => {
 // Stats → game cards: step back through history when the stats entry was pushed from the cards
 const leaveGameStats = () => {
   const back = router.options.history.state?.back
-  if (typeof back === 'string' && back.startsWith('/game-dex') && !back.includes('view=stats')) {
+  if (
+    typeof back === 'string' &&
+    (back === '/game-dex' || back.startsWith('/game-dex?')) &&
+    !back.includes('view=stats')
+  ) {
     router.back()
     return
   }

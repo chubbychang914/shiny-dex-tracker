@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
+  headerBandTarget,
   isRoomVisible,
   isSpringAtRest,
   nearestSlot,
+  neighborRoomSlot,
   pickRoomPoint,
   ROOM_SIZE,
   ROOM_WALK,
@@ -12,6 +14,7 @@ import {
   rowAxis,
   snapSlot,
   springStep,
+  STATS_HEADER_RATIO,
   wrapIndex,
   type SpringState
 } from '@/utils/gameRoomRow'
@@ -86,5 +89,28 @@ describe('gameRoomRow', () => {
     }
     expect(ROOM_WALK.maxX).toBeGreaterThan(ROOM_WALK.minX)
     expect(ROOM_WALK.maxZ).toBeGreaterThan(ROOM_WALK.minZ)
+  })
+
+  it('frames the active room cleanly in the top header band above the sheet', () => {
+    // Mobile: stage height is smaller than full view height because room-info + jump-pills sit below
+    const mobile = headerBandTarget(720, 480, STATS_HEADER_RATIO)
+    const mobileBottomNdc = 1 - (2 * 720 * STATS_HEADER_RATIO) / 480
+    expect(mobile.centerY - mobile.maxHalfY).toBeGreaterThan(mobileBottomNdc)
+    expect(mobile.centerY + mobile.maxHalfY).toBeLessThan(1)
+
+    // Desktop: taller view, room-info + jump-pills take smaller share
+    const desktop = headerBandTarget(720, 560, STATS_HEADER_RATIO)
+    const desktopBottomNdc = 1 - (2 * 720 * STATS_HEADER_RATIO) / 560
+    expect(desktop.centerY - desktop.maxHalfY).toBeGreaterThan(desktopBottomNdc)
+    expect(desktop.centerY + desktop.maxHalfY).toBeLessThan(1)
+  })
+
+  it('keeps the active room anchored while spreading neighbours outward as stats open', () => {
+    expect(neighborRoomSlot(2, 2, 2, 0)).toBe(2)
+    expect(neighborRoomSlot(2, 2, 2, 1)).toBe(2)
+    expect(neighborRoomSlot(1, 2, 2, 0)).toBe(1)
+    expect(neighborRoomSlot(3, 2, 2, 0)).toBe(3)
+    expect(neighborRoomSlot(1, 2, 2, 1)).toBeLessThan(1)
+    expect(neighborRoomSlot(3, 2, 2, 1)).toBeGreaterThan(3)
   })
 })

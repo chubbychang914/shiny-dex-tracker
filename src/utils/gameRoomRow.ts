@@ -21,6 +21,12 @@ export const ROOM_YAW = Math.PI / 4
 export const ROOM_PITCH = 0.42
 /** Open meadow between neighbouring rooms' footprints along the row */
 export const ROOM_GAP = 1.4
+/** Fraction of the view height kept open above the rising stats sheet */
+export const STATS_HEADER_RATIO = 0.35
+/** Camera tilt down when framed in the live stats header */
+export const HEADER_PITCH = 0.34
+/** Subtle turn toward the painted back wall in the live stats header */
+export const HEADER_YAW = ROOM_YAW - 0.06
 
 // ******************************
 // ROW MOTION
@@ -69,6 +75,26 @@ export const snapSlot = (position: number, velocity: number, startSlot: number):
 }
 
 export const isRoomVisible = (slot: number, position: number): boolean => Math.abs(slot - position) < ROW_VISIBLE_RANGE
+
+/**
+ * NDC target (`centerY`, `maxHalfY`) that frames the active cubicle inside the top `headerRatio` of the view
+ * while the rising stats sheet covers the rest.
+ */
+export const headerBandTarget = (
+  viewHeight: number,
+  stageHeight: number,
+  headerRatio = STATS_HEADER_RATIO
+): { centerY: number; maxHalfY: number } => {
+  const bandFraction = Math.min(
+    0.92,
+    Math.max(0.25, (Math.max(1, viewHeight) * headerRatio) / Math.max(1, stageHeight))
+  )
+  return { centerY: 1 - bandFraction, maxHalfY: bandFraction * 0.88 }
+}
+
+/** Spreads neighbouring cubicles outward off-screen as stats open (`openT`: 0 → 1) */
+export const neighborRoomSlot = (slot: number, activeSlot: number, position: number, openT: number): number =>
+  slot === activeSlot ? slot : position + (slot - position) * (1 + openT * 1.4)
 
 export type SpringState = { value: number; velocity: number }
 

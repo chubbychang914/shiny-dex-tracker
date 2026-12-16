@@ -34,9 +34,13 @@ import {
   type WallSign
 } from '@/utils/gameRoomDioramas'
 import {
+  HEADER_PITCH,
+  HEADER_YAW,
+  headerBandTarget,
   isRoomVisible,
   isSpringAtRest,
   nearestSlot,
+  neighborRoomSlot,
   pickRoomPoint,
   ROOM_PITCH,
   ROOM_SIZE,
@@ -47,6 +51,7 @@ import {
   SLAB_HEIGHT,
   snapSlot,
   springStep,
+  STATS_HEADER_RATIO,
   WALL_HEIGHT,
   wrapIndex
 } from '@/utils/gameRoomRow'
@@ -61,8 +66,6 @@ const FOV = 30
 /** The resting room fills this much of the stage (fraction of each half-axis) */
 const FIT_X = 0.88
 const FIT_Y = 0.9
-/** The dive ends this much closer than the resting camera */
-const DIVE_DISTANCE = 0.5
 const MSAA_SAMPLES = 4
 const SHADOW_MAP_WIDTH = 2048
 /** How far the sun stands from what it lights */
@@ -82,6 +85,8 @@ export type GameRoomSceneOptions = {
   /** The games in row order. Their groups are fixed for the life of the scene; labels may change. */
   faces: Ref<readonly RoomFace[]>
   initialIndex: number
+  /** Start framed in the top stats header band (e.g., deep link to ?view=stats) */
+  initialOpen?: boolean
   spriteStyle: SpriteType
   mode: ThemeMode
   /** The row committed to a game (an index into `faces`): on release or an arrow, while it is still sliding there */
@@ -90,16 +95,6 @@ export type GameRoomSceneOptions = {
   onOpen: () => void
   /** WebGL went away: show the 2D deck instead */
   onContextLost: () => void
-}
-
-/** What GameRooms.vue exposes to the Games view for the stats transition */
-export type GameRoomsHandle = {
-  /** Push the camera into the front room; resolves with the room's on-screen box */
-  dive: () => Promise<DOMRect | null>
-  /** Pull the camera back out */
-  undive: () => void
-  /** The front room's on-screen box right now */
-  getOpenRect: () => DOMRect | null
 }
 
 type Room = {
@@ -142,14 +137,15 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
   let selectedIndex = position
   let isSpringing = false
 
-  // Camera: 0 = resting in front of the room, 1 = dived in
-  const dive = { t: 0 }
+  // Camera: 0 = resting in front of the room, 1 = framed in the live stats header
+  let isStatsOpen = Boolean(options.initialOpen)
+  const dive = { t: isStatsOpen ? 1 : 0 }
   let diveTween: gsap.core.Tween | null = null
-  // Resting and dived camera, relative to the front room's centre (found by fitRest)
+  // Resting and header camera, relative to the front room's centre (found by fitRest)
   const restOffset = new THREE.Vector3()
   const restLook = new THREE.Vector3()
-  const diveOffset = new THREE.Vector3()
-  const diveLook = new THREE.Vector3()
+  const headerOffset = new THREE.Vector3()
+  const headerLook = new THREE.Vector3()
   /** Screen px between neighbouring rooms, so a drag moves the row 1:1 with the finger */
   let pxPerRoom = 300
 
@@ -167,6 +163,7 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
   const lookAt = new THREE.Vector3()
   const projected = new THREE.Vector3()
   const viewDir = new THREE.Vector3()
+  const headerDir = new THREE.Vector3()
   // The sun keeps one direction and follows the front room; its shadow box moves in whole shadow-map texels, so
   // shadows hold still while the row slides
   const sunDirection = new THREE.Vector3()
@@ -387,7 +384,7 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
     hd2d?.setSize(width, height)
     const ratio = renderer.getPixelRatio()
     outlineMaterial?.resolution.set(width * ratio, height * ratio)
-    fitRest(width)
+    fitRest(width, height)
   }
 
   // ******************************
@@ -407,20 +404,13 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
     return box
   }
 
-  /** Finds the resting camera that frames room 0 at FIT_X × FIT_Y of the stage, centred */
-  const fitRest = (stageWidth: number) => {
-    if (!camera) return
-    viewDir.set(
-      Math.sin(ROOM_YAW) * Math.cos(ROOM_PITCH),
-      Math.sin(ROOM_PITCH),
-      Math.cos(ROOM_YAW) * Math.cos(ROOM_PITCH)
-    )
+  const solveCamera = (dir: THREE.Vector3, maxHalfX: number, maxHalfY: number, targetCenterY: number) => {
     const look = new THREE.Vector3(0, (WALL_HEIGHT - SLAB_HEIGHT) / 2, 0)
     const right = new THREE.Vector3()
     const up = new THREE.Vector3()
     let distance = 14
     const place = (d: number) => {
-      camera!.position.copy(look).addScaledVector(viewDir, d)
+      camera!.position.copy(look).addScaledVector(dir, d)
       camera!.lookAt(look)
       camera!.updateMatrixWorld()
     }
@@ -433,44 +423,64 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
         place(mid)
         const box = ndcBox(0)
         const fits =
-          (box.maxX - box.minX) / 2 <= FIT_X && (box.maxY - box.minY) / 2 <= FIT_Y && box.minX > -1.5 && box.maxX < 1.5
+          (box.maxX - box.minX) / 2 <= maxHalfX &&
+          (box.maxY - box.minY) / 2 <= maxHalfY &&
+          box.minX > -1.5 &&
+          box.maxX < 1.5
         if (fits) far = mid
         else near = mid
       }
       distance = far
       place(distance)
       const box = ndcBox(0)
-      const halfH = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * distance
-      const halfW = halfH * camera.aspect
-      right.setFromMatrixColumn(camera.matrixWorld, 0)
-      up.setFromMatrixColumn(camera.matrixWorld, 1)
+      const halfH = Math.tan(THREE.MathUtils.degToRad(camera!.fov / 2)) * distance
+      const halfW = halfH * camera!.aspect
+      right.setFromMatrixColumn(camera!.matrixWorld, 0)
+      up.setFromMatrixColumn(camera!.matrixWorld, 1)
       look.addScaledVector(right, ((box.minX + box.maxX) / 2) * halfW)
-      look.addScaledVector(up, ((box.minY + box.maxY) / 2) * halfH)
+      look.addScaledVector(up, ((box.minY + box.maxY) / 2 - targetCenterY) * halfH)
     }
     place(distance)
-    restLook.copy(look)
-    restOffset.copy(viewDir).multiplyScalar(distance).add(look)
+    return { look, offset: dir.clone().multiplyScalar(distance).add(look) }
+  }
 
-    // Dive: closer in, looking at the middle of the back wall
-    diveLook.set(-ROOM_SIZE * 0.1, WALL_HEIGHT * 0.5, -ROOM_SIZE * 0.2)
-    diveOffset
-      .copy(viewDir)
-      .multiplyScalar(distance * DIVE_DISTANCE)
-      .add(diveLook)
+  /** Finds both the resting camera and the live stats header camera */
+  const fitRest = (stageWidth: number, stageHeight: number) => {
+    if (!camera) return
+    viewDir.set(
+      Math.sin(ROOM_YAW) * Math.cos(ROOM_PITCH),
+      Math.sin(ROOM_PITCH),
+      Math.cos(ROOM_YAW) * Math.cos(ROOM_PITCH)
+    )
+    const rest = solveCamera(viewDir, FIT_X, FIT_Y, 0)
+    restLook.copy(rest.look)
+    restOffset.copy(rest.offset)
 
-    // How far apart neighbouring rooms are on screen
+    // How far apart neighbouring rooms are on screen (measured in the resting pose)
     projected.set(0, 0, 0).project(camera)
     const x0 = projected.x
     const next = roomCentre(1)
     projected.set(next.x, 0, next.z).project(camera)
     pxPerRoom = Math.max(80, (Math.abs(projected.x - x0) / 2) * stageWidth)
+
+    headerDir.set(
+      Math.sin(HEADER_YAW) * Math.cos(HEADER_PITCH),
+      Math.sin(HEADER_PITCH),
+      Math.cos(HEADER_YAW) * Math.cos(HEADER_PITCH)
+    )
+    const viewHeight = options.containerRef.value?.closest('.game-rooms')?.clientHeight || stageHeight
+    const { centerY, maxHalfY } = headerBandTarget(viewHeight, stageHeight, STATS_HEADER_RATIO)
+    const header = solveCamera(headerDir, FIT_X, maxHalfY, centerY)
+    headerLook.copy(header.look)
+    headerOffset.copy(header.offset)
+    placeCamera()
   }
 
   const placeCamera = () => {
     if (!camera) return
     setCentre(position)
-    camera.position.lerpVectors(restOffset, diveOffset, dive.t).add(centre)
-    lookAt.lerpVectors(restLook, diveLook, dive.t).add(centre)
+    camera.position.lerpVectors(restOffset, headerOffset, dive.t).add(centre)
+    lookAt.lerpVectors(restLook, headerLook, dive.t).add(centre)
     camera.lookAt(lookAt)
     camera.updateMatrixWorld()
   }
@@ -509,12 +519,14 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
     followSun()
     lamp?.position.set(centre.x - ROOM_SIZE * 0.15, WALL_HEIGHT * 0.85, centre.z - ROOM_SIZE * 0.1)
 
+    const activeSlot = Math.round(position)
     rooms.forEach((room, idx) => {
       // Each game stands in its slot nearest the scroll position, so the row loops; rooms off screen aren't drawn
       const slot = nearestSlot(idx, position, count)
-      const { x, z } = roomCentre(slot)
+      const spreadSlot = neighborRoomSlot(slot, activeSlot, position, dive.t)
+      const { x, z } = roomCentre(spreadSlot)
       room.root.position.set(x, 0, z)
-      room.root.visible = isRoomVisible(slot, position)
+      room.root.visible = (dive.t < 0.98 || slot === activeSlot) && isRoomVisible(slot, position)
       if (!room.root.visible) return
       const walks = !isReducedMotion && Math.abs(slot - position) < 1.1
       room.roamers.forEach((roamer) => {
@@ -527,7 +539,7 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
     if (hd2d) {
       // The lens focuses on the front room's floor
       projected.copy(centre).project(camera)
-      hd2d.setFocus((1 - projected.y) / 2, 1 - dive.t * 0.5)
+      hd2d.setFocus((1 - projected.y) / 2, 1)
       hd2d.render()
     } else {
       renderer.render(scene, camera)
@@ -597,7 +609,7 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
   // POINTER: drag sideways to slide the row, tap the front room to open it, a neighbour to go to it
   // ******************************
   const handlePointerDown = (event: PointerEvent) => {
-    if (pointerId !== null || dive.t > 0 || event.button > 0) return
+    if (pointerId !== null || isStatsOpen || dive.t > 0.05 || event.button > 0) return
     pointerId = event.pointerId
     startX = event.clientX
     lastX = event.clientX
@@ -655,44 +667,31 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
   }
 
   // ******************************
-  // DIVE (stats transition)
+  // STATS HEADER (live diorama framing)
   // ******************************
-  const tweenDive = (to: number, duration: number) =>
-    new Promise<void>((resolve) => {
-      diveTween?.kill()
-      if (isReducedMotion || duration === 0) {
-        dive.t = to
-        invalidate()
-        resolve()
-        return
+  const setStatsOpen = (open: boolean, instant = false) => {
+    isStatsOpen = open
+    if (open) {
+      if (isSpringing) {
+        position = target
+        settle()
       }
-      diveTween = gsap.to(dive, {
-        t: to,
-        duration,
-        ease: to > 0 ? 'power2.inOut' : 'back.out(1.4)',
-        onUpdate: invalidate,
-        onComplete: () => resolve(),
-        // A newer dive or undive took over: let whoever waited on this one carry on
-        onInterrupt: () => resolve()
-      })
-    })
-
-  const diveIn = async (): Promise<DOMRect | null> => {
-    // Finish any slide so the camera dives into the game that is selected
-    if (isSpringing) {
-      position = target
-      settle()
+      pointerId = null
+      isDragging = false
     }
-    pointerId = null
-    isDragging = false
-    await tweenDive(1, 0.5)
-    if (isDisposed) return null
-    renderFrame()
-    return getOpenRect()
-  }
-
-  const undive = () => {
-    void tweenDive(0, 0.55)
+    const to = open ? 1 : 0
+    diveTween?.kill()
+    if (instant || isReducedMotion) {
+      dive.t = to
+      invalidate()
+      return
+    }
+    diveTween = gsap.to(dive, {
+      t: to,
+      duration: open ? 0.44 : 0.42,
+      ease: open ? 'power3.out' : 'back.out(1.15)',
+      onUpdate: invalidate
+    })
   }
 
   // ******************************
@@ -758,8 +757,6 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
     goTo,
     goBy,
     setActive,
-    dive: diveIn,
-    undive,
-    getOpenRect
+    setStatsOpen
   }
 }

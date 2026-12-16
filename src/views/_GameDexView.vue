@@ -10,10 +10,10 @@
       <GameRooms
         v-if="isRoomsMode"
         :key="roomsKey"
-        ref="roomsRef"
         v-model:active-index="activeIndex"
         :chapters="visibleGameChapters"
-        :active="flipState !== 'back'"
+        :active="true"
+        :stats-open="isStatsOpen"
         :sprite-style="userPreferencesStore.spriteStyle"
         :mode="themeStore.themeMode"
         :inert="flipState !== 'front'"
@@ -32,9 +32,18 @@
       />
 
       <div
+        v-if="isRoomsMode && flipState !== 'front'"
+        class="game-dex-sheet-backdrop"
+        aria-hidden="true"
+        @click="leaveStats"
+      />
+
+      <div
         v-if="flipState !== 'front'"
         ref="statsLayerRef"
         class="game-dex-stats-layer"
+        :class="{ 'game-dex-stats-layer--sheet': isRoomsMode }"
+        :style="isRoomsMode ? { '--stats-header-top': `${STATS_HEADER_RATIO * 100}%` } : undefined"
         :inert="flipState !== 'back'"
         :aria-hidden="flipState !== 'back'"
       >
@@ -45,6 +54,7 @@
           :group-progress="activeChapter.groupProgress"
           :dex-progress-map="activeChapter.dexProgressMap"
           :active="flipState === 'back'"
+          :sheet="isRoomsMode"
           @back="leaveStats"
           @select-dex="navigateToGameDex"
         />
@@ -76,7 +86,7 @@ import gsap from 'gsap'
 import { useThemeStore } from '@/stores/userPreferences/theme'
 import { useUserPreferencesStore } from '@/stores/userPreferences/settings'
 import { useGameProgress } from '@/composables/useGameProgress'
-import type { GameRoomsHandle } from '@/composables/useGameRoomScene'
+import { STATS_HEADER_RATIO } from '@/utils/gameRoomRow'
 import { isWebGLAvailable, prefersReducedMotion } from '@/utils/helpers'
 import BallMark from '@/components/atoms/BallMark.vue'
 import GameCardDeck from '@/components/organisms/games/GameCardDeck.vue'
@@ -107,7 +117,6 @@ const activeGroup = ref<string | null>(typeof route.query.game === 'string' ? ro
 const flipState = ref<StatsFlipState>(route.query.view === 'stats' ? 'back' : 'front')
 const rootRef = ref<HTMLElement | null>(null)
 const deckRef = ref<InstanceType<typeof GameCardDeck> | null>(null)
-const roomsRef = ref<GameRoomsHandle | null>(null)
 const isRoomsMode = ref(isWebGLAvailable())
 const statsLayerRef = ref<HTMLElement | null>(null)
 let flipTimeline: gsap.core.Timeline | null = null
@@ -130,6 +139,7 @@ const activeIndex = computed({
 })
 
 const activeChapter = computed(() => visibleGameChapters.value[activeIndex.value])
+const isStatsOpen = computed(() => flipState.value === 'opening' || flipState.value === 'back')
 
 // The rooms read colours, sprites and their game list once, so they rebuild when any of them change
 const roomsKey = computed(
@@ -152,9 +162,6 @@ const rectInset = (box: DOMRect): string => {
   const bottom = root.bottom - box.bottom
   return `inset(${top}px ${right}px ${bottom}px ${left}px round 16px)`
 }
-
-// Set on unmount: a dive still settling must not push the stats route onto another tab
-let isUnmounted = false
 
 const killFlip = () => {
   flipTimeline?.kill()
@@ -209,17 +216,9 @@ const handleOpenCard = async () => {
     )
 }
 
-// The camera dives into the front room, then the stats page springs out of it
-const openFromRoom = async (layer: HTMLElement | null) => {
+// The room reframes into the top header band (via statsOpen) while the stats sheet springs up from the bottom
+const openFromRoom = (layer: HTMLElement | null) => {
   if (!layer) {
-    enterStatsView()
-    return
-  }
-  gsap.set(layer, { autoAlpha: 0 })
-  const rect = await roomsRef.value?.dive()
-  // The dive was cut short: closed, or the tab was left (the view is gone, so there is nothing to push)
-  if (flipState.value !== 'opening' || isUnmounted) return
-  if (!rect) {
     enterStatsView()
     return
   }
@@ -227,27 +226,18 @@ const openFromRoom = async (layer: HTMLElement | null) => {
     .timeline({ onComplete: enterStatsView })
     .fromTo(
       layer,
-      { clipPath: rectInset(rect), scale: 0.96, autoAlpha: 1 },
-      { clipPath: 'inset(0px 0px 0px 0px round 0px)', scale: 1, duration: 0.42, ease: 'back.out(1.25)' }
+      { yPercent: 105, autoAlpha: 1 },
+      { yPercent: 0, duration: 0.44, delay: 0.04, ease: 'back.out(1.12)' }
     )
 }
 
-// The stats page shrinks back into the room, then the camera pulls out of it
+// The stats sheet slides down while the camera glides back out to the carousel
 const closeIntoRoom = (layer: HTMLElement) => {
-  const rect = roomsRef.value?.getOpenRect()
   const finish = () => {
     killFlip()
     flipState.value = 'front'
-    roomsRef.value?.undive()
   }
-  if (!rect) {
-    finish()
-    return
-  }
-  flipTimeline = gsap
-    .timeline({ onComplete: finish })
-    .to(layer, { clipPath: rectInset(rect), scale: 0.96, duration: 0.24, ease: 'power2.in' })
-    .set(layer, { autoAlpha: 0 })
+  flipTimeline = gsap.timeline({ onComplete: finish }).to(layer, { yPercent: 105, duration: 0.26, ease: 'power2.in' })
 }
 
 const startCloseFlip = async () => {
@@ -284,11 +274,24 @@ const startCloseFlip = async () => {
     .to(card, { rotateY: 0, duration: 0.32, ease: 'back.out(1.6)' })
 }
 
-// Back / Escape: return to the deck through history when the stats entry was pushed from it
+// Back / Escape / sheet dismiss: return to the deck through history when the stats entry was pushed from it
 const leaveStats = () => {
+  if (flipState.value === 'opening') {
+    killFlip()
+    startCloseFlip()
+    return
+  }
   if (flipState.value !== 'back') return
+  if (route.query.view !== 'stats') {
+    startCloseFlip()
+    return
+  }
   const back = router.options.history.state?.back
-  if (typeof back === 'string' && back.startsWith('/game-dex') && !back.includes('view=stats')) {
+  if (
+    typeof back === 'string' &&
+    (back === '/game-dex' || back.startsWith('/game-dex?')) &&
+    !back.includes('view=stats')
+  ) {
     router.back()
   } else {
     router.replace({ query: activeChapter.value ? { game: activeChapter.value.game.group } : {} })
@@ -335,7 +338,6 @@ watch(
 )
 
 onBeforeUnmount(() => {
-  isUnmounted = true
   flipTimeline?.kill()
 })
 </script>
@@ -354,11 +356,23 @@ onBeforeUnmount(() => {
   height: 100%;
 }
 
+.game-dex-sheet-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  cursor: pointer;
+}
+
 .game-dex-stats-layer {
   position: absolute;
   inset: 0;
   z-index: 10;
   will-change: transform, clip-path;
+
+  &--sheet {
+    top: var(--stats-header-top, 35%);
+    pointer-events: none;
+  }
 }
 
 .empty-games {

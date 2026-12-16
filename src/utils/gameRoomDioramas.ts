@@ -34,8 +34,22 @@ const LEFT = -HALF + WALL_THICKNESS
 const FLOOR_LIFT = 0.006
 /** Painted surfaces sit this far in front of their wall, clear of z-fighting */
 const PAINT_LIFT = 0.012
-/** The window in the left wall, in room space */
-const WINDOW = { zMin: BACK + 0.45, zMax: HALF - 0.45, yMin: 0.8, yMax: WALL_HEIGHT - 0.5 }
+/** The window in the left wall, in room space: clear of the back-left corner pieces and front-left lamp */
+const WINDOW = { zMin: -0.26, zMax: 1.48, yMin: 1.05, yMax: WALL_HEIGHT - 0.45 }
+const LEDGE_HEIGHT = 0.08
+const LEDGE_DEPTH = 0.36
+const LEDGE_OVERHANG = 0.08
+const LEDGE_X = LEFT
+
+/** Bounding box of the left wall's window ledge in room space */
+export const WINDOW_LEDGE_BOX = {
+  minX: LEDGE_X - LEDGE_DEPTH / 2,
+  maxX: LEDGE_X + LEDGE_DEPTH / 2,
+  minY: WINDOW.yMin,
+  maxY: WINDOW.yMin + LEDGE_HEIGHT,
+  minZ: WINDOW.zMin - LEDGE_OVERHANG,
+  maxZ: WINDOW.zMax + LEDGE_OVERHANG
+} as const
 /** Meshes flagged with this in userData get no ink outline (painted planes, see-through glow) */
 const NO_OUTLINE = 'noOutline'
 
@@ -419,17 +433,23 @@ const buildRoomShell = (ctx: DioramaContext, floorKind: FloorKind, surfaces: THR
   group.add(leftWall)
   const trim = toon(gradientMap, { color: wallPaint.clone().lerp(gameColor, 0.12) })
   const windowMiddle = (WINDOW.zMin + WINDOW.zMax) / 2
+  const mullionHeight = WINDOW.yMax - (WINDOW.yMin + LEDGE_HEIGHT)
   addBox(
     group,
-    [WALL_THICKNESS * 0.6, WINDOW.yMax - WINDOW.yMin, 0.12],
-    [x, (WINDOW.yMin + WINDOW.yMax) / 2, windowMiddle],
+    [WALL_THICKNESS * 0.6, mullionHeight, 0.12],
+    [x, WINDOW.yMin + LEDGE_HEIGHT + mullionHeight / 2, windowMiddle],
     trim
   )
-  addBox(group, [0.34, 0.08, WINDOW.zMax - WINDOW.zMin + 0.2], [LEFT + 0.1, WINDOW.yMin + 0.04, windowMiddle], trim)
+  addBox(
+    group,
+    [LEDGE_DEPTH, LEDGE_HEIGHT, WINDOW.zMax - WINDOW.zMin + LEDGE_OVERHANG * 2],
+    [LEDGE_X, WINDOW.yMin + LEDGE_HEIGHT / 2, windowMiddle],
+    trim
+  )
 
   // The game's world, seen through the window: a painted flat just outside the wall, wider than the opening so
   // the view through it stays filled from the camera's angle (but not so wide it shows past the wall's ends)
-  const flatZMin = WINDOW.zMin - 0.6
+  const flatZMin = WINDOW.zMin - 0.75
   const flatZMax = WINDOW.zMax
   const flatYMin = WINDOW.yMin - 0.45
   const flatWidth = flatZMax - flatZMin
@@ -443,13 +463,14 @@ const buildRoomShell = (ctx: DioramaContext, floorKind: FloorKind, surfaces: THR
 
 /** A few small things on the window ledge: always a Poké Ball, and gems in the game's colour */
 const ledgeItems = (ctx: DioramaContext) => {
-  const y = WINDOW.yMin + 0.08
+  const y = WINDOW.yMin + LEDGE_HEIGHT
+  const itemX = LEDGE_X + 0.02
   const ball = new THREE.Group()
   ctx.group.add(ball)
-  pokeBall({ ...ctx, group: ball }, LEFT + 0.12, WINDOW.zMax - 0.25, 0.13)
+  pokeBall({ ...ctx, group: ball }, itemX, WINDOW.zMax - 0.28, 0.13)
   ball.position.y = y
   const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), glow(ctx.gradientMap, ctx.gameColor, 0.9))
-  gem.position.set(LEFT + 0.12, y + 0.12, WINDOW.zMax - 0.65)
+  gem.position.set(itemX, y + 0.12, WINDOW.zMax - 0.62)
   ctx.group.add(gem)
 }
 
@@ -692,6 +713,35 @@ export type RoomDiorama = {
   sign: WallSign
 }
 
+export const ROOM_GAME_GROUPS: readonly RoomGameGroup[] = ['plza', 'sv', 'pla', 'swsh', 'bdsp', 'lgpe']
+
+const createContext = (
+  group: RoomGameGroup,
+  statics: THREE.Group,
+  gradientMap: THREE.Texture,
+  textures: PokemonCenterTextureSet,
+  mode: ThemeMode
+): DioramaContext => ({
+  group: statics,
+  gradientMap,
+  textures,
+  groupName: group,
+  gameColor: tokenColor(`game-${group}`, '#dc1f28'),
+  mode
+})
+
+/** Build only a game room's set pieces in room space (exposed for geometry overlap checks) */
+export const buildRoomSetPieces = (
+  group: RoomGameGroup,
+  gradientMap: THREE.Texture,
+  textures: PokemonCenterTextureSet,
+  mode: ThemeMode
+): THREE.Group => {
+  const statics = new THREE.Group()
+  DIORAMAS[group].build(createContext(group, statics, gradientMap, textures, mode))
+  return statics
+}
+
 /** A game's room: slab, walls, window, set pieces and wall sign, in room space; static meshes are merged */
 export const buildRoomDiorama = (
   group: RoomGameGroup,
@@ -703,14 +753,7 @@ export const buildRoomDiorama = (
 ): RoomDiorama => {
   const statics = new THREE.Group()
   const surfaces = new THREE.Group()
-  const ctx: DioramaContext = {
-    group: statics,
-    gradientMap,
-    textures,
-    groupName: group,
-    gameColor: tokenColor(`game-${group}`, '#dc1f28'),
-    mode
-  }
+  const ctx = createContext(group, statics, gradientMap, textures, mode)
   const theme = DIORAMAS[group]
   buildRoomShell(ctx, theme.floor, surfaces, isAlive)
   theme.build(ctx)

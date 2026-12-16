@@ -1,9 +1,35 @@
 <template>
   <section
     class="game-dex-stats"
-    :class="{ 'game-dex-stats--complete': isComplete }"
+    :class="{ 'game-dex-stats--complete': isComplete, 'game-dex-stats--sheet': sheet }"
+    :style="sheetDragStyle"
     :aria-label="`${game.displayName} shiny stats`"
   >
+    <div
+      v-if="sheet"
+      class="game-dex-stats__sheet-bar"
+      @pointerdown="handleSheetPointerDown"
+      @pointermove="handleSheetPointerMove"
+      @pointerup="handleSheetPointerUp"
+      @pointercancel="handleSheetPointerUp"
+    >
+      <span
+        class="game-dex-stats__grabber"
+        aria-hidden="true"
+      />
+      <button
+        type="button"
+        class="game-dex-stats__close"
+        aria-label="Close stats"
+        @pointerdown.stop
+        @click="emit('back')"
+      >
+        <AppIcon
+          name="close"
+          :size="20"
+        />
+      </button>
+    </div>
     <div class="game-dex-stats__inner">
       <div class="game-stats__hero">
         <div class="game-stats__header">
@@ -165,9 +191,11 @@ const props = withDefaults(
     groupProgress: GameProgressSnapshot
     dexProgressMap: Readonly<Record<string, { caught: number; total: number }>>
     active?: boolean
+    sheet?: boolean
   }>(),
   {
-    active: true
+    active: true,
+    sheet: false
   }
 )
 
@@ -181,10 +209,24 @@ const emit = defineEmits<{
 // ******************************
 // Back lives in the navbar; focus lands on the title so screen readers start at the game name
 const titleRef = ref<HTMLElement | null>(null)
+const dragOffset = ref(0)
+const isDraggingSheet = ref(false)
+let dragPointerId: number | null = null
+let dragStartY = 0
+let dragLastY = 0
+let dragLastTime = 0
+let dragVelocity = 0
 
 // ******************************
 // COMPUTED
 // ******************************
+const sheetDragStyle = computed(() => {
+  if (!props.sheet || (!isDraggingSheet.value && dragOffset.value === 0)) return undefined
+  return {
+    transform: `translateY(${dragOffset.value}px)`,
+    transition: isDraggingSheet.value ? 'none' : undefined
+  }
+})
 const isComplete = computed(() => props.groupProgress.total > 0 && props.groupProgress.percent >= 100)
 
 const remainingCount = computed(() => Math.max(0, props.groupProgress.total - props.groupProgress.caught))
@@ -209,6 +251,45 @@ const dexRows = computed(() => {
 })
 
 // ******************************
+// SHEET DRAG DISMISSAL
+// ******************************
+const handleSheetPointerDown = (event: PointerEvent) => {
+  if (!props.sheet || dragPointerId !== null || event.button > 0) return
+  dragPointerId = event.pointerId
+  dragStartY = event.clientY
+  dragLastY = event.clientY
+  dragLastTime = event.timeStamp
+  dragVelocity = 0
+  isDraggingSheet.value = true
+  try {
+    ;(event.currentTarget as Element | null)?.setPointerCapture?.(event.pointerId)
+  } catch {
+    // Pointer already lifted before capture
+  }
+}
+
+const handleSheetPointerMove = (event: PointerEvent) => {
+  if (!props.sheet || event.pointerId !== dragPointerId) return
+  const dy = event.clientY - dragStartY
+  const dt = Math.max(1, event.timeStamp - dragLastTime)
+  dragVelocity = (event.clientY - dragLastY) / dt
+  dragLastY = event.clientY
+  dragLastTime = event.timeStamp
+  dragOffset.value = dy > 0 ? dy : dy * 0.15
+}
+
+const handleSheetPointerUp = (event: PointerEvent) => {
+  if (event.pointerId !== dragPointerId) return
+  dragPointerId = null
+  isDraggingSheet.value = false
+  if (event.type !== 'pointercancel' && (dragOffset.value > 72 || (dragOffset.value > 20 && dragVelocity > 0.45))) {
+    emit('back')
+    return
+  }
+  dragOffset.value = 0
+}
+
+// ******************************
 // LIFECYCLE
 // ******************************
 const handleKeydown = (event: KeyboardEvent) => {
@@ -223,6 +304,7 @@ watch(
   (isActive) => {
     window.removeEventListener('keydown', handleKeydown)
     if (isActive) {
+      dragOffset.value = 0
       window.addEventListener('keydown', handleKeydown)
       nextTick(() => {
         titleRef.value?.focus({ preventScroll: true })
@@ -277,6 +359,102 @@ onBeforeUnmount(() => {
 
   &--complete .stat-tile__value--caught {
     color: $ShinyInk;
+  }
+
+  &__sheet-bar {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    height: $SizeTap;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+
+    &:active {
+      cursor: grabbing;
+    }
+  }
+
+  &__grabber {
+    width: 36px;
+    height: 4px;
+    border-radius: $RadiusPill;
+    background-color: $BorderStrong;
+    opacity: 0.55;
+  }
+
+  &__close {
+    position: absolute;
+    top: 0;
+    right: $Space2;
+    display: grid;
+    place-items: center;
+    width: $SizeTap;
+    height: $SizeTap;
+    border-radius: $RadiusPill;
+    color: $InkMuted;
+    @include pressable;
+    @include focus-ring;
+
+    &:hover {
+      color: $Ink;
+      background-color: $Surface2;
+    }
+  }
+
+  &--sheet {
+    pointer-events: auto;
+    width: 100%;
+    max-width: 680px;
+    height: 100%;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background-color: $Surface1;
+    background-image: $HdKeyLight;
+    border-radius: $RadiusSheet $RadiusSheet 0 0;
+    border: 2px solid color-mix(in srgb, $Accent 38%, $MeadowBorder);
+    border-bottom: none;
+    // Bottom apron keeps spring overshoot from revealing a gap below the sheet
+    box-shadow:
+      inset 0 1px 0 $GlassHighlight,
+      $ShadowOverlay,
+      0 64px 0 0 $Surface1;
+    transition: transform $DurBase $EaseSpring;
+
+    .game-dex-stats__inner {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding: $Space1 $Space4 calc(#{$Space5} + var(--dock-clearance, 0px));
+      gap: $Space3;
+    }
+
+    .game-stats__hero {
+      padding: 0;
+      background: none;
+      border: none;
+      box-shadow: none;
+      border-radius: 0;
+      gap: $Space3;
+    }
+
+    .dex-row {
+      background-color: $Surface2;
+      background-image: $HdKeyLight;
+      border: 1.5px solid color-mix(in srgb, $Accent 34%, $Border);
+      box-shadow:
+        inset 0 1px 0 $GlassHighlight,
+        $ShadowRaised;
+    }
+
+    .dex-row__bar {
+      background-color: $Surface1;
+    }
   }
 }
 

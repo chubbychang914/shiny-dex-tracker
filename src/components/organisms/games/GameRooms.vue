@@ -1,6 +1,7 @@
 <template>
   <section
     class="game-rooms"
+    :class="{ 'game-rooms--stats-open': statsOpen }"
     aria-label="Games"
   >
     <div class="game-rooms__viewport">
@@ -124,7 +125,7 @@
 <script setup lang="ts">
 import { computed, ref, toRef, watch } from 'vue'
 import type { GameChapterEntry } from '@/composables/useGameProgress'
-import { useGameRoomScene, type GameRoomsHandle, type RoomFace } from '@/composables/useGameRoomScene'
+import { useGameRoomScene, type RoomFace } from '@/composables/useGameRoomScene'
 import { toPercent } from '@/utils/helpers'
 import AppIcon from '@/components/atoms/AppIcon.vue'
 import type { SpriteType, ThemeMode } from '@/types'
@@ -132,8 +133,10 @@ import type { SpriteType, ThemeMode } from '@/types'
 const props = defineProps<{
   chapters: readonly GameChapterEntry[]
   activeIndex: number
-  /** False while the stats view covers the rooms: the scene stops drawing */
+  /** False to pause rendering when the stage is inactive */
   active: boolean
+  /** True while the rising stats sheet is open: reframes the front room into the top header band */
+  statsOpen: boolean
   spriteStyle: SpriteType
   mode: ThemeMode
 }>()
@@ -170,17 +173,19 @@ const stageLabel = computed(() => {
 // ******************************
 // SCENE
 // ******************************
-const { handlePointerDown, handlePointerMove, handlePointerUp, goTo, goBy, setActive, dive, undive, getOpenRect } =
-  useGameRoomScene({
+const { handlePointerDown, handlePointerMove, handlePointerUp, goTo, goBy, setActive, setStatsOpen } = useGameRoomScene(
+  {
     containerRef,
     faces,
     initialIndex: props.activeIndex,
+    initialOpen: props.statsOpen,
     spriteStyle: props.spriteStyle,
     mode: props.mode,
     onSelect: (index) => emit('update:activeIndex', index),
     onOpen: () => emit('open', props.activeIndex),
     onContextLost: () => emit('fallback')
-  })
+  }
+)
 
 // ******************************
 // METHODS
@@ -195,8 +200,6 @@ const selectIndex = (idx: number) => {
   emit('update:activeIndex', idx)
 }
 
-defineExpose<GameRoomsHandle>({ dive, undive, getOpenRect })
-
 // ******************************
 // WATCHERS
 // ******************************
@@ -204,6 +207,11 @@ defineExpose<GameRoomsHandle>({ dive, undive, getOpenRect })
 watch(
   () => props.activeIndex,
   (idx) => goTo(idx)
+)
+
+watch(
+  () => props.statsOpen,
+  (open) => setStatsOpen(open)
 )
 
 watch(toRef(props, 'active'), (active) => setActive(active), { immediate: true })
@@ -304,6 +312,9 @@ watch(toRef(props, 'active'), (active) => setActive(active), { immediate: true }
   color: $Ink;
   border-radius: $RadiusCard;
   @include meadow-card;
+  transition:
+    opacity $DurBase $EaseOut 80ms,
+    transform $DurBase $EaseOut 80ms;
 
   // One line of dex chips (tag + percent) whatever the game's dex count: the card keeps one height for every
   // game, so the stage above it never resizes (a resize refits the camera, which reads as a stutter)
@@ -399,6 +410,9 @@ watch(toRef(props, 'active'), (active) => setActive(active), { immediate: true }
   padding: 0 $Space4;
   overflow-x: auto;
   scrollbar-width: none;
+  transition:
+    opacity $DurBase $EaseOut 80ms,
+    transform $DurBase $EaseOut 80ms;
 
   &__btn {
     display: inline-flex;
@@ -419,6 +433,25 @@ watch(toRef(props, 'active'), (active) => setActive(active), { immediate: true }
       border-color: $Accent;
       color: $OnAccent;
     }
+  }
+}
+
+.game-rooms--stats-open {
+  .room-arrow {
+    opacity: 0;
+    transform: scale(0.88);
+    pointer-events: none;
+    transition-duration: $DurFast;
+    transition-delay: 0ms;
+  }
+
+  .room-info,
+  .jump-pills {
+    opacity: 0;
+    transform: translateY(16px);
+    pointer-events: none;
+    transition-duration: 180ms;
+    transition-delay: 0ms;
   }
 }
 </style>
