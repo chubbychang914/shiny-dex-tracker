@@ -31,10 +31,11 @@ export const addBox = (
 /** A tiered pixel tree, matching the 2D meadow's trees */
 export const buildVoxelTree = (
   gradientMap: THREE.Texture,
-  textures: Pick<PokemonCenterTextureSet, 'treeFoliage' | 'treeTrunk'>
+  textures: Pick<PokemonCenterTextureSet, 'treeFoliage' | 'treeTrunk'>,
+  materials?: { trunk: THREE.Material; foliage: THREE.Material }
 ): THREE.Group => {
-  const trunk = new THREE.MeshToonMaterial({ gradientMap, map: textures.treeTrunk })
-  const foliage = new THREE.MeshToonMaterial({ gradientMap, map: textures.treeFoliage })
+  const trunk = materials?.trunk ?? new THREE.MeshToonMaterial({ gradientMap, map: textures.treeTrunk })
+  const foliage = materials?.foliage ?? new THREE.MeshToonMaterial({ gradientMap, map: textures.treeFoliage })
   const tree = new THREE.Group()
   addBox(tree, [0.5, 1.1, 0.5], [0, 0.55, 0], trunk)
   addBox(tree, [1.75, 0.78, 1.75], [0, 1.45, 0], foliage)

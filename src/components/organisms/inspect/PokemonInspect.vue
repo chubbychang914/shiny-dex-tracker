@@ -242,7 +242,8 @@ import { usePokeApiDataStore } from '@/stores/pokeApiData'
 import { useCaughtPokemonStore } from '@/stores/caughtPokemon'
 import { useThemeStore } from '@/stores/userPreferences/theme'
 import { useUserPreferencesStore } from '@/stores/userPreferences/settings'
-import { GAME_GROUP_LIST, getTypeIconUrl } from '@/constants/referenceData'
+import { GAME_GROUP_LIST } from '@/constants/referenceData'
+import { getTypeIconUrl } from '@/constants/typeIcons'
 import {
   getDexEntries,
   getEvolutionStages,
@@ -311,8 +312,7 @@ const isPixelStyle = computed(() => spriteStyle.value === 'default')
 const useStage = computed(() => !isStageUnsupported.value)
 const familyIds = computed(() => stages.value?.map((stage) => stage.id) ?? null)
 
-const entriesById = computed(() => new Map(pokeApiStore.pokeApiData.map((entry) => [entry.id, entry])))
-const focusEntry = computed(() => entriesById.value.get(focusId.value) ?? originEntry.value)
+const focusEntry = computed(() => pokeApiStore.getPokemonById(focusId.value) ?? originEntry.value)
 const focusDexNumber = computed(() => formatDexNumber(focusEntry.value, target?.pokedexName ?? 'national'))
 
 const caughtIds = computed<ReadonlySet<number>>(() => {
@@ -327,7 +327,7 @@ const gameChoices = computed<GameGroup[]>(() => getInspectGroups(originEntry.val
 const evolutionRows = computed(() =>
   (stages.value ?? [{ id: originEntry.value.id, depth: 0, condition: null }]).map((stage) => ({
     ...stage,
-    name: entriesById.value.get(stage.id)?.displayName ?? `#${stage.id}`
+    name: pokeApiStore.getPokemonById(stage.id)?.displayName ?? `#${stage.id}`
   }))
 )
 

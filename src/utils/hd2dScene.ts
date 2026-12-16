@@ -3,9 +3,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { HorizontalTiltShiftShader } from 'three/addons/shaders/HorizontalTiltShiftShader.js'
-import { VerticalTiltShiftShader } from 'three/addons/shaders/VerticalTiltShiftShader.js'
 import { readToken } from '@/utils/meadowScene'
 import type { ThemeMode } from '@/types'
 
@@ -28,11 +26,13 @@ export const tiltShiftUniform = (blurPx: number, size: number): number => blurPx
 /** Focus line in the shaders' UV space (0 = bottom) from a fraction of the view height measured from the top */
 export const focusLineFromTop = (fromTop: number): number => 1 - Math.min(1, Math.max(0, fromTop))
 
-/** Warm key light × saturation grade, plus a vignette; `strength` blends it in (0 = untouched) */
-const Hd2dGradeShader = {
-  name: 'Hd2dGradeShader',
+/** Fused vertical tilt-shift blur, linear-to-sRGB output conversion, and warm grade + vignette */
+const Hd2dVerticalTiltGradeShader = {
+  name: 'Hd2dVerticalTiltGradeShader',
   uniforms: {
     tDiffuse: { value: null as THREE.Texture | null },
+    v: { value: 1.0 / 512.0 },
+    r: { value: 0.35 },
     strength: { value: 1 },
     vignette: { value: 0.5 },
     warmth: { value: new THREE.Color(1.04, 1.0, 0.93) }
@@ -45,19 +45,35 @@ const Hd2dGradeShader = {
     }`,
   fragmentShader: /* glsl */ `
     uniform sampler2D tDiffuse;
+    uniform float v;
+    uniform float r;
     uniform float strength;
     uniform float vignette;
     uniform vec3 warmth;
     varying vec2 vUv;
     void main() {
-      vec4 texel = texture2D(tDiffuse, vUv);
-      vec3 color = texel.rgb;
+      vec4 sum = vec4(0.0);
+      float vv = v * abs(r - vUv.y);
+      sum += texture2D(tDiffuse, vec2(vUv.x, vUv.y - 4.0 * vv)) * 0.051;
+      sum += texture2D(tDiffuse, vec2(vUv.x, vUv.y - 3.0 * vv)) * 0.0918;
+      sum += texture2D(tDiffuse, vec2(vUv.x, vUv.y - 2.0 * vv)) * 0.12245;
+      sum += texture2D(tDiffuse, vec2(vUv.x, vUv.y - 1.0 * vv)) * 0.1531;
+      sum += texture2D(tDiffuse, vec2(vUv.x, vUv.y)) * 0.1633;
+      sum += texture2D(tDiffuse, vec2(vUv.x, vUv.y + 1.0 * vv)) * 0.1531;
+      sum += texture2D(tDiffuse, vec2(vUv.x, vUv.y + 2.0 * vv)) * 0.12245;
+      sum += texture2D(tDiffuse, vec2(vUv.x, vUv.y + 3.0 * vv)) * 0.0918;
+      sum += texture2D(tDiffuse, vec2(vUv.x, vUv.y + 4.0 * vv)) * 0.051;
+
+      gl_FragColor = sum;
+      #include <colorspace_fragment>
+
+      vec3 color = gl_FragColor.rgb;
       float luma = dot(color, vec3(0.299, 0.587, 0.114));
       vec3 graded = mix(vec3(luma), color, 1.14) * warmth;
       vec2 fromCenter = (vUv - 0.5) * vec2(1.0, 1.2);
       float edge = smoothstep(0.32, 0.86, length(fromCenter));
       graded *= 1.0 - edge * vignette;
-      gl_FragColor = vec4(mix(color, graded, strength), texel.a);
+      gl_FragColor = vec4(mix(color, graded, strength), gl_FragColor.a);
     }`
 }
 
@@ -124,28 +140,25 @@ export const createHd2dPipeline = (
   if (bloom) composer.addPass(bloom)
 
   const tiltH = new ShaderPass(HorizontalTiltShiftShader)
-  const tiltV = new ShaderPass(VerticalTiltShiftShader)
   composer.addPass(tiltH)
-  composer.addPass(tiltV)
-  composer.addPass(new OutputPass())
 
-  const grade = new ShaderPass(Hd2dGradeShader)
+  const tiltGrade = new ShaderPass(Hd2dVerticalTiltGradeShader)
   const vignette = options.isOpaque ? (isDark ? 0.55 : 0.28) : 0
-  grade.uniforms.vignette!.value = vignette
-  if (isDark) grade.uniforms.warmth!.value = new THREE.Color(1.02, 0.99, 0.95)
-  composer.addPass(grade)
+  tiltGrade.uniforms.vignette!.value = vignette
+  if (isDark) tiltGrade.uniforms.warmth!.value = new THREE.Color(1.02, 0.99, 0.95)
+  composer.addPass(tiltGrade)
 
   const applyStrength = () => {
     tiltH.uniforms.h!.value = tiltShiftUniform(blurPx * strength, width)
-    tiltV.uniforms.v!.value = tiltShiftUniform(blurPx * strength, height)
-    grade.uniforms.strength!.value = strength
+    tiltGrade.uniforms.v!.value = tiltShiftUniform(blurPx * strength, height)
+    tiltGrade.uniforms.strength!.value = strength
     if (bloom) bloom.strength = bloomStrength * strength
   }
 
   const setFocus = (fromTop: number, nextStrength: number) => {
     const line = focusLineFromTop(fromTop)
     tiltH.uniforms.r!.value = line
-    tiltV.uniforms.r!.value = line
+    tiltGrade.uniforms.r!.value = line
     strength = Math.min(1, Math.max(0, nextStrength))
     applyStrength()
   }
@@ -163,8 +176,7 @@ export const createHd2dPipeline = (
     dispose: () => {
       bloom?.dispose()
       tiltH.dispose()
-      tiltV.dispose()
-      grade.dispose()
+      tiltGrade.dispose()
       composer.dispose()
     }
   }

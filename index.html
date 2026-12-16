@@ -19,10 +19,22 @@
     <!-- Browser / PWA status bar colour: the mode's surface-0 token (kept in sync by useThemeStore) -->
     <meta name="theme-color" content="#122922">
 
-    <!-- Rounded UI face (falls back to SF Rounded / system-ui when offline) -->
+    <!-- Parallelize initial catalog fetch and warm external sprite origin -->
+    <link rel="preload" href="/raw-pokemon-data.json" as="fetch" crossorigin>
+    <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
+
+    <!-- Rounded UI face (non-blocking; falls back to SF Rounded / system-ui when offline) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap">
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap"
+      media="print"
+      onload="this.media='all'"
+    >
+    <noscript>
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap">
+    </noscript>
 
     <!-- Apply saved mode before first paint (mirrors useThemeStore). Hex values mirror surface-0 in design-system/tokens.json. -->
     <script>

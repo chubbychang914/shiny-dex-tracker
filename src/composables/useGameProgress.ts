@@ -16,6 +16,15 @@ export type GameChapterEntry = {
   dexProgressMap: Readonly<Record<string, DexProgress>>
 }
 
+const SORTED_GAME_GROUPS: readonly GameGroupMeta[] = [...GAME_GROUP_LIST].sort((a, b) => a.order - b.order)
+
+const DEXES_BY_GROUP = new Map<string, readonly AllPokedexGroupsItem[]>(
+  SORTED_GAME_GROUPS.map((game) => [
+    game.group,
+    ALL_POKEDEX_GROUPS.filter((dex) => dex.group === game.group).sort((a, b) => a.order - b.order)
+  ])
+)
+
 /**
  * Visible game groups in display order with their shiny progress. Shared by the Games tab and Home.
  * A group's total counts each Pokémon once across its Base + DLC dexes (HOME-style). Before the catalog
@@ -30,47 +39,47 @@ export const useGameProgress = () => {
     const isLoaded = pokeApiDataStore.isLoaded
     const useStrictHome = userPreferencesStore.homeStrictDex
 
-    return [...GAME_GROUP_LIST]
-      .filter((game) => !userPreferencesStore.isGameGroupHidden(game.group))
-      .sort((a, b) => a.order - b.order)
-      .map((game) => {
-        const dexList = ALL_POKEDEX_GROUPS.filter((dex) => dex.group === game.group).sort((a, b) => a.order - b.order)
+    return SORTED_GAME_GROUPS.filter((game) => !userPreferencesStore.isGameGroupHidden(game.group)).map((game) => {
+      const dexList = DEXES_BY_GROUP.get(game.group) ?? []
 
-        const dexProgressMap: Record<string, DexProgress> = {}
-        const uniqueIds = new Set<number>()
-        let uniqueCaught = 0
-        let fallbackTotal = 0
+      const dexProgressMap: Record<string, DexProgress> = {}
+      const uniqueIds = new Set<number>()
+      const groupMap = caughtPokemonStore.caughtByGroup[game.group] ?? {}
+      let uniqueCaught = 0
+      let fallbackTotal = 0
 
-        for (const dex of dexList) {
-          if (isLoaded) {
-            dexProgressMap[dex.pokedexName] = caughtPokemonStore.getDexProgress(dex.pokedexName)
-            for (const entry of pokeApiDataStore.getCountedDexEntries(dex.pokedexName)) {
-              if (!uniqueIds.has(entry.id)) {
-                uniqueIds.add(entry.id)
-                if (caughtPokemonStore.isCaught(game.group, entry.id)) {
-                  uniqueCaught += 1
-                }
-              }
+      for (const dex of dexList) {
+        if (isLoaded) {
+          const entries = pokeApiDataStore.getCountedDexEntries(dex.pokedexName)
+          let dexCaught = 0
+          for (const entry of entries) {
+            const isEntryCaught = Boolean(groupMap[entry.id])
+            if (isEntryCaught) dexCaught += 1
+            if (!uniqueIds.has(entry.id)) {
+              uniqueIds.add(entry.id)
+              if (isEntryCaught) uniqueCaught += 1
             }
-          } else {
-            const excludedCount = useStrictHome ? (dex.homeExcludedIds?.length ?? 0) : 0
-            const total = Math.max(0, dex.pokemonEntries - excludedCount)
-            dexProgressMap[dex.pokedexName] = { caught: 0, total }
-            fallbackTotal += total
           }
+          dexProgressMap[dex.pokedexName] = { caught: dexCaught, total: entries.length }
+        } else {
+          const excludedCount = useStrictHome ? (dex.homeExcludedIds?.length ?? 0) : 0
+          const total = Math.max(0, dex.pokemonEntries - excludedCount)
+          dexProgressMap[dex.pokedexName] = { caught: 0, total }
+          fallbackTotal += total
         }
+      }
 
-        const total = isLoaded ? uniqueIds.size : fallbackTotal
-        const caught = isLoaded ? uniqueCaught : Math.min(total, caughtPokemonStore.getGroupCaughtCount(game.group))
+      const total = isLoaded ? uniqueIds.size : fallbackTotal
+      const caught = isLoaded ? uniqueCaught : Math.min(total, caughtPokemonStore.getGroupCaughtCount(game.group))
 
-        return {
-          game,
-          visual: GAME_CARD_VISUALS[game.group],
-          dexList,
-          groupProgress: { caught, total, percent: toPercent(caught, total) },
-          dexProgressMap
-        }
-      })
+      return {
+        game,
+        visual: GAME_CARD_VISUALS[game.group],
+        dexList,
+        groupProgress: { caught, total, percent: toPercent(caught, total) },
+        dexProgressMap
+      }
+    })
   })
 
   return { visibleGameChapters }

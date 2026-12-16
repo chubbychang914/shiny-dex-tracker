@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { usePokeApiDataStore } from '@/stores/pokeApiData'
+import { useUserPreferencesStore } from '@/stores/userPreferences/settings'
 import { formatLegacyPokemonName, getPokemonSpriteUrl } from '@/utils/helpers'
 import type { PokemonEntry, StructuredPokemonData } from '@/types'
 
@@ -119,5 +120,48 @@ describe('usePokeApiDataStore & helpers', () => {
     expect(getPokemonSpriteUrl(1025, 'artwork')).toContain('/other/official-artwork/shiny/1025.png')
     expect(getPokemonSpriteUrl(1025, 'home')).toContain('/other/home/shiny/1025.png')
     expect(getPokemonSpriteUrl(25, 'default')).toContain('/shiny/25.png')
+  })
+
+  it('indexes entries by ID and memoizes getCountedDexEntries across homeStrictDex toggles', () => {
+    const store = usePokeApiDataStore()
+    const prefs = useUserPreferencesStore()
+    const entries: PokemonEntry[] = [
+      {
+        id: 25,
+        speciesId: 25,
+        slug: 'pikachu',
+        displayName: 'Pikachu',
+        types: ['electric'],
+        originRegion: 'kanto',
+        isRegionalVariant: false,
+        dexMap: { national: 25, 'letsgo-kanto': 25 }
+      },
+      {
+        id: 151,
+        speciesId: 151,
+        slug: 'mew',
+        displayName: 'Mew',
+        types: ['psychic'],
+        originRegion: 'kanto',
+        isRegionalVariant: false,
+        dexMap: { national: 151, 'letsgo-kanto': 151 }
+      }
+    ]
+    store.hydrateCatalog(entries)
+
+    expect(store.getPokemonById(25)?.displayName).toBe('Pikachu')
+    expect(store.getPokemonById(99999)).toBeUndefined()
+
+    const firstNormal = store.getCountedDexEntries('letsgo-kanto')
+    const secondNormal = store.getCountedDexEntries('letsgo-kanto')
+    expect(firstNormal).toBe(secondNormal)
+    expect(firstNormal.map((p) => p.id)).toEqual([25, 151])
+
+    prefs.setHomeStrictDex(true)
+    const firstStrict = store.getCountedDexEntries('letsgo-kanto')
+    const secondStrict = store.getCountedDexEntries('letsgo-kanto')
+    expect(firstStrict).toBe(secondStrict)
+    expect(firstStrict.map((p) => p.id)).toEqual([25])
+    expect(Object.isFrozen(firstStrict)).toBe(true)
   })
 })

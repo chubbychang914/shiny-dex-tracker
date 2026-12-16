@@ -367,7 +367,6 @@ onBeforeUnmount(() => {
   position: absolute;
   inset: 0;
   z-index: 10;
-  will-change: transform, clip-path;
 
   &--sheet {
     top: var(--stats-header-top, 35%);

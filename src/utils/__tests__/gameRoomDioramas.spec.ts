@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
 import { buildRoomDiorama, buildRoomSetPieces, ROOM_GAME_GROUPS, WINDOW_LEDGE_BOX } from '@/utils/gameRoomDioramas'
 import { disposeObjectTree } from '@/utils/meadowScene'
-import { createPokemonCenterTextureSet, createToonGradientMap } from '@/utils/pokemonCenterTexture'
+import { createToonGradientMap, createTreeTextureSet } from '@/utils/pokemonCenterTexture'
 
 const overlapsBox = (
   a: THREE.Box3,
@@ -13,7 +13,7 @@ const overlapsBox = (
 describe('gameRoomDioramas', () => {
   it('keeps every cubicle set piece clear of the window ledge', () => {
     const gradientMap = createToonGradientMap()
-    const textures = createPokemonCenterTextureSet('dark')
+    const textures = createTreeTextureSet('dark')
 
     try {
       for (const groupName of ROOM_GAME_GROUPS) {
@@ -41,16 +41,18 @@ describe('gameRoomDioramas', () => {
 
   it('builds complete dioramas cleanly for all 6 games', () => {
     const gradientMap = createToonGradientMap()
-    const textures = createPokemonCenterTextureSet('dark')
+    const textures = createTreeTextureSet('dark')
+    const sharedGrass = new THREE.CanvasTexture(document.createElement('canvas'))
 
     try {
       for (const groupName of ROOM_GAME_GROUPS) {
-        const diorama = buildRoomDiorama(groupName, gradientMap, textures, 'dark', 1, () => true)
+        const diorama = buildRoomDiorama(groupName, gradientMap, textures, 'dark', 1, () => true, sharedGrass)
         diorama.sign.draw(groupName)
         expect(diorama.group.children.length).toBeGreaterThan(0)
         disposeObjectTree(diorama.group)
       }
     } finally {
+      sharedGrass.dispose()
       gradientMap.dispose()
       textures.dispose()
     }

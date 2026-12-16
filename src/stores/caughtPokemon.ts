@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, markRaw, ref } from 'vue'
 import type { AppBackupPayload, CaughtByGroup, CaughtEntry, DexGroup } from '@/types'
 import { DEX_GROUPS, getDexGroupByPokedexName, isThemeMode } from '@/constants/referenceData'
 import { usePokeApiDataStore } from '@/stores/pokeApiData'
@@ -40,13 +40,13 @@ const sanitizeGroupEntries = (rawGroup: unknown): Record<number, CaughtEntry> =>
     const id = Number(idKey)
     if (!Number.isInteger(id) || id <= 0 || !entry || typeof entry !== 'object') continue
     const candidate = entry as { timestamp?: unknown }
-    sanitized[id] = {
+    sanitized[id] = markRaw({
       isShiny: true,
       timestamp:
         typeof candidate.timestamp === 'number' && Number.isFinite(candidate.timestamp)
           ? candidate.timestamp
           : Date.now()
-    }
+    })
   }
 
   return sanitized
@@ -84,10 +84,10 @@ const loadOrMigrateCaughtData = (): CaughtByGroup => {
         for (const [idKey, entry] of Object.entries(parsedLegacy)) {
           const id = Number(idKey)
           if (!Number.isFinite(id) || !entry) continue
-          groups.national[id] = {
+          groups.national[id] = markRaw({
             isShiny: true,
             timestamp: typeof entry.timestamp === 'number' ? entry.timestamp : Date.now()
-          }
+          })
         }
         persistCaughtData(groups)
       }
@@ -105,20 +105,33 @@ export const useCaughtPokemonStore = defineStore('caughtPokemon', () => {
   // ******************************
   // GETTERS
   // ******************************
-  const nationalCaughtCount = computed(() => Object.keys(caughtByGroup.value.national ?? {}).length)
+  const countEntries = (groupMap: Record<number, CaughtEntry> | undefined): number => {
+    if (!groupMap) return 0
+    let count = 0
+    for (const key in groupMap) {
+      if (Object.prototype.hasOwnProperty.call(groupMap, key)) count += 1
+    }
+    return count
+  }
+
+  const nationalCaughtCount = computed(() => countEntries(caughtByGroup.value.national))
 
   const totalUniqueCaught = computed(() => {
     const uniqueIds = new Set<number>()
     for (const group of DEX_GROUPS) {
-      for (const idKey of Object.keys(caughtByGroup.value[group] ?? {})) {
-        uniqueIds.add(Number(idKey))
+      const groupMap = caughtByGroup.value[group]
+      if (!groupMap) continue
+      for (const idKey in groupMap) {
+        if (Object.prototype.hasOwnProperty.call(groupMap, idKey)) {
+          uniqueIds.add(Number(idKey))
+        }
       }
     }
     return uniqueIds.size
   })
 
   const getGroupCaughtCount = (group: DexGroup): number => {
-    return Object.keys(caughtByGroup.value[group] ?? {}).length
+    return countEntries(caughtByGroup.value[group])
   }
 
   const isCaught = (group: DexGroup, pokemonId: number): boolean => {
@@ -128,7 +141,10 @@ export const useCaughtPokemonStore = defineStore('caughtPokemon', () => {
   const getDexProgress = (pokedexName: string): { caught: number; total: number } => {
     const entries = usePokeApiDataStore().getCountedDexEntries(pokedexName)
     const groupMap = caughtByGroup.value[getDexGroupByPokedexName(pokedexName)] ?? {}
-    const caught = entries.filter((entry) => groupMap[entry.id]).length
+    let caught = 0
+    for (const entry of entries) {
+      if (groupMap[entry.id]) caught += 1
+    }
     return { caught, total: entries.length }
   }
 
@@ -141,9 +157,9 @@ export const useCaughtPokemonStore = defineStore('caughtPokemon', () => {
     const now = Date.now()
 
     if (caught) {
-      groupMap[pokemonId] = { isShiny: true, timestamp: now }
+      groupMap[pokemonId] = markRaw({ isShiny: true, timestamp: now })
       if (group !== 'national' && !caughtByGroup.value.national[pokemonId]) {
-        caughtByGroup.value.national[pokemonId] = { isShiny: true, timestamp: now }
+        caughtByGroup.value.national[pokemonId] = markRaw({ isShiny: true, timestamp: now })
       }
     } else {
       delete groupMap[pokemonId]

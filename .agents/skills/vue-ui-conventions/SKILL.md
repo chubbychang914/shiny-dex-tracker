@@ -2,13 +2,13 @@
 name: vue-ui-conventions
 description: >-
   Use this skill when creating or editing Vue views, Atomic Design components,
-  global bottom drawers, SCSS styles, Element Plus components, or the DexLayout
-  PC Box stage in shiny-dex-tracker.
+  global bottom drawers, SCSS styles, or the DexLayout PC Box stage in
+  shiny-dex-tracker.
 ---
 
 # Vue UI conventions
 
-AGENTS.md already carries the component map, the Element Plus registration rule, the keep-alive view names, the design-system/token rules and the Prettier settings. This skill holds what those leave out. Route, layout and store diagrams: `docs/architecture.md`.
+AGENTS.md already carries the component map, the native overlay/input rule, the keep-alive view names, the design-system/token rules and the Prettier settings. This skill holds what those leave out. Route, layout and store diagrams: `docs/architecture.md`.
 
 ## Components & views
 
@@ -16,7 +16,7 @@ AGENTS.md already carries the component map, the Element Plus registration rule,
 - Settings: one component per section in `organisms/settings/`; `_SettingsView.vue` only composes them and owns the status banner. Put a new setting in its matching section.
 - Section comments inside `<script setup>` use the `// ******************************` divider.
 - Icons: add new ones to `src/constants/icons.ts` in the same style (24px grid, 1.75 stroke, `currentColor`).
-- An Element Plus component that is used but not registered in `src/main.ts` renders nothing, silently. Restyle registered ones with tokens via `:deep()`.
+- Global bottom drawers render inside `BottomSheet.vue` (native `<dialog>`) using `DrawerHeader.vue`.
 
 ## Cached views
 
@@ -34,7 +34,7 @@ AGENTS.md already carries the component map, the Element Plus registration rule,
 
 - `variable.scss` is auto-injected into every SCSS block by `vite.config.ts`; components use its aliases and mixins directly.
 - Alias roles: `$Surface0` page → `$Surface1` cards and rows → `$Surface2` sheets, dialogs, inputs. `$Border` for dividers, `$BorderStrong` for control outlines. `$Shiny` only for shiny/completion. `$Danger*` always paired with a word. Tap targets at least `$SizeTap`.
-- Dex numbers via `formatDexNumber`, completion via `toPercent`, type icons via `getTypeIconUrl`.
+- Dex numbers via `formatDexNumber`, completion via `toPercent`, type icons via `getTypeIconUrl` (from `@/constants/typeIcons`).
 
 ## Layout
 

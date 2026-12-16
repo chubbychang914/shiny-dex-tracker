@@ -124,7 +124,8 @@ import { useRoute } from 'vue-router'
 import { useBottomDrawerStore } from '@/stores/bottomDrawer'
 import { useFilterQueriesStore } from '@/stores/filterQueries'
 import { capitalizeFirstLetter } from '@/utils/helpers'
-import { getTypeIconUrl, REGIONS, TYPES } from '@/constants/referenceData'
+import { REGIONS, TYPES } from '@/constants/referenceData'
+import { getTypeIconUrl } from '@/constants/typeIcons'
 import {
   DEFAULT_DEX_FILTERS,
   getSingleDexFilter,

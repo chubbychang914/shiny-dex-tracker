@@ -30,8 +30,7 @@ describe('NavbarLayout', () => {
 
     const wrapper = mount(NavbarLayout, {
       global: {
-        plugins: [router],
-        stubs: { 'el-input': true }
+        plugins: [router]
       }
     })
 
@@ -58,8 +57,7 @@ describe('NavbarLayout', () => {
 
     const wrapper = mount(NavbarLayout, {
       global: {
-        plugins: [router],
-        stubs: { 'el-input': true }
+        plugins: [router]
       }
     })
 
@@ -93,22 +91,23 @@ describe('NavbarLayout', () => {
 
     const wrapper = mount(NavbarLayout, {
       global: {
-        plugins: [router],
-        stubs: { 'el-input': true }
+        plugins: [router]
       }
     })
 
     const searchButton = () => wrapper.get('button[aria-label="Search Pokémon"]')
-    const searchInput = wrapper.findComponent({ name: 'el-input' })
+    const searchInput = wrapper.get('input[aria-label="Search Pokémon"]')
 
     expect(searchButton().classes()).not.toContain('pill-icon-btn--on')
 
-    searchInput.vm.$emit('update:modelValue', 'pika')
-    await flushPromises()
+    await searchInput.setValue('pika')
     expect(searchButton().classes()).toContain('pill-icon-btn--on')
 
-    searchInput.vm.$emit('update:modelValue', '   ')
-    await flushPromises()
+    await wrapper.get('button[aria-label="Clear search"]').trigger('click')
+    expect((searchInput.element as HTMLInputElement).value).toBe('')
+    expect(searchButton().classes()).not.toContain('pill-icon-btn--on')
+
+    await searchInput.setValue('   ')
     expect(searchButton().classes()).not.toContain('pill-icon-btn--on')
   })
 
@@ -123,8 +122,7 @@ describe('NavbarLayout', () => {
 
     const wrapper = mount(NavbarLayout, {
       global: {
-        plugins: [router],
-        stubs: { 'el-input': true }
+        plugins: [router]
       }
     })
 

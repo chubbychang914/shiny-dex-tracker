@@ -127,6 +127,11 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
   let floorTexture: THREE.CanvasTexture | null = null
   let hd2d: Hd2dPipeline | null = null
   let isDisposed = false
+  let pendingFrame = 0
+  let lastViewCenterX = NaN
+  let lastViewCenterY = NaN
+  let lastViewW = 0
+  let lastViewH = 0
 
   let viewW = 390
   let viewH = 844
@@ -222,24 +227,27 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
     const originIndex = Math.max(0, options.familyIds.indexOf(options.originId))
     const layout = computeFamilyLayout(options.familyIds.length, originIndex)
     const pedestalMaterial = new THREE.MeshToonMaterial({ gradientMap, color: readToken('meadow-wall', '#e6eeeb') })
+    const pedestalGeometry = new THREE.CylinderGeometry(0.62, 0.7, PEDESTAL_TOP, 20)
+    const ringGeometry = new THREE.TorusGeometry(0.64, 0.05, 6, 28)
+    const spriteGeometry = new THREE.PlaneGeometry(SPRITE_SIZE, SPRITE_SIZE)
 
     options.familyIds.forEach((id, idx) => {
       const { x, z } = layout[idx]!
       const group = new THREE.Group()
       group.position.set(x, 0, z)
 
-      const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.7, PEDESTAL_TOP, 20), pedestalMaterial)
+      const pedestal = new THREE.Mesh(pedestalGeometry, pedestalMaterial)
       pedestal.position.y = PEDESTAL_TOP / 2
       group.add(pedestal)
 
       const ringMaterial = new THREE.MeshToonMaterial({ gradientMap, color: readToken('accent', '#dc1f28') })
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.64, 0.05, 6, 28), ringMaterial)
+      const ring = new THREE.Mesh(ringGeometry, ringMaterial)
       ring.rotation.x = Math.PI / 2
       ring.position.y = PEDESTAL_TOP
       group.add(ring)
 
       const spriteMaterial = new THREE.MeshBasicMaterial({ transparent: true, alphaTest: 0.08 })
-      const sprite = new THREE.Mesh(new THREE.PlaneGeometry(SPRITE_SIZE, SPRITE_SIZE), spriteMaterial)
+      const sprite = new THREE.Mesh(spriteGeometry, spriteMaterial)
       sprite.position.y = FOCUS_HEIGHT
       sprite.visible = false
       sprite.userData.pokemonId = id
@@ -258,6 +266,7 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
         spriteMaterial.map = texture
         spriteMaterial.needsUpdate = true
         sprite.visible = true
+        invalidate()
       })
     })
     updateCaughtRings()
@@ -273,6 +282,7 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
       member.ringMaterial.emissive.set(isCaught ? shiny : 0x000000)
       member.ringMaterial.emissiveIntensity = isCaught ? 0.7 : 0
     })
+    invalidate()
   }
 
   const buildScene = () => {
@@ -282,7 +292,7 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
     viewH = container.clientHeight || window.innerHeight
 
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
+      renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'low-power' })
     } catch {
       isWebGLSupported.value = false
       return
@@ -344,6 +354,10 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
     scene.add(center)
     risers.push({ object: center, delay: 0.32 })
 
+    const treeMaterials = {
+      trunk: new THREE.MeshToonMaterial({ gradientMap, map: centerTextures.treeTrunk }),
+      foliage: new THREE.MeshToonMaterial({ gradientMap, map: centerTextures.treeFoliage })
+    }
     const treeSpots: [number, number][] = [
       [minX - 1.6, backZ - 1.4],
       [maxX + 1.6, backZ - 1.4],
@@ -351,7 +365,7 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
       [maxX + 2.1, frontZ - 1.6]
     ]
     treeSpots.forEach(([x, z], idx) => {
-      const tree = buildVoxelTree(gradientMap, centerTextures!)
+      const tree = buildVoxelTree(gradientMap, centerTextures!, treeMaterials)
       tree.position.set(x, 0, z)
       castShadows(tree)
       scene!.add(tree)
@@ -373,7 +387,7 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
 
     timer = new THREE.Timer()
     timer.connect(document)
-    renderer.setAnimationLoop(renderFrame)
+    syncLoop()
 
     if (typeof ResizeObserver !== 'undefined') {
       resizeObserver = new ResizeObserver(([entry]) => {
@@ -384,6 +398,7 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
         viewH = height
         renderer.setSize(width, height)
         hd2d?.setSize(width, height)
+        invalidate()
       })
       resizeObserver.observe(container)
     }
@@ -402,10 +417,19 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
   }
 
   const setViewCenter = (px: { x: number; y: number }) => {
-    camera?.setViewOffset(viewW, viewH, viewW / 2 - px.x, viewH / 2 - px.y, viewW, viewH)
+    if (!camera) return
+    if (px.x === lastViewCenterX && px.y === lastViewCenterY && viewW === lastViewW && viewH === lastViewH) {
+      return
+    }
+    lastViewCenterX = px.x
+    lastViewCenterY = px.y
+    lastViewW = viewW
+    lastViewH = viewH
+    camera.setViewOffset(viewW, viewH, viewW / 2 - px.x, viewH / 2 - px.y, viewW, viewH)
   }
 
   const renderFrame = () => {
+    pendingFrame = 0
     if (!renderer || !scene || !camera || !timer) return
     timer.update()
     const delta = Math.min(0.05, timer.getDelta())
@@ -483,7 +507,10 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
     const member = members.find((m) => m.id === id)
     if (!member) return
     lookAtGoal.copy(member.position)
-    if (isReducedMotion) lookAt.copy(lookAtGoal)
+    if (isReducedMotion) {
+      lookAt.copy(lookAtGoal)
+      invalidate()
+    }
   }
 
   // ******************************
@@ -528,6 +555,7 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
     const next = clampOrbit(targetYaw - dx * 0.008, targetPitch + dy * 0.006)
     targetYaw = next.yaw
     targetPitch = next.pitch
+    if (isReducedMotion) invalidate()
   }
 
   const handlePointerUp = (event: PointerEvent) => {
@@ -552,9 +580,16 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
   // ******************************
   // LIFECYCLE
   // ******************************
-  const handleVisibility = () => {
+  const syncLoop = () => {
     if (!renderer) return
-    renderer.setAnimationLoop(document.hidden || isDisposed ? null : renderFrame)
+    const shouldRun = !isDisposed && !document.hidden
+    renderer.setAnimationLoop(shouldRun && !isReducedMotion ? renderFrame : null)
+    if (shouldRun && isReducedMotion) invalidate()
+  }
+
+  function invalidate() {
+    if (!renderer || isDisposed || pendingFrame || !isReducedMotion || document.hidden) return
+    pendingFrame = requestAnimationFrame(renderFrame)
   }
 
   const handleContextLost = (event: Event) => {
@@ -564,7 +599,11 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
 
   const dispose = () => {
     isDisposed = true
-    document.removeEventListener('visibilitychange', handleVisibility)
+    if (pendingFrame) {
+      cancelAnimationFrame(pendingFrame)
+      pendingFrame = 0
+    }
+    document.removeEventListener('visibilitychange', syncLoop)
     resizeObserver?.disconnect()
     resizeObserver = null
     timer?.dispose()
@@ -594,7 +633,7 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
     if (!isWebGLSupported.value) return
     buildScene()
     focusOn(options.focusId.value)
-    document.addEventListener('visibilitychange', handleVisibility)
+    document.addEventListener('visibilitychange', syncLoop)
   })
 
   onBeforeUnmount(dispose)

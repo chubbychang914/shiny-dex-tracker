@@ -30,6 +30,7 @@
 
     <div class="home-garden-slot">
       <HomeGarden
+        v-if="isGardenMounted"
         :roamer-ids="roamerIds"
         :progress="nationalTotal ? nationalCaught / nationalTotal : 0"
         :sprite-style="userPreferencesStore.spriteStyle"
@@ -88,7 +89,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { GAME_ICONS, GARDEN_MAX_ROAMERS } from '@/constants/referenceData'
 import { useCaughtPokemonStore } from '@/stores/caughtPokemon'
@@ -118,6 +119,32 @@ const isNationalComplete = computed(() => nationalTotal.value > 0 && nationalCau
 const roamerIds = getRandomCaughtIds(caughtStore.caughtByGroup, GARDEN_MAX_ROAMERS)
 // Start fetching & decoding sprites right away so they overlap with the lazy three.js chunk load
 preloadSpriteImages(roamerIds, userPreferencesStore.spriteStyle)
+
+// Defer mounting the 3D garden until after first paint so Three.js doesn't compete with initial render
+const isGardenMounted = ref(false)
+let gardenRafId: number | null = null
+let gardenIdleId: number | null = null
+let gardenTimerId: ReturnType<typeof setTimeout> | null = null
+
+onMounted(() => {
+  const mountGarden = () => {
+    isGardenMounted.value = true
+  }
+  gardenRafId = requestAnimationFrame(() => {
+    gardenRafId = null
+    if (typeof window.requestIdleCallback === 'function') {
+      gardenIdleId = window.requestIdleCallback(mountGarden, { timeout: 150 })
+    } else {
+      gardenTimerId = setTimeout(mountGarden, 0)
+    }
+  })
+})
+
+onBeforeUnmount(() => {
+  if (gardenRafId !== null) cancelAnimationFrame(gardenRafId)
+  if (gardenIdleId !== null) window.cancelIdleCallback?.(gardenIdleId)
+  if (gardenTimerId !== null) clearTimeout(gardenTimerId)
+})
 </script>
 
 <style lang="scss" scoped>

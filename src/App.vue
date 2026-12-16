@@ -13,19 +13,16 @@
       </RouterView>
     </main>
     <FooterLayout />
-    <el-drawer
+    <BottomSheet
       v-model="bottomDrawerStore.isOpen"
-      direction="btt"
       :size="bottomDrawerStore.drawerSize"
-      :destroy-on-close="true"
-      :with-header="false"
       @closed="bottomDrawerStore.closeDrawer()"
     >
       <component
         v-if="bottomDrawerStore.currentComponent"
         :is="drawerComponents[bottomDrawerStore.currentComponent]"
       />
-    </el-drawer>
+    </BottomSheet>
     <!-- LONG-PRESS 3D INSPECT (three.js loads on the first long-press) -->
     <PokemonInspect v-if="inspectStore.isOpen" />
     <ConfirmDialog />
@@ -42,6 +39,7 @@ import { getDexGroupByPokedexName } from '@/constants/referenceData'
 import NavbarLayout from '@/components/organisms/layouts/NavbarLayout.vue'
 import FooterLayout from '@/components/organisms/layouts/FooterLayout.vue'
 import ConfirmDialog from '@/components/organisms/modals/ConfirmDialog.vue'
+import BottomSheet from '@/components/organisms/drawers/BottomSheet.vue'
 import HdAtmosphere from '@/components/atoms/HdAtmosphere.vue'
 
 const bottomDrawerStore = useBottomDrawerStore()
@@ -97,41 +95,5 @@ const drawerComponents = {
   &--full-bleed {
     padding-bottom: 0;
   }
-}
-
-:deep(.el-overlay) {
-  z-index: 9999 !important;
-  background-color: $Scrim;
-  // HD-2D depth: whatever sits behind a sheet drops out of focus
-  backdrop-filter: blur(1.5px);
-  -webkit-backdrop-filter: blur(1.5px);
-}
-
-:deep(.el-drawer) {
-  z-index: 10000 !important;
-  background-color: $Surface2;
-  border-radius: $RadiusSheet $RadiusSheet 0 0;
-  border-top: 1px solid $MeadowBorder;
-  // The second shadow fills in below the sheet while its spring overshoots upward
-  box-shadow:
-    $ShadowOverlay,
-    0 64px 0 0 $Surface2;
-  overflow: hidden;
-}
-
-// Springy sheets (README: Motion): the sheet overshoots a touch as it lands
-:global(.el-drawer-fade-enter-active .el-drawer.btt),
-:global(.el-drawer-fade-leave-active .el-drawer.btt) {
-  transition-duration: $DurSheet;
-}
-
-:global(.el-drawer-fade-enter-active .el-drawer.btt) {
-  transition-timing-function: $EaseSpring;
-}
-
-:deep(.el-drawer__body) {
-  padding: 0px;
-  background-color: $Surface2;
-  color: $Ink;
 }
 </style>

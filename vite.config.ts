@@ -48,12 +48,27 @@ export default defineConfig({
         // Cached at install → instant offline access
         // ==================================================
         globPatterns: ['**/*.{js,css,html,json,png,jpg,webp,svg,ico}'], // Precache all app assets including icons & webp
+        globIgnores: ['data/details/*.json'], // Lazy per-game inspect details are runtime-cached on first view
 
         // ==================================================
-        // RUNTIME CACHE: External Pokémon sprites from GitHub
+        // RUNTIME CACHE: External Pokémon sprites & lazy game details
         // Cached as users browse → offline after first view
         // ==================================================
         runtimeCaching: [
+          {
+            urlPattern: /\/data\/details\/.*\.json$/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'pokemon-details',
+              expiration: {
+                maxEntries: 20,
+                maxAgeSeconds: 60 * 60 * 24 * 365
+              },
+              cacheableResponse: {
+                statuses: [200]
+              }
+            }
+          },
           {
             urlPattern: /^https:\/\/raw\.githubusercontent\.com\/PokeAPI\/sprites\/.*/i, // REQUIRED: What URLs to cache
             handler: 'CacheFirst',                                                       // REQUIRED: How to cache (options: 'CacheFirst', 'NetworkFirst', 'StaleWhileRevalidate', 'NetworkOnly', 'CacheOnly')

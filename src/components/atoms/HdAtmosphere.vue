@@ -4,8 +4,7 @@
     class="hd-atmosphere"
     aria-hidden="true"
   >
-    <div class="hd-atmosphere__lens hd-atmosphere__lens--top" />
-    <div class="hd-atmosphere__lens hd-atmosphere__lens--bottom" />
+    <div class="hd-atmosphere__lens" />
     <div class="hd-atmosphere__shafts" />
     <div class="hd-atmosphere__vignette" />
   </div>
@@ -16,30 +15,27 @@
   position: absolute;
   inset: 0;
   z-index: -1;
+  contain: strict;
   overflow: hidden;
   pointer-events: none;
 
-  // Tilt-shift: the ground at the top and bottom of the screen goes soft, like a lens on a diorama
+  // Tilt-shift: the ground at the top and bottom of the screen goes soft, like a lens on a diorama.
+  // Rasterizes the static meadow ground once with CSS filter instead of running live backdrop-filter passes.
   &__lens {
     position: absolute;
-    left: 0;
-    right: 0;
-    backdrop-filter: blur(0.8px);
-    -webkit-backdrop-filter: blur(0.8px);
-
-    &--top {
-      top: 0;
-      height: 22%;
-      mask-image: linear-gradient(to bottom, #000 20%, transparent);
-      -webkit-mask-image: linear-gradient(to bottom, #000 20%, transparent);
-    }
-
-    &--bottom {
-      bottom: 0;
-      height: 30%;
-      mask-image: linear-gradient(to top, #000 25%, transparent);
-      -webkit-mask-image: linear-gradient(to top, #000 25%, transparent);
-    }
+    inset: 0;
+    @include meadow-ground;
+    filter: blur(0.8px);
+    mask-image: linear-gradient(to bottom, #000 0%, #000 4.4%, transparent 22%, transparent 70%, #000 92.5%, #000 100%);
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      #000 0%,
+      #000 4.4%,
+      transparent 22%,
+      transparent 70%,
+      #000 92.5%,
+      #000 100%
+    );
   }
 
   // Two soft shafts of key light from the top-left, fading as they reach the ground

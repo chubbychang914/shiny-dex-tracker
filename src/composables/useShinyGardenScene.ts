@@ -119,10 +119,11 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
 
     const grass = createMeadowTileTexture(() => !isDisposed, onGrassReady)
     grass.repeat.set(5, 5)
+    const sideMaterial = toonOf(gradientMap, { color: readToken('meadow-tree-mid', '#3b7a4f') })
     const top = new THREE.Mesh(new THREE.CylinderGeometry(ISLAND_RADIUS, ISLAND_RADIUS, 0.5, 12), [
-      toonOf(gradientMap, { color: readToken('meadow-tree-mid', '#3b7a4f') }),
+      sideMaterial,
       toonOf(gradientMap, { map: grass }),
-      toonOf(gradientMap, { color: readToken('meadow-tree-mid', '#3b7a4f') })
+      sideMaterial
     ])
     top.position.y = -0.25
     island.add(top)
@@ -285,7 +286,7 @@ export const useShinyGardenScene = (options: ShinyGardenOptions) => {
     const height = container.clientHeight || 300
 
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' })
+      renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true, powerPreference: 'low-power' })
     } catch {
       isWebGLSupported.value = false
       isReady.value = true

@@ -64,15 +64,17 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
 import gsap from 'gsap'
 import { useLayoutStore } from '@/stores/userPreferences/layout'
+import { useUserPreferencesStore } from '@/stores/userPreferences/settings'
 import { useCaughtPokemonStore } from '@/stores/caughtPokemon'
 import { useFilterQueriesStore } from '@/stores/filterQueries'
 import { useBottomDrawerStore } from '@/stores/bottomDrawer'
 import { useDexBoxStore } from '@/stores/dexBox'
 import { getDexGroupByPokedexName } from '@/constants/referenceData'
 import { formatDexNumber, prefersReducedMotion } from '@/utils/helpers'
+import { preloadSpriteImages } from '@/utils/spritePreload'
 import {
   BOX_DRAG_START_PX,
   BOX_PULL_COMMIT_PX,
@@ -93,6 +95,7 @@ const DEFAULT_BOX_SIZE = 16 // 4x4 grid
 const MINI_BOX_SIZE = 30 // 6x5 PC box
 
 const layoutStore = useLayoutStore()
+const userPreferencesStore = useUserPreferencesStore()
 const caughtPokemonStore = useCaughtPokemonStore()
 const filterQueriesStore = useFilterQueriesStore()
 const bottomDrawerStore = useBottomDrawerStore()
@@ -129,6 +132,9 @@ let clickSuppressTimer: ReturnType<typeof setTimeout> | null = null
 let wheelAccumulated = 0
 let wheelSettleTimer: ReturnType<typeof setTimeout> | null = null
 let wheelCooldownUntil = 0
+let preloadIdleId: number | null = null
+let preloadTimerId: ReturnType<typeof setTimeout> | null = null
+let isViewActive = true
 let activeExitTween: gsap.core.Tween | null = null
 let activeEnterTween: gsap.core.Tween | null = null
 let activePullTween: gsap.core.Tween | null = null
@@ -162,7 +168,12 @@ const currentBoxPokemon = computed<readonly PokemonEntry[]>(() => {
 })
 
 const boxCaughtCount = computed(() => {
-  return currentBoxPokemon.value.filter((entry) => caughtPokemonStore.isCaught(dexGroup.value, entry.id)).length
+  const group = dexGroup.value
+  let caught = 0
+  for (const entry of currentBoxPokemon.value) {
+    if (caughtPokemonStore.isCaught(group, entry.id)) caught += 1
+  }
+  return caught
 })
 
 const isFiltered = computed(() => {
@@ -173,9 +184,7 @@ const isFiltered = computed(() => {
   )
 })
 
-const getRangeLabel = (items: readonly PokemonEntry[]): string => {
-  const first = items[0]
-  const last = items[items.length - 1]
+const getRangeLabelFromBounds = (first: PokemonEntry | undefined, last: PokemonEntry | undefined): string => {
   if (!first || !last) return ''
   if (filterQueriesStore.selectedSortOption.startsWith('name')) {
     const startLetter = first.displayName.slice(0, 3)
@@ -183,6 +192,10 @@ const getRangeLabel = (items: readonly PokemonEntry[]): string => {
     return `${startLetter}–${endLetter}`
   }
   return `#${formatDexNumber(first, props.pokedexName)}–#${formatDexNumber(last, props.pokedexName)}`
+}
+
+const getRangeLabel = (items: readonly PokemonEntry[]): string => {
+  return getRangeLabelFromBounds(items[0], items[items.length - 1])
 }
 
 // Box number lives in the pager; the header shows what is in this box and its progress
@@ -400,16 +413,23 @@ const handleStepKey = (direction: BoxTransitionDirection) => {
 const openBoxJumpDrawer = () => {
   const summaries: BoxSummaryItem[] = []
   const size = boxSize.value
+  const list = props.pokemonList
+  const group = dexGroup.value
   for (let i = 0; i < totalBoxes.value; i++) {
-    const slice = props.pokemonList.slice(i * size, (i + 1) * size)
-    const caught = slice.filter((entry) => caughtPokemonStore.isCaught(dexGroup.value, entry.id)).length
+    const start = i * size
+    const end = Math.min(list.length, start + size)
+    const total = end - start
+    let caught = 0
+    for (let j = start; j < end; j++) {
+      if (caughtPokemonStore.isCaught(group, list[j]!.id)) caught += 1
+    }
     summaries.push({
       index: i,
       label: `Box ${i + 1}`,
-      rangeText: getRangeLabel(slice),
+      rangeText: getRangeLabelFromBounds(list[start], list[end - 1]),
       caught,
-      total: slice.length,
-      isComplete: slice.length > 0 && caught >= slice.length
+      total,
+      isComplete: total > 0 && caught >= total
     })
   }
   dexBoxStore.setJumpContext(props.pokedexName, summaries)
@@ -568,6 +588,53 @@ const handleWheel = (event: WheelEvent) => {
   }, BOX_WHEEL_SETTLE_MS)
 }
 
+const cancelScheduledPreload = () => {
+  if (preloadIdleId !== null) {
+    window.cancelIdleCallback?.(preloadIdleId)
+    preloadIdleId = null
+  }
+  if (preloadTimerId !== null) {
+    clearTimeout(preloadTimerId)
+    preloadTimerId = null
+  }
+}
+
+const scheduleAdjacentBoxPreload = () => {
+  cancelScheduledPreload()
+  if (!isViewActive || totalBoxes.value <= 1) return
+  const nav = navigator as Navigator & { connection?: { saveData?: boolean } }
+  if (nav.connection?.saveData) return
+
+  const style = userPreferencesStore.spriteStyle
+  const current = boxIndex.value
+  const size = boxSize.value
+  const total = totalBoxes.value
+  const list = props.pokemonList
+
+  const run = () => {
+    preloadIdleId = null
+    preloadTimerId = null
+    if (!isViewActive) return
+    const targetBoxes = style === 'default' ? [current + 1, current - 1] : [current + 1]
+    const ids: number[] = []
+    for (const box of targetBoxes) {
+      if (box < 0 || box >= total) continue
+      const start = box * size
+      const end = Math.min(list.length, start + size)
+      for (let i = start; i < end; i++) {
+        ids.push(list[i]!.id)
+      }
+    }
+    if (ids.length > 0) preloadSpriteImages(ids, style)
+  }
+
+  if (typeof window.requestIdleCallback === 'function') {
+    preloadIdleId = window.requestIdleCallback(run, { timeout: 300 })
+  } else {
+    preloadTimerId = setTimeout(run, 150)
+  }
+}
+
 // ******************************
 // WATCHERS & LIFECYCLE
 // ******************************
@@ -584,27 +651,34 @@ watch(
   }
 )
 
-// Reset to Box 1 when active filters/search/sort, layout, or dex changes
-watch(
-  () =>
-    [
-      props.pokedexName,
-      layoutType.value,
-      filterQueriesStore.searchQuery,
-      filterQueriesStore.selectedSortOption,
-      filterQueriesStore.selectedRegions.join(','),
-      filterQueriesStore.selectedTypes.join(',')
-    ] as const,
-  () => {
-    transitionToken++
-    pendingBoxIndex = null
-    killActiveAnimations(true)
-    isTransitioning.value = false
-    resetPullState(false)
-    dexBoxStore.setBoxIndex(props.pokedexName, 0, totalBoxes.value)
-    if (stageRef.value) stageRef.value.scrollTop = 0
-  }
-)
+const getFilterSignature = () =>
+  [
+    props.pokedexName,
+    layoutType.value,
+    filterQueriesStore.searchQuery,
+    filterQueriesStore.selectedSortOption,
+    filterQueriesStore.selectedRegions.join(','),
+    filterQueriesStore.selectedTypes.join(',')
+  ].join('|')
+
+let lastFilterSignature = getFilterSignature()
+
+const resetToFirstBox = () => {
+  transitionToken++
+  pendingBoxIndex = null
+  killActiveAnimations(true)
+  isTransitioning.value = false
+  resetPullState(false)
+  dexBoxStore.setBoxIndex(props.pokedexName, 0, totalBoxes.value)
+  if (stageRef.value) stageRef.value.scrollTop = 0
+}
+
+// Reset to Box 1 when active filters/search/sort, layout, or dex changes (skip while hidden in keep-alive)
+watch(getFilterSignature, (nextSignature) => {
+  if (!isViewActive || nextSignature === lastFilterSignature) return
+  lastFilterSignature = nextSignature
+  resetToFirstBox()
+})
 
 // Clamp active box index if list shrinks
 watch(
@@ -617,11 +691,30 @@ watch(
   }
 )
 
+watch([boxIndex, () => props.pokemonList, () => userPreferencesStore.spriteStyle], scheduleAdjacentBoxPreload, {
+  flush: 'post'
+})
+
 onMounted(() => {
   stageRef.value?.addEventListener('touchmove', handleTouchMove, { passive: false })
+  scheduleAdjacentBoxPreload()
+})
+
+onActivated(() => {
+  isViewActive = true
+  scheduleAdjacentBoxPreload()
+  void nextTick(() => {
+    const nextSignature = getFilterSignature()
+    if (isViewActive && nextSignature !== lastFilterSignature) {
+      lastFilterSignature = nextSignature
+      resetToFirstBox()
+    }
+  })
 })
 
 onDeactivated(() => {
+  isViewActive = false
+  cancelScheduledPreload()
   clearTimers()
   // Leaving mid-transition still lands on the box it was heading to
   finishTransition()
@@ -633,6 +726,7 @@ onDeactivated(() => {
 
 onBeforeUnmount(() => {
   stageRef.value?.removeEventListener('touchmove', handleTouchMove)
+  cancelScheduledPreload()
   clearTimers()
   killActiveAnimations(true)
 })
@@ -692,7 +786,6 @@ onBeforeUnmount(() => {
   grid-template-columns: repeat(var(--cols), var(--tile-w));
   grid-template-rows: repeat(var(--rows), calc(var(--tile-w) * var(--tile-ratio)));
   gap: var(--row-gap) var(--col-gap);
-  will-change: transform;
 
   &.box-layout-default {
     --cols: 4;

@@ -53,7 +53,7 @@ export type StructuredPokemonData = {
 `normalizePokemonEntry()` accepts both shapes (pre-normalized entries are detected by `speciesId` + `displayName`) and freezes the entry, `types`, and `dexMap`.
 
 ### Detail data (`public/data/`, generated; read by the inspect view)
-Written by the same generator for the long-press inspect view (Evolution / Moves / Pokédex tabs), which loads it through `src/utils/inspectData.ts` (one cached fetch per file). All files are minified JSON, keyed by catalog `id` (as strings), and precached by the existing Workbox `**/*.json` glob. Load them lazily: they total ~0.9 MB raw.
+Written by the same generator for the long-press inspect view (Evolution / Moves / Pokédex tabs), which loads it through `src/utils/inspectData.ts` (one cached fetch per file). All files are minified JSON, keyed by catalog `id` (as strings). `moves.json` and `evolutions.json` are precached by Workbox, while `data/details/<group>.json` (~847 KB total) are excluded from install precaching and runtime-cached with Workbox `CacheFirst` on first view. Load them lazily: they total ~0.9 MB raw.
 
 | File | Content |
 | :--- | :--- |

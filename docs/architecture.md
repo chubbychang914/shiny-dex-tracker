@@ -30,7 +30,7 @@ flowchart TD
 
 ## App Bootstrap (`src/main.ts`)
 
-1. Imports `styles/tokens.scss` once, then registers selective Element Plus components (`ElDrawer`, `ElInput`) with per-component CSS imports. Icons are local (`atoms/AppIcon.vue`).
+1. Imports `styles/tokens.scss` once. Icons are local (`atoms/AppIcon.vue`).
 2. Installs Pinia (`createPinia()`).
 3. Eagerly initializes `useThemeStore()` (an inline script in `index.html` already applied the saved `data-theme` and `theme-color` meta before first paint).
 4. Starts `void pokeApiDataStore.initData()` asynchronously so the UI mounts immediately without waiting on JSON parsing.
@@ -42,7 +42,7 @@ flowchart TD
 - **Top (`auto`)**: `NavbarLayout.vue` — seamless floating meadow header with frosted pill controls (Back, title pill, in-place search toggle/input, `4×4` / `30`-Pokémon box toggle, and filter drawer trigger on dex routes). Clears search query whenever `route.fullPath` changes.
 - **Middle (`1fr`)**: `<main class="main-content">` hosting `<RouterView>` inside `<keep-alive :include="['NationalDexView', 'GameDexDetailView']">`.
 - **Bottom (floating)**: `FooterLayout.vue` — meadow-glass 4-tab pill dock, absolutely positioned over `main` (backdrop blur, sliding `$AccentSoft` droplet on the active tab, `env(safe-area-inset-bottom)` gap). `main` pads its bottom by `--dock-clearance` (set on `.app-layout`) so content never ends under it. Routes with `meta.fullBleed` (`/game-dex`) drop that padding: the view paints under the dock and pads its own bottom controls by `var(--dock-clearance, 0px)`.
-- **Global Overlays**: `<el-drawer direction="btt" :destroy-on-close="true">` driven by `useBottomDrawerStore` and lazily mapped via `drawerComponents` in `App.vue` (`advanced-filters`, `box-jump`) and `<ConfirmDialog />` (native `<dialog>`) driven by `useConfirmDialogStore`.
+- **Global Overlays**: `<BottomSheet>` (native `<dialog>` bottom sheet) driven by `useBottomDrawerStore` and lazily mapped via `drawerComponents` in `App.vue` (`advanced-filters`, `box-jump`) and `<ConfirmDialog />` (native `<dialog>`) driven by `useConfirmDialogStore`.
 
 ### Route Table (`src/router/index.ts`)
 
@@ -77,7 +77,7 @@ flowchart TD
 - `src/components/molecules/meadow/` — `PixelDioramaHeader.vue`, `BoxPager.vue`
 - `src/components/molecules/settings/` — `SettingsSection.vue`, `SettingsRow.vue`, `SettingsToggle.vue`, `SettingsSegmentedControl.vue`, `TrainerProfileCard.vue`
 - `src/components/organisms/layouts/` — `NavbarLayout.vue`, `FooterLayout.vue`, `DexLayout.vue`, `NoDataLayout.vue`
-- `src/components/organisms/drawers/` — `AdvancedFilters.vue`, `BoxJumpDrawer.vue`
+- `src/components/organisms/drawers/` — `BottomSheet.vue`, `AdvancedFilters.vue`, `BoxJumpDrawer.vue`
 - `src/components/organisms/modals/` — `ConfirmDialog.vue`
 - `src/components/organisms/games/` — `GameRooms.vue` (async in `_GameDexView.vue`; `useGameRoomScene`: a row of open corner-room dioramas, one per visible game (`src/utils/gameRoomDioramas.ts`): a back wall in the game's colour with its name painted on, a window onto a pixel backdrop of its world, set pieces along the walls and ink outlines; static meshes merged per material, rooms off screen not drawn, MSAA on the HD-2D pipeline. Its box legendaries from `GAME_CARD_VISUALS` roam the open front of the floor. Drag slides the row 1:1, release (or the prev/next arrows) springs to a room and selects it straight away (`src/utils/gameRoomRow.ts`). The row loops: each room stands in the slot nearest the scroll position, so past the last game comes the first, and the sun's shadow box follows the front room in whole shadow-map texels. Below it: a fixed-height progress card in the game's colour (`data-game-scope`; fixed so the stage never resizes between games), a Stats button and 44px jump pills. The scene is keyed on theme mode, sprite style and the visible games, and pauses while the stats view covers it), `GameCardDeck.vue` (the 2D trading-card deck; shown instead when WebGL is missing or its context is lost; progress from `src/composables/useGameProgress.ts`) and `GameDexStats.vue` (full-view shiny stats and Base/DLC Pokédex picker; `_GameDexView.vue` owns the `?game=` / `?view=stats` URL contract and the GSAP transition: the camera dives into the front room and the stats page springs out of the room's on-screen box, or the card flips on the deck; the navbar back button reverses it)
 - `src/components/organisms/inspect/` — `PokemonInspect.vue` (long-press / `I` key overlay, loaded async by `App.vue`: framed trading card with Evolution, Moves and Pokédex tabs, a game chip row on the National Dex, foil edge when caught, 2D fallback without WebGL) and `InspectStage.vue` (hosts `usePokemonInspectScene`: the camera starts straight above the tile's sprite and tilts down into the meadow while the trees and Pokémon Center rise and the HD-2D lens fades in; closing reverses it)

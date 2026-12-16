@@ -4,16 +4,14 @@ import gsap from 'gsap'
 import type { LineMaterial } from 'three/addons/lines/LineMaterial.js'
 import { BOX_DRAG_START_PX } from '@/utils/boxTransition'
 import { isWebGLAvailable, prefersReducedMotion } from '@/utils/helpers'
+import { createToonGradientMap, createTreeTextureSet, type TreeTextureSet } from '@/utils/pokemonCenterTexture'
 import {
-  createPokemonCenterTextureSet,
-  createToonGradientMap,
-  type PokemonCenterTextureSet
-} from '@/utils/pokemonCenterTexture'
-import {
+  createMeadowTileTexture,
   createRoamer,
   createRoamerShadowParts,
   disposeObjectTree,
   disposeRenderer,
+  revealRoamer,
   stepRoamer,
   stepRoamerAppear,
   type Roamer
@@ -109,6 +107,7 @@ type Room = {
 export const useGameRoomScene = (options: GameRoomSceneOptions) => {
   const isWebGLSupported = ref(isWebGLAvailable())
   const isReducedMotion = prefersReducedMotion()
+  const maxUploadsPerFrame = options.spriteStyle === 'home' || options.spriteStyle === 'artwork' ? 1 : 2
   const count = options.faces.value.length
 
   let renderer: THREE.WebGLRenderer | null = null
@@ -116,7 +115,8 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
   let camera: THREE.PerspectiveCamera | null = null
   let timer: THREE.Timer | null = null
   let hd2d: Hd2dPipeline | null = null
-  let centerTextures: PokemonCenterTextureSet | null = null
+  let treeTextures: TreeTextureSet | null = null
+  let grassTexture: THREE.CanvasTexture | null = null
   let roamerParts: ReturnType<typeof createRoamerShadowParts> | null = null
   let outlineMaterial: LineMaterial | null = null
   let lamp: THREE.PointLight | null = null
@@ -129,6 +129,7 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
   let isActive = true
   let pendingFrame = 0
   const rooms: Room[] = []
+  const pendingReveals: { roamer: Roamer; texture: THREE.Texture }[] = []
 
   // Row motion: position is the scroll in slots (unbounded: the row loops); the spring pulls it to the `target` slot
   let position = Math.min(Math.max(0, options.initialIndex), Math.max(0, count - 1))
@@ -190,21 +191,36 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
     centre.set(x, 0, z)
   }
 
+  const pickRoomRoamPoint = () => pickRoomPoint(Math.random(), Math.random())
+
+  const flushPendingReveals = (limit: number) => {
+    let uploaded = 0
+    while (uploaded < limit && pendingReveals.length > 0) {
+      const next = pendingReveals.shift()!
+      renderer?.initTexture(next.texture)
+      revealRoamer(next.roamer, next.texture, isReducedMotion)
+      uploaded += 1
+    }
+  }
+
   // ******************************
   // BUILD
   // ******************************
   const buildRooms = (gradientMap: THREE.Texture) => {
-    if (!scene || !centerTextures || !renderer || !outlineMaterial) return
+    if (!scene || !treeTextures || !renderer || !outlineMaterial) return
     roamerParts = createRoamerShadowParts(ROAMER_SIZE)
     const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
+    grassTexture = steadyPixelTexture(createMeadowTileTexture(() => !isDisposed, invalidate))
+    grassTexture.repeat.set(0.5, 0.5)
     options.faces.value.forEach((face, i) => {
       const diorama = buildRoomDiorama(
         face.group,
         gradientMap,
-        centerTextures!,
+        treeTextures!,
         options.mode,
         anisotropy,
-        () => !isDisposed
+        () => !isDisposed,
+        grassTexture!
       )
       castShadows(diorama.group)
       const outlines = buildOutlines(diorama.group, outlineMaterial!)
@@ -221,10 +237,16 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
             spriteStyle: options.spriteStyle,
             size: ROAMER_SIZE,
             phase: idx * 1.9 + i,
-            pickPoint: () => pickRoomPoint(Math.random(), Math.random()),
+            pickPoint: pickRoomRoamPoint,
             shadowParts: roamerParts!,
             isAlive: () => !isDisposed,
-            onTextureLoaded: invalidate
+            onTextureReady: (roamer, texture) => {
+              pendingReveals.push({ roamer, texture })
+              if (isReducedMotion) {
+                flushPendingReveals(Infinity)
+                invalidate()
+              }
+            }
           })
         )
       })
@@ -300,7 +322,7 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
     const height = container.clientHeight || 420
 
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' })
+      renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true, powerPreference: 'low-power' })
     } catch {
       isWebGLSupported.value = false
       options.onContextLost()
@@ -335,11 +357,12 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
     scene.add(lamp)
 
     const gradientMap = createToonGradientMap()
-    centerTextures = createPokemonCenterTextureSet(options.mode)
+    treeTextures = createTreeTextureSet(options.mode)
     // Tree foliage and trunks shrink in the distance: keep them from sparkling as the row slides
-    steadyPixelTexture(centerTextures.treeFoliage)
-    steadyPixelTexture(centerTextures.treeTrunk)
+    steadyPixelTexture(treeTextures.treeFoliage)
+    steadyPixelTexture(treeTextures.treeTrunk)
     outlineMaterial = createOutlineMaterial()
+    const fontsAlreadyLoaded = document.fonts?.status === 'loaded'
     buildRooms(gradientMap)
 
     // A shadow catcher under the rooms on screen; it travels with the sun
@@ -347,6 +370,13 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
     scene.add(catcher)
 
     resize(width, height)
+
+    // Pre-compile scene & alpha-tested sprite shadow shaders before mascot textures arrive
+    const probeRoamer = rooms[0]?.roamers[0]
+    const hideProbeAfterWarmup = Boolean(probeRoamer && probeRoamer.appearProgress < 0)
+    if (hideProbeAfterWarmup) probeRoamer!.sprite.visible = true
+    renderer.compile(scene, camera)
+    if (hideProbeAfterWarmup && probeRoamer!.appearProgress < 0) probeRoamer!.sprite.visible = false
 
     timer = new THREE.Timer()
     timer.connect(document)
@@ -369,7 +399,7 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
       })
       intersectionObserver.observe(container)
     }
-    if (document.fonts?.ready) {
+    if (!fontsAlreadyLoaded && document.fonts?.ready) {
       void document.fonts.ready.then(() => {
         if (!isDisposed) drawSigns()
       })
@@ -509,6 +539,8 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
     const delta = Math.min(0.05, timer.getDelta())
     const elapsed = timer.getElapsed()
 
+    flushPendingReveals(isReducedMotion ? Infinity : maxUploadsPerFrame)
+
     if (isSpringing) {
       const next = springStep({ value: position, velocity }, target, delta)
       position = next.value
@@ -530,7 +562,7 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
       if (!room.root.visible) return
       const walks = !isReducedMotion && Math.abs(slot - position) < 1.1
       room.roamers.forEach((roamer) => {
-        if (walks) stepRoamer(roamer, delta, elapsed, ROAM_SPEED, () => pickRoomPoint(Math.random(), Math.random()))
+        if (walks) stepRoamer(roamer, delta, elapsed, ROAM_SPEED, pickRoomRoamPoint)
         else if (!isReducedMotion) stepRoamerAppear(roamer, delta)
         roamer.sprite.quaternion.copy(camera!.quaternion)
       })
@@ -711,6 +743,9 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
   const dispose = () => {
     isDisposed = true
     if (pendingFrame) cancelAnimationFrame(pendingFrame)
+    while (pendingReveals.length > 0) {
+      pendingReveals.pop()!.texture.dispose()
+    }
     diveTween?.kill()
     document.removeEventListener('visibilitychange', syncLoop)
     resizeObserver?.disconnect()
@@ -721,7 +756,10 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
     hd2d?.dispose()
     roamerParts?.placeholderTexture.dispose()
     roamerParts = null
-    centerTextures?.dispose()
+    grassTexture?.dispose()
+    grassTexture = null
+    treeTextures?.dispose()
+    treeTextures = null
     if (renderer) {
       renderer.domElement.removeEventListener('webglcontextlost', handleContextLost)
       disposeRenderer(renderer)

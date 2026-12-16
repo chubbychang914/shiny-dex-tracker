@@ -41,12 +41,19 @@ export const useThemeStore = defineStore('theme', () => {
   // ******************************
   // WATCH
   // ******************************
+  let isInitialThemeSync = true
   watch(
     themeMode,
     (mode) => {
+      const root = document.documentElement
+      const alreadySynced =
+        isInitialThemeSync &&
+        root.getAttribute('data-theme') === mode &&
+        Boolean(document.querySelector('meta[name="theme-color"]')?.getAttribute('content'))
+      isInitialThemeSync = false
       localStorage.setItem(THEME_MODE_STORAGE_KEY, mode)
-      document.documentElement.setAttribute('data-theme', mode)
-      syncThemeColorMeta()
+      root.setAttribute('data-theme', mode)
+      if (!alreadySynced) syncThemeColorMeta()
     },
     { immediate: true }
   )

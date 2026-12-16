@@ -119,6 +119,9 @@ describe('useFilteredPokedex', () => {
     filterStore.applyFilters({ sortBy: 'number-desc', regions: [], types: [] })
     expect(filteredPokedexData.value.map((p) => p.id)).toEqual([122, 25, 37])
 
+    filterStore.applyFilters({ sortBy: 'name-asc', regions: [], types: [] })
+    expect(filteredPokedexData.value.map((p) => p.displayName)).toEqual(['Mr. Mime', 'Pikachu', 'Vulpix'])
+
     filterStore.applyFilters({ sortBy: 'name-desc', regions: [], types: [] })
     expect(filteredPokedexData.value.map((p) => p.displayName)).toEqual(['Vulpix', 'Pikachu', 'Mr. Mime'])
 

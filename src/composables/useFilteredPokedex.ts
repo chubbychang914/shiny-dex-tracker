@@ -5,8 +5,30 @@ import { DEFAULT_DEX_FILTERS, getSingleDexFilter } from '@/utils/localStorageDB/
 import { getEntryDexNumber } from '@/utils/helpers'
 import type { PokemonEntry } from '@/types'
 
+type SearchMeta = {
+  name: string
+  slug: string
+  speciesId: string
+}
+
+const searchMetaCache = new WeakMap<PokemonEntry, SearchMeta>()
+const nameCollator = new Intl.Collator()
+
 const normalizeSearchText = (value: string): string => {
   return value.replace(/[-\s.'’:]/g, '').toLowerCase()
+}
+
+const getSearchMeta = (entry: PokemonEntry): SearchMeta => {
+  let cached = searchMetaCache.get(entry)
+  if (!cached) {
+    cached = {
+      name: normalizeSearchText(entry.displayName),
+      slug: normalizeSearchText(entry.slug),
+      speciesId: String(entry.speciesId)
+    }
+    searchMetaCache.set(entry, cached)
+  }
+  return cached
 }
 
 export const loadSavedFilterForDex = (pokedexName: string) => {
@@ -24,25 +46,27 @@ export const useFilteredPokedex = (pokedexNameSource: MaybeRefOrGetter<string>) 
     let result = pokeApiDataStore.getCountedDexEntries(dexKey)
 
     if (filterQueriesStore.selectedRegions.length > 0) {
-      const selectedRegions = filterQueriesStore.selectedRegions
-      result = result.filter((pokemon) => selectedRegions.includes(pokemon.originRegion))
+      const regionSet = new Set(filterQueriesStore.selectedRegions)
+      result = result.filter((pokemon) => regionSet.has(pokemon.originRegion))
     }
 
     if (filterQueriesStore.selectedTypes.length > 0) {
-      const selectedTypes = filterQueriesStore.selectedTypes
-      result = result.filter((pokemon) => pokemon.types.some((type) => selectedTypes.includes(type)))
+      const typeSet = new Set(filterQueriesStore.selectedTypes)
+      result = result.filter((pokemon) => pokemon.types.some((type) => typeSet.has(type)))
     }
 
     if (filterQueriesStore.searchQuery) {
       const normalizedQuery = normalizeSearchText(filterQueriesStore.searchQuery)
 
-      result = result.filter(
-        (pokemon) =>
-          normalizeSearchText(pokemon.displayName).includes(normalizedQuery) ||
-          normalizeSearchText(pokemon.slug).includes(normalizedQuery) ||
-          getEntryDexNumber(pokemon, dexKey).toString().includes(normalizedQuery) ||
-          pokemon.speciesId.toString().includes(normalizedQuery)
-      )
+      result = result.filter((pokemon) => {
+        const meta = getSearchMeta(pokemon)
+        return (
+          meta.name.includes(normalizedQuery) ||
+          meta.slug.includes(normalizedQuery) ||
+          String(getEntryDexNumber(pokemon, dexKey)).includes(normalizedQuery) ||
+          meta.speciesId.includes(normalizedQuery)
+        )
+      })
     }
 
     // Store lists are already pre-sorted in ascending dex order, and filter() preserves order
@@ -50,9 +74,9 @@ export const useFilteredPokedex = (pokedexNameSource: MaybeRefOrGetter<string>) 
       case 'number-desc':
         return [...result].reverse()
       case 'name-asc':
-        return [...result].sort((a, b) => a.displayName.localeCompare(b.displayName) || a.id - b.id)
+        return [...result].sort((a, b) => nameCollator.compare(a.displayName, b.displayName) || a.id - b.id)
       case 'name-desc':
-        return [...result].sort((a, b) => b.displayName.localeCompare(a.displayName) || b.id - a.id)
+        return [...result].sort((a, b) => nameCollator.compare(b.displayName, a.displayName) || b.id - a.id)
       case 'number-asc':
       default:
         return result

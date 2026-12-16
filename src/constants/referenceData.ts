@@ -62,15 +62,6 @@ export const TYPES = [
   'fairy'
 ]
 
-const typeIconModules = import.meta.glob<string>('/src/assets/images/typeIcons/*.png', {
-  eager: true,
-  import: 'default'
-})
-
-/** Icon URL for a Pokémon type (empty string when there is no icon) */
-export const getTypeIconUrl = (type: string): string =>
-  typeIconModules[`/src/assets/images/typeIcons/${type}.png`] ?? ''
-
 // ******************************************************************************************
 // Get all available pokedex => 'https://pokeapi.co/api/v2/pokedex?limit=100'
 // `pokemonEntries` is the dex's size (number of dex numbers; a number can hold a species, its regional

@@ -38,20 +38,35 @@
         class="navbar__search"
         :inert="!isSearchOpen || undefined"
       >
-        <el-input
-          ref="searchInputRef"
-          v-model="searchQuery"
-          size="large"
-          placeholder="Search name or #"
-          aria-label="Search Pokémon"
-          clearable
-          @input="handleChangeSearchQuery"
-          @keydown.escape="closeSearch"
-        >
-          <template #prefix>
-            <AppIcon name="search" />
-          </template>
-        </el-input>
+        <div class="navbar__search-field">
+          <AppIcon
+            class="navbar__search-icon"
+            name="search"
+            :size="18"
+          />
+          <input
+            ref="searchInputRef"
+            v-model="searchQuery"
+            type="search"
+            class="navbar__search-input"
+            placeholder="Search name or #"
+            aria-label="Search Pokémon"
+            @input="handleChangeSearchQuery"
+            @keydown.escape="closeSearch"
+          />
+          <button
+            v-if="searchQuery"
+            type="button"
+            class="navbar__search-clear"
+            aria-label="Clear search"
+            @click="clearSearch"
+          >
+            <AppIcon
+              name="close"
+              :size="16"
+            />
+          </button>
+        </div>
       </div>
 
       <div
@@ -135,7 +150,7 @@ const layoutStore = useLayoutStore()
 // ******************************
 const searchQuery = ref('')
 const isSearchOpen = ref(false)
-const searchInputRef = ref<{ focus?: () => void; blur?: () => void } | null>(null)
+const searchInputRef = ref<HTMLInputElement | null>(null)
 
 const navbarTitle = computed(() => {
   if (route.name === 'GameDexDetail') {
@@ -183,6 +198,13 @@ const handleClickAdvancedFilters = () => {
 const handleChangeSearchQuery = debounce(() => {
   filterQueriesStore.setSearchQuery(searchQuery.value)
 }, 100)
+
+const clearSearch = () => {
+  handleChangeSearchQuery.cancel()
+  searchQuery.value = ''
+  filterQueriesStore.setSearchQuery('')
+  searchInputRef.value?.focus?.()
+}
 
 const handleChangeLayoutType = () => {
   layoutStore.toggleGridLayoutType()
@@ -371,34 +393,42 @@ onBeforeUnmount(() => {
       clip-path $DurSheet $EaseOut,
       opacity $DurFast linear calc(#{$DurSheet} - #{$DurFast});
 
-    :deep(.el-input__prefix),
-    :deep(.el-input__inner),
-    :deep(.el-input__suffix) {
+    &-icon,
+    &-input,
+    &-clear {
       opacity: 0;
       transition: opacity $DurFast $EaseOut;
     }
 
-    :deep(.el-input),
-    :deep(.el-input__wrapper) {
+    &-field {
       width: 100%;
-      max-width: 100%;
       min-width: 0;
-    }
-
-    :deep(.el-input__wrapper) {
       min-height: 40px;
       padding: 0 $Space3;
+      display: flex;
+      align-items: center;
+      gap: $Space2;
       border-radius: $RadiusPill;
       @include meadow-card;
+
+      &:focus-within {
+        outline: 2px solid $Focus;
+        outline-offset: 2px;
+      }
     }
 
-    :deep(.el-input__wrapper.is-focus),
-    :deep(.el-input__wrapper:focus-within) {
-      outline: 2px solid $Focus;
-      outline-offset: 2px;
+    &-icon,
+    &-clear {
+      flex-shrink: 0;
+      color: $InkMuted;
     }
 
-    :deep(.el-input__inner) {
+    &-input {
+      flex: 1;
+      min-width: 0;
+      background: transparent;
+      border: none;
+      outline: none;
       @include text-body;
       font-size: 14px;
       color: $Ink;
@@ -406,12 +436,25 @@ onBeforeUnmount(() => {
       &::placeholder {
         color: $InkMuted;
       }
+
+      &::-webkit-search-decoration,
+      &::-webkit-search-cancel-button {
+        -webkit-appearance: none;
+        appearance: none;
+      }
     }
 
-    :deep(.el-input__prefix),
-    :deep(.el-input__suffix),
-    :deep(.el-input__clear) {
-      color: $InkMuted;
+    &-clear {
+      display: grid;
+      place-items: center;
+      width: 24px;
+      height: 24px;
+      border-radius: $RadiusPill;
+      @include focus-ring;
+
+      &:hover {
+        color: $Ink;
+      }
     }
   }
 
@@ -424,9 +467,9 @@ onBeforeUnmount(() => {
       clip-path $DurSheet $EaseOut,
       opacity $DurFast $EaseOut;
 
-    :deep(.el-input__prefix),
-    :deep(.el-input__inner),
-    :deep(.el-input__suffix) {
+    &-icon,
+    &-input,
+    &-clear {
       opacity: 1;
       transition-delay: calc(#{$DurSheet} * 0.4);
     }
