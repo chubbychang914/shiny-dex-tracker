@@ -5,6 +5,8 @@ import {
   createCenterDomeFrontCanvas,
   createCenterFrontEmissiveCanvas,
   createCenterFrontWallCanvas,
+  createGrassTileTexture,
+  createPixelGrassCanvas,
   createPixelTreeFoliageCanvas,
   createPokemonCenterTextureSet,
   createToonGradientMap,
@@ -81,6 +83,19 @@ describe('pokemonCenterTexture', () => {
       expect(trees.treeFoliage.colorSpace).toBe(THREE.SRGBColorSpace)
       expect(trees.treeTrunk.colorSpace).toBe(THREE.SRGBColorSpace)
       expect(() => trees.dispose()).not.toThrow()
+    }
+  })
+
+  it('creates repeating 32×32 pixel grass textures for dark and light modes', () => {
+    for (const mode of ['dark', 'light'] as const) {
+      expect(createPixelGrassCanvas(mode)).toMatchObject({ width: 32, height: 32 })
+      const grass = createGrassTileTexture(mode)
+      expect(grass.magFilter).toBe(THREE.NearestFilter)
+      expect(grass.minFilter).toBe(THREE.NearestFilter)
+      expect(grass.wrapS).toBe(THREE.RepeatWrapping)
+      expect(grass.wrapT).toBe(THREE.RepeatWrapping)
+      expect(grass.colorSpace).toBe(THREE.SRGBColorSpace)
+      expect(() => grass.dispose()).not.toThrow()
     }
   })
 })

@@ -6,7 +6,7 @@ import { THEME_MODES } from '@/constants/referenceData'
 
 // Minimal stand-in for the generated tokens so the theme-color sync has a surface-0 to read.
 const TOKEN_STYLE = `
-  :root, [data-theme='dark'] { --surface-0: #122922; }
+  :root, [data-theme='dark'] { --surface-0: #0d1a16; }
   [data-theme='light'] { --surface-0: #e3f2e8; }
 `
 
@@ -34,7 +34,7 @@ describe('useThemeStore', () => {
     expect(store.themeMode).toBe('dark')
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark')
     expect(localStorage.getItem(THEME_MODE_STORAGE_KEY)).toBe('dark')
-    expect(themeColor()).toBe('#122922')
+    expect(themeColor()).toBe('#0d1a16')
   })
 
   it('restores a saved light mode and migrates unknown values to dark', () => {

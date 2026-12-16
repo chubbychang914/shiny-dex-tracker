@@ -4,11 +4,10 @@ import { isWebGLAvailable, prefersReducedMotion } from '@/utils/helpers'
 import {
   createPokemonCenterTextureSet,
   createToonGradientMap,
-  getPokemonCenterPalette,
   type PokemonCenterTextureSet
 } from '@/utils/pokemonCenterTexture'
 import {
-  addBox,
+  buildPokemonCenter,
   buildVoxelTree,
   createMeadowTileTexture,
   disposeObjectTree,
@@ -177,52 +176,6 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
     return texture
   }
 
-  const buildPokemonCenter = (gradientMap: THREE.Texture, textures: PokemonCenterTextureSet) => {
-    const palette = getPokemonCenterPalette(options.mode)
-    const isDark = options.mode === 'dark'
-    const toon = (params: THREE.MeshToonMaterialParameters) => new THREE.MeshToonMaterial({ gradientMap, ...params })
-    const wallCap = toon({ color: palette.wallShade })
-    const frontWall = toon({
-      map: textures.frontWall,
-      emissiveMap: textures.frontEmissive,
-      emissive: 0xffffff,
-      emissiveIntensity: isDark ? 0.9 : 0
-    })
-    const sideWall = toon({
-      map: textures.sideWall,
-      emissiveMap: textures.sideEmissive,
-      emissive: 0xffffff,
-      emissiveIntensity: isDark ? 0.9 : 0
-    })
-    const canopyFront = toon({ map: textures.canopyFront })
-    const canopySide = toon({ map: textures.canopySide })
-    const canopySolid = toon({ color: palette.canopy })
-    const domeFront = toon({ map: textures.domeFront })
-    const domeTop = toon({ map: textures.domeTop })
-    // A Poké Ball crest is always Poké Ball red (README: ball-trim never changes)
-    const crestTop = toon({ color: readToken('ball-trim', palette.crestRed) })
-    const crestBand = toon({ color: palette.crestWhite })
-    const seam = toon({ color: palette.outline })
-
-    const center = new THREE.Group()
-    addBox(center, [5.4, 0.36, 3.2], [0, 0.18, 0], wallCap)
-    addBox(center, [5, 2.08, 2.8], [0, 1.4, 0], [sideWall, sideWall, wallCap, wallCap, frontWall, sideWall])
-    addBox(
-      center,
-      [5.54, 0.62, 3.36],
-      [0, 2.75, 0],
-      [canopySide, canopySide, canopySolid, canopySolid, canopyFront, canopySide]
-    )
-    addBox(center, [1.5, 0.38, 0.24], [0, 3.16, 1.56], canopySolid)
-    addBox(center, [0.92, 0.2, 0.12], [0, 2.94, 1.74], crestTop)
-    addBox(center, [0.92, 0.18, 0.12], [0, 2.66, 1.74], crestBand)
-    addBox(center, [0.96, 0.1, 0.14], [0, 2.8, 1.75], seam)
-    const dome = [domeFront, domeFront, domeTop, domeTop, domeFront, domeFront]
-    addBox(center, [4.9, 0.48, 2.84], [0, 3.3, 0], dome)
-    addBox(center, [3.5, 0.44, 2.14], [0, 3.74, 0], dome)
-    return center
-  }
-
   const buildFamily = (gradientMap: THREE.Texture) => {
     if (!scene) return
     const originIndex = Math.max(0, options.familyIds.indexOf(options.originId))
@@ -310,7 +263,7 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
     const floorWorldPerPx = (2 * TAN_HALF_FOV * (introDist + FOCUS_HEIGHT)) / viewH
 
     const isDark = options.mode === 'dark'
-    const surface = readToken('surface-0', isDark ? '#122922' : '#e3f2e8')
+    const surface = readToken('surface-0', isDark ? '#0d1a16' : '#e3f2e8')
     scene = new THREE.Scene()
     scene.background = new THREE.Color(surface)
     // Depth haze: things far behind the focus fade into the page colour (distances follow the camera)
@@ -349,7 +302,7 @@ export const usePokemonInspectScene = (options: InspectSceneOptions) => {
     sun.target.position.set(midX, 0, backZ / 2)
     members.forEach((member) => castShadows(member.group))
 
-    const center = buildPokemonCenter(gradientMap, centerTextures)
+    const center = buildPokemonCenter(gradientMap, centerTextures, options.mode)
     center.position.set(midX, 0, backZ - 3.6)
     castShadows(center)
     scene.add(center)

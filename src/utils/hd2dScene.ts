@@ -199,9 +199,9 @@ export const addHd2dLights = (
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
 
-  // Sky fill from above, bounce from the meadow below; night stays readable, only cooler
-  scene.add(new THREE.HemisphereLight(isDark ? 0xd2ddff : 0xfff4dc, isDark ? 0x6a8f7c : 0x9cc191, isDark ? 1.1 : 1.3))
-  const sun = new THREE.DirectionalLight(isDark ? 0xb4cbff : 0xffe6bd, isDark ? 1.15 : 1.6)
+  // Sky fill from above, bounce from the grass below; night stays readable under a cool moon, the grass still green
+  scene.add(new THREE.HemisphereLight(isDark ? 0xd4e2ff : 0xfff4dc, isDark ? 0x46705f : 0x9cc191, isDark ? 1.15 : 1.3))
+  const sun = new THREE.DirectionalLight(isDark ? 0xc4daff : 0xffe6bd, isDark ? 1.2 : 1.6)
   sun.position.set(6, 11, 7)
   sun.castShadow = true
   sun.shadow.mapSize.set(SHADOW_MAP_SIZE, SHADOW_MAP_SIZE)
@@ -234,7 +234,7 @@ export const castShadows = (root: THREE.Object3D) => {
 export const createShadowCatcher = (size: number, mode: ThemeMode): THREE.Mesh => {
   const catcher = new THREE.Mesh(
     new THREE.PlaneGeometry(size, size),
-    new THREE.ShadowMaterial({ opacity: mode === 'dark' ? 0.42 : 0.24, color: readToken('meadow-outline', '#1e2b28') })
+    new THREE.ShadowMaterial({ opacity: mode === 'dark' ? 0.42 : 0.24, color: readToken('meadow-outline', '#14221d') })
   )
   catcher.rotation.x = -Math.PI / 2
   catcher.position.y = 0.005

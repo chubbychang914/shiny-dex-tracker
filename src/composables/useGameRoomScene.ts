@@ -4,9 +4,13 @@ import gsap from 'gsap'
 import type { LineMaterial } from 'three/addons/lines/LineMaterial.js'
 import { BOX_DRAG_START_PX } from '@/utils/boxTransition'
 import { isWebGLAvailable, prefersReducedMotion } from '@/utils/helpers'
-import { createToonGradientMap, createTreeTextureSet, type TreeTextureSet } from '@/utils/pokemonCenterTexture'
 import {
-  createMeadowTileTexture,
+  createGrassTileTexture,
+  createToonGradientMap,
+  createTreeTextureSet,
+  type TreeTextureSet
+} from '@/utils/pokemonCenterTexture'
+import {
   createRoamer,
   createRoamerShadowParts,
   disposeObjectTree,
@@ -211,18 +215,11 @@ export const useGameRoomScene = (options: GameRoomSceneOptions) => {
     if (!scene || !treeTextures || !renderer || !outlineMaterial) return
     roamerParts = createRoamerShadowParts(ROAMER_SIZE)
     const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
-    grassTexture = steadyPixelTexture(createMeadowTileTexture(() => !isDisposed, invalidate))
+    // Pixel turf, not the page's ground tile: the grass floors stay green under the night sky
+    grassTexture = steadyPixelTexture(createGrassTileTexture(options.mode))
     grassTexture.repeat.set(0.5, 0.5)
     options.faces.value.forEach((face, i) => {
-      const diorama = buildRoomDiorama(
-        face.group,
-        gradientMap,
-        treeTextures!,
-        options.mode,
-        anisotropy,
-        () => !isDisposed,
-        grassTexture!
-      )
+      const diorama = buildRoomDiorama(face.group, gradientMap, treeTextures!, options.mode, anisotropy, grassTexture!)
       castShadows(diorama.group)
       const outlines = buildOutlines(diorama.group, outlineMaterial!)
       // Placed each frame in the slot nearest the scroll position (the row loops)

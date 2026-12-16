@@ -3,8 +3,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js'
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js'
-import { addBox, buildVoxelTree, createMeadowTileTexture, readToken } from '@/utils/meadowScene'
-import { toPixelTexture, type TreeTextureSet } from '@/utils/pokemonCenterTexture'
+import { addBox, buildVoxelTree, readToken } from '@/utils/meadowScene'
+import { createGrassTileTexture, toPixelTexture, type TreeTextureSet } from '@/utils/pokemonCenterTexture'
 import { ROOM_SIZE, SLAB_HEIGHT, WALL_HEIGHT, WALL_THICKNESS } from '@/utils/gameRoomRow'
 import type { DexGroup, ThemeMode } from '@/types'
 
@@ -251,10 +251,10 @@ const paintBackdrop = (ctx: DioramaContext, aspect: number): THREE.CanvasTexture
   if (c) {
     c.imageSmoothingEnabled = false
     const wall = tokenColor('meadow-wall', '#e6eeeb', ctx.readToken)
-    const outline = tokenColor('meadow-outline', '#1e2b28', ctx.readToken)
+    const outline = tokenColor('meadow-outline', '#14221d', ctx.readToken)
     const horizonSky = ctx.gameColor.clone().lerp(wall, isDark ? 0.35 : 0.6)
     const topSky = isDark
-      ? ctx.gameColor.clone().lerp(tokenColor('surface-0', '#122922', ctx.readToken), 0.75)
+      ? ctx.gameColor.clone().lerp(tokenColor('surface-0', '#0d1a16', ctx.readToken), 0.75)
       : horizonSky.clone().lerp(tokenColor('meadow-wall-hi', '#ffffff', ctx.readToken), 0.7)
     const horizon = Math.round(h * HORIZON)
 
@@ -320,7 +320,7 @@ const rock = (ctx: DioramaContext, x: number, z: number, size: number) => {
 }
 
 const lamp = (ctx: DioramaContext, x: number, z: number, height: number) => {
-  const post = toon(ctx.gradientMap, { color: tokenColor('meadow-outline', '#1e2b28', ctx.readToken) })
+  const post = toon(ctx.gradientMap, { color: tokenColor('meadow-outline', '#14221d', ctx.readToken) })
   const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, height, 6), post)
   mesh.position.set(x, height / 2, z)
   ctx.group.add(mesh)
@@ -351,7 +351,7 @@ const pokeBall = (ctx: DioramaContext, x: number, z: number, radius: number) => 
   const ball = new THREE.Group()
   const red = toon(ctx.gradientMap, { color: tokenColor('ball-trim', '#dc1f28', ctx.readToken) })
   const white = toon(ctx.gradientMap, { color: tokenColor('ball-band', '#ffffff', ctx.readToken) })
-  const black = toon(ctx.gradientMap, { color: tokenColor('meadow-outline', '#1e2b28', ctx.readToken) })
+  const black = toon(ctx.gradientMap, { color: tokenColor('meadow-outline', '#14221d', ctx.readToken) })
   ball.add(new THREE.Mesh(new THREE.SphereGeometry(radius, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), red))
   ball.add(new THREE.Mesh(new THREE.SphereGeometry(radius, 16, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), white))
   const band = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.99, radius * 0.08, 6, 24), black)
@@ -373,7 +373,6 @@ const buildRoomShell = (
   ctx: DioramaContext,
   floorKind: FloorKind,
   surfaces: THREE.Group,
-  isAlive: () => boolean,
   sharedGrassTexture?: THREE.CanvasTexture
 ) => {
   const { gradientMap, gameColor, group } = ctx
@@ -398,7 +397,7 @@ const buildRoomShell = (
   // Floor surface: grass or cobbles
   let floorMaterial: THREE.Material
   if (floorKind === 'grass') {
-    const grass = sharedGrassTexture ?? steadyPixelTexture(createMeadowTileTexture(isAlive))
+    const grass = sharedGrassTexture ?? steadyPixelTexture(createGrassTileTexture(ctx.mode))
     if (!sharedGrassTexture) grass.repeat.set(0.5, 0.5)
     floorMaterial = toon(gradientMap, { map: grass })
   } else {
@@ -680,7 +679,7 @@ const createWallSign = (ctx: DioramaContext, anisotropy: number): WallSign => {
     const ink = read(`on-game-${ctx.groupName}`, '#ffffff')
     const shade = `#${ctx.gameColor
       .clone()
-      .lerp(tokenColor('meadow-outline', '#1e2b28', read), 0.35)
+      .lerp(tokenColor('meadow-outline', '#14221d', read), 0.35)
       .getHexString()}`
     const font = read('font-display', 'Nunito, sans-serif')
     c.fillStyle = fillColor
@@ -778,14 +777,13 @@ export const buildRoomDiorama = (
   textures: Pick<TreeTextureSet, 'treeFoliage' | 'treeTrunk'>,
   mode: ThemeMode,
   anisotropy: number,
-  isAlive: () => boolean,
   sharedGrassTexture?: THREE.CanvasTexture
 ): RoomDiorama => {
   const statics = new THREE.Group()
   const surfaces = new THREE.Group()
   const ctx = createContext(group, statics, gradientMap, textures, mode)
   const theme = DIORAMAS[group]
-  buildRoomShell(ctx, theme.floor, surfaces, isAlive, sharedGrassTexture)
+  buildRoomShell(ctx, theme.floor, surfaces, sharedGrassTexture)
   theme.build(ctx)
   ledgeItems(ctx)
   const sign = createWallSign(ctx, anisotropy)
@@ -814,7 +812,7 @@ export const buildRoomDiorama = (
 // ******************************
 /** One outline material for a scene; keep its `resolution` at the canvas's drawing-buffer size */
 export const createOutlineMaterial = (): LineMaterial =>
-  new LineMaterial({ color: readToken('meadow-outline', '#1e2b28'), linewidth: 2.2, worldUnits: false })
+  new LineMaterial({ color: readToken('meadow-outline', '#14221d'), linewidth: 2.2, worldUnits: false })
 
 /** The creases of every outlined mesh under `root`, as one line object in `root`'s space */
 export const buildOutlines = (root: THREE.Object3D, material: LineMaterial, thresholdDeg = 35): LineSegments2 => {

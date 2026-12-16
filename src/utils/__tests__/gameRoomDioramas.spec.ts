@@ -46,7 +46,7 @@ describe('gameRoomDioramas', () => {
 
     try {
       for (const groupName of ROOM_GAME_GROUPS) {
-        const diorama = buildRoomDiorama(groupName, gradientMap, textures, 'dark', 1, () => true, sharedGrass)
+        const diorama = buildRoomDiorama(groupName, gradientMap, textures, 'dark', 1, sharedGrass)
         diorama.sign.draw(groupName)
         expect(diorama.group.children.length).toBeGreaterThan(0)
         disposeObjectTree(diorama.group)

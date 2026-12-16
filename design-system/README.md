@@ -1,4 +1,4 @@
-Shiny Dex is a mobile-first tracker for shiny Pokémon collections, styled like a **playful collectible**: a pixel-art meadow (a starry night meadow in Dark, a flowery daytime meadow in Light) framing colourful sprites, rounded friendly type, pill-shaped controls and trading-card panels. Poké Ball red is the accent app-wide; each game's screens take on that game's colour. Things bounce a little when they land, and caught shinies get a burst of gold.
+Shiny Dex is a mobile-first tracker for shiny Pokémon collections, styled like a **playful collectible**: a pixel-art meadow (a deep night meadow in Dark, a flowery daytime meadow in Light) framing colourful sprites, rounded friendly type, pill-shaped controls and trading-card panels. Poké Ball red is the accent app-wide; each game's screens take on that game's colour. Things bounce a little when they land, and caught shinies get a burst of gold.
 
 ## Principles
 
@@ -84,7 +84,7 @@ The whole app is a pixel diorama seen through a lens: pixel sprites and pixel sc
 
 ## 3D views
 
-three.js is used where depth adds something, and only there: the long-press **inspect** view (a Pokémon on a pedestal in the meadow in front of the Pokémon Center, with its evolution chain, level-up moves and Pokédex entry) the **shiny garden** island on Home (up to 10 of your shinies, picked at random each visit), and the **Games rooms**: a row of open corner-room dioramas, one per game, its box legendaries wandering inside, that slides to the next game as you swipe or tap the arrows.
+three.js is used where depth adds something, and only there: the long-press **inspect** view (a Pokémon on a pedestal in the meadow in front of the Pokémon Center, with its evolution chain, level-up moves and Pokédex entry) the **shiny garden** town square on Home (a grounded circular meadow base with a central 3D Pokémon Center, glowing courtyard progress ring, low perimeter lamps and flower beds, and up to 6 of your shinies roaming the open lawn and opening inspect on tap), and the **Games rooms**: a row of open corner-room dioramas, one per game, its box legendaries wandering inside, that slides to the next game as you swipe or tap the arrows.
 - Each room's back wall is its `game-*` colour with the game's name painted on in Nunito; the left wall is a lighter tint with a window onto a pixel backdrop of that game's world. Every edge gets a thin `meadow-outline` ink line, and the tilt-shift stays light so the room reads sharp. The front room gets a warm lamp. Tapping it dives in and the stats page springs out of it.
 
 - All use the HD-2D lens: tilt-shift, soft sun shadows, depth haze and a warm grade (bloom and vignette only where the scene is opaque). Inspect starts with the lens off, so its first frame matches the flat tile, and brings it in as it tilts.

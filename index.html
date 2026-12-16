@@ -17,7 +17,7 @@
     <meta name="apple-mobile-web-app-title" content="Shiny Dex Tracker">
 
     <!-- Browser / PWA status bar colour: the mode's surface-0 token (kept in sync by useThemeStore) -->
-    <meta name="theme-color" content="#122922">
+    <meta name="theme-color" content="#0d1a16">
 
     <!-- Parallelize initial catalog fetch and warm external sprite origin -->
     <link rel="preload" href="/raw-pokemon-data.json" as="fetch" crossorigin>
@@ -41,7 +41,7 @@
       (function () {
         try {
           // One entry per mode: surface-0 hex. The first key is the default.
-          var surfaces = { dark: '#122922', light: '#e3f2e8' }
+          var surfaces = { dark: '#0d1a16', light: '#e3f2e8' }
           var stored = localStorage.getItem('theme-mode')
           var mode = Object.prototype.hasOwnProperty.call(surfaces, stored) ? stored : Object.keys(surfaces)[0]
           document.documentElement.setAttribute('data-theme', mode)

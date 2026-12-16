@@ -1,13 +1,16 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { defineComponent } from 'vue'
 import _HomeView from '@/views/_HomeView.vue'
 import { useCaughtPokemonStore } from '@/stores/caughtPokemon'
+import { usePokeApiDataStore } from '@/stores/pokeApiData'
+import { usePokemonInspectStore } from '@/stores/pokemonInspect'
 import { useUserPreferencesStore } from '@/stores/userPreferences/settings'
 import { GAME_GROUP_LIST, GARDEN_MAX_ROAMERS } from '@/constants/referenceData'
 import { getRandomCaughtIds } from '@/utils/helpers'
+import type { PokemonEntry } from '@/types'
 
 const createTestRouter = async () => {
   const Empty = defineComponent({ render: () => null })
@@ -29,18 +32,36 @@ describe('_HomeView', () => {
     setActivePinia(createPinia())
   })
 
-  it('shows the National Dex shiny count and one game row per visible game, in its colour', async () => {
-    const router = await createTestRouter()
-    useCaughtPokemonStore().toggleCaught('national', 25)
-    const wrapper = mount(_HomeView, { global: { plugins: [router] } })
-    await flushPromises()
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
 
-    expect(wrapper.find('.home-hero__count strong').text()).toBe('1')
-    expect(wrapper.find('.home-hero__count span').text()).toBe('/ 1025')
-    const rows = wrapper.findAll('.game-row')
-    expect(rows).toHaveLength(GAME_GROUP_LIST.length)
-    expect(rows.map((row) => row.attributes('data-game-scope'))).toEqual(['plza', 'sv', 'pla', 'swsh', 'bdsp', 'lgpe'])
-    expect(rows[1]!.attributes('href')).toBe('/game-dex?game=sv')
+  it('shows the National Dex shiny count in the garden pill and one game row per visible game, in its colour', async () => {
+    vi.useFakeTimers()
+    try {
+      const router = await createTestRouter()
+      useCaughtPokemonStore().toggleCaught('national', 25)
+      const wrapper = mount(_HomeView, { global: { plugins: [router] } })
+      vi.runAllTimers()
+      await vi.dynamicImportSettled()
+      await flushPromises()
+
+      expect(wrapper.find('.home-hero').exists()).toBe(false)
+      expect(wrapper.find('.home-garden__counter').text()).toContain('1 / 1025')
+      const rows = wrapper.findAll('.game-row')
+      expect(rows).toHaveLength(GAME_GROUP_LIST.length)
+      expect(rows.map((row) => row.attributes('data-game-scope'))).toEqual([
+        'plza',
+        'sv',
+        'pla',
+        'swsh',
+        'bdsp',
+        'lgpe'
+      ])
+      expect(rows[1]!.attributes('href')).toBe('/game-dex?game=sv')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('hides game rows for hidden games', async () => {
@@ -66,5 +87,71 @@ describe('_HomeView', () => {
     expect(getRandomCaughtIds(groups, GARDEN_MAX_ROAMERS).sort()).toEqual([1, 4, 7])
     expect(getRandomCaughtIds(largeGroups, GARDEN_MAX_ROAMERS)).toHaveLength(6)
     expect(getRandomCaughtIds({}, GARDEN_MAX_ROAMERS)).toEqual([])
+  })
+
+  it('opens inspect with the matching caught dexGroup when a garden shiny is selected', async () => {
+    vi.useFakeTimers()
+    try {
+      const router = await createTestRouter()
+      const pikachu: PokemonEntry = {
+        id: 25,
+        speciesId: 25,
+        slug: 'pikachu',
+        displayName: 'Pikachu',
+        types: ['electric'],
+        originRegion: 'kanto',
+        isRegionalVariant: false,
+        dexMap: { national: 25, paldea: 74 }
+      }
+      const charmander: PokemonEntry = {
+        id: 4,
+        speciesId: 4,
+        slug: 'charmander',
+        displayName: 'Charmander',
+        types: ['fire'],
+        originRegion: 'kanto',
+        isRegionalVariant: false,
+        dexMap: { national: 4, blueberry: 167 }
+      }
+      usePokeApiDataStore().hydrateCatalog([charmander, pikachu])
+      const caughtStore = useCaughtPokemonStore()
+      caughtStore.toggleCaught('national', 25)
+      caughtStore.toggleCaught('sv', 4)
+      // Simulate a game-only catch (unmarked from National after being caught in SV)
+      caughtStore.toggleCaught('national', 4)
+
+      const wrapper = mount(_HomeView, {
+        global: {
+          plugins: [router],
+          stubs: {
+            HomeGarden: defineComponent({
+              name: 'HomeGarden',
+              emits: ['select'],
+              template: '<div class="home-garden-stub" />'
+            })
+          }
+        }
+      })
+
+      vi.runAllTimers()
+      await flushPromises()
+
+      const garden = wrapper.findComponent({ name: 'HomeGarden' })
+      expect(garden.exists()).toBe(true)
+
+      const inspectStore = usePokemonInspectStore()
+      const rect = { x: 40, y: 80, width: 60, height: 60 }
+
+      garden.vm.$emit('select', { id: 25, originRect: rect })
+      expect(inspectStore.target?.entry.id).toBe(25)
+      expect(inspectStore.target?.dexGroup).toBe('national')
+      expect(inspectStore.target?.originRect).toEqual(rect)
+
+      garden.vm.$emit('select', { id: 4, originRect: rect })
+      expect(inspectStore.target?.entry.id).toBe(4)
+      expect(inspectStore.target?.dexGroup).toBe('sv')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

@@ -25,6 +25,12 @@ export type PokemonCenterPalette = {
   trunkDark: string
   stone: string
   stoneEdge: string
+  /** 3D grass turf: base, tufts, tuft highlights and two kinds of tiny dots (night dew / day flowers) */
+  grass: string
+  grassTuft: string
+  grassHi: string
+  grassDotA: string
+  grassDotB: string
   emissiveWarm: string
   emissiveBright: string
   /** Light the door, sign and windows through the emissive masks (night scenes) */
@@ -32,26 +38,32 @@ export type PokemonCenterPalette = {
 }
 
 const DARK_PALETTE: PokemonCenterPalette = {
-  outline: '#1e2b28',
+  outline: '#14221d',
   roofHi: '#c77d5c',
   roofDk: '#a85042',
   canopy: '#9e2b40',
   canopyDk: '#7a1e30',
-  wallHi: '#dce8e4',
-  wall: '#c4d4d0',
-  wallShade: '#89a39c',
-  wallDeep: '#68827b',
+  wallHi: '#e2ece8',
+  wall: '#c8d8d2',
+  wallShade: '#8ca49c',
+  wallDeep: '#647d75',
   window: '#ffe082',
   doorHi: '#fff2b2',
   crestRed: '#dc1f28',
   crestWhite: '#ececec',
-  treeLight: '#427350',
-  treeMid: '#2e543b',
-  treeDark: '#1d3828',
-  trunk: '#4f3524',
-  trunkDark: '#362316',
-  stone: '#2b4d42',
-  stoneEdge: '#1a332b',
+  treeLight: '#4c8c64',
+  treeMid: '#306144',
+  treeDark: '#1d3d2b',
+  trunk: '#573b29',
+  trunkDark: '#3b271b',
+  stone: '#284239',
+  stoneEdge: '#182b25',
+  // Night-meadow turf, crisp against the deeper #0d1a16 ground
+  grass: '#1d4033',
+  grassTuft: '#295742',
+  grassHi: '#427c5c',
+  grassDotA: '#78a898',
+  grassDotB: '#f5c451',
   emissiveWarm: '#ffbe45',
   emissiveBright: '#ffe694',
   windowGlow: true
@@ -78,6 +90,12 @@ const LIGHT_PALETTE: PokemonCenterPalette = {
   trunkDark: '#583a25',
   stone: '#b5cbbf',
   stoneEdge: '#8da797',
+  // The daytime meadow's own tile colours (surface-0 and its tufts)
+  grass: '#e3f2e8',
+  grassTuft: '#bfe0ca',
+  grassHi: '#a9d4b7',
+  grassDotA: '#f2c6d2',
+  grassDotB: '#fff1a8',
   emissiveWarm: '#ffbe45',
   emissiveBright: '#ffe694',
   windowGlow: false
@@ -370,6 +388,44 @@ export const createSteppingStoneCanvas = (mode: ThemeMode): HTMLCanvasElement =>
   fillPixel(ctx, 1, 1, 14, 6, p.stone)
   fillPixel(ctx, 2, 2, 4, 2, p.wallHi)
   return canvas
+}
+
+/** Grass turf tile (32×32) for 3D grass: the Home garden islands and grassy Games rooms */
+export const createPixelGrassCanvas = (mode: ThemeMode): HTMLCanvasElement => {
+  const { canvas, ctx } = createPixelCanvas(32, 32)
+  if (!ctx) return canvas
+  const p = getPokemonCenterPalette(mode)
+
+  fillPixel(ctx, 0, 0, 32, 32, p.grass)
+  // Three-blade tufts, like the 2D meadow tile
+  const tufts: [number, number][] = [
+    [5, 6],
+    [22, 21],
+    [14, 13],
+    [27, 3]
+  ]
+  for (const [x, y] of tufts) {
+    fillPixel(ctx, x, y + 1, 1, 2, p.grassTuft)
+    fillPixel(ctx, x + 2, y, 1, 3, p.grassTuft)
+    fillPixel(ctx, x + 4, y + 1, 1, 2, p.grassTuft)
+  }
+  fillPixel(ctx, 7, 6, 1, 1, p.grassHi)
+  fillPixel(ctx, 24, 21, 1, 1, p.grassHi)
+  fillPixel(ctx, 9, 25, 2, 1, p.grassHi)
+  fillPixel(ctx, 19, 4, 1, 1, p.grassHi)
+  // A couple of tiny dots: dew under the moon, flowers by day
+  fillPixel(ctx, 15, 3, 1, 1, p.grassDotA)
+  fillPixel(ctx, 3, 26, 1, 1, p.grassDotB)
+  fillPixel(ctx, 29, 14, 1, 1, p.grassDotA)
+  return canvas
+}
+
+/** A repeating pixel grass texture (drawn synchronously, so 3D grass never flashes flat) */
+export const createGrassTileTexture = (mode: ThemeMode): THREE.CanvasTexture => {
+  const texture = toPixelTexture(createPixelGrassCanvas(mode))
+  texture.wrapS = THREE.RepeatWrapping
+  texture.wrapT = THREE.RepeatWrapping
+  return texture
 }
 
 export type PokemonCenterTextureSet = {

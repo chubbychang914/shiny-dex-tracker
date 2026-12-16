@@ -1,41 +1,21 @@
 <template>
   <div class="home">
-    <section
-      class="home-hero"
-      aria-labelledby="home-hero-title"
+    <div
+      ref="gardenSlotRef"
+      class="home-garden-slot"
     >
-      <h2
-        id="home-hero-title"
-        class="home-hero__eyebrow"
-      >
-        Shiny collection
-      </h2>
-      <p class="home-hero__count">
-        <strong>{{ nationalCaught }}</strong>
-        <span>/ {{ nationalTotal }}</span>
-      </p>
-      <p class="home-hero__label">shinies in your National Dex · {{ nationalPercent }}%</p>
-      <div
-        class="home-hero__bar"
-        :class="{ 'is-complete': isNationalComplete }"
-        role="progressbar"
-        :aria-valuenow="nationalCaught"
-        aria-valuemin="0"
-        :aria-valuemax="nationalTotal"
-        aria-label="National Dex shinies"
-      >
-        <span :style="{ width: `${nationalPercent}%` }" />
-      </div>
-    </section>
-
-    <div class="home-garden-slot">
       <HomeGarden
         v-if="isGardenMounted"
         :roamer-ids="roamerIds"
         :progress="nationalTotal ? nationalCaught / nationalTotal : 0"
+        :caught="nationalCaught"
+        :total="nationalTotal"
+        :percent="nationalPercent"
         :sprite-style="userPreferencesStore.spriteStyle"
         :is-shiny="userPreferencesStore.showShinySprites"
         :mode="themeStore.themeMode"
+        :paused="inspectStore.isOpen"
+        @select="handleGardenSelect"
       />
     </div>
 
@@ -92,34 +72,54 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { GAME_ICONS, GARDEN_MAX_ROAMERS } from '@/constants/referenceData'
+import { GAME_GROUP_LIST, GAME_ICONS, GARDEN_MAX_ROAMERS } from '@/constants/referenceData'
 import { useCaughtPokemonStore } from '@/stores/caughtPokemon'
 import { usePokeApiDataStore } from '@/stores/pokeApiData'
+import { usePokemonInspectStore, type InspectOriginRect } from '@/stores/pokemonInspect'
 import { useThemeStore } from '@/stores/userPreferences/theme'
 import { useUserPreferencesStore } from '@/stores/userPreferences/settings'
 import { useGameProgress } from '@/composables/useGameProgress'
 import { getRandomCaughtIds, toPercent } from '@/utils/helpers'
 import { preloadSpriteImages } from '@/utils/spritePreload'
 import AppIcon from '@/components/atoms/AppIcon.vue'
+import type { DexGroup } from '@/types'
 
 // three.js stays out of the main bundle: the garden loads after Home renders
 const HomeGarden = defineAsyncComponent(() => import('@/components/organisms/home/HomeGarden.vue'))
 
 const caughtStore = useCaughtPokemonStore()
 const pokeApiStore = usePokeApiDataStore()
+const inspectStore = usePokemonInspectStore()
 const themeStore = useThemeStore()
 const userPreferencesStore = useUserPreferencesStore()
 const { visibleGameChapters } = useGameProgress()
+const gardenSlotRef = ref<HTMLElement | null>(null)
 
 const nationalCaught = computed(() => caughtStore.nationalCaughtCount)
 const nationalTotal = computed(() => pokeApiStore.nationalTotal)
 const nationalPercent = computed(() => toPercent(nationalCaught.value, nationalTotal.value))
-const isNationalComplete = computed(() => nationalTotal.value > 0 && nationalCaught.value >= nationalTotal.value)
 
 // A fresh random handful of your shinies each time Home opens (the garden's cast is fixed while it is shown)
 const roamerIds = getRandomCaughtIds(caughtStore.caughtByGroup, GARDEN_MAX_ROAMERS)
 // Start fetching & decoding sprites right away so they overlap with the lazy three.js chunk load
 preloadSpriteImages(roamerIds, userPreferencesStore.spriteStyle, userPreferencesStore.showShinySprites)
+
+const resolveInspectGroup = (pokemonId: number): DexGroup => {
+  if (caughtStore.isCaught('national', pokemonId)) return 'national'
+  return GAME_GROUP_LIST.find((game) => caughtStore.isCaught(game.group, pokemonId))?.group ?? 'national'
+}
+
+const handleGardenSelect = ({ id, originRect }: { id: number; originRect: InspectOriginRect }) => {
+  const entry = pokeApiStore.getPokemonById(id)
+  if (!entry) return
+  inspectStore.open({
+    entry,
+    dexGroup: resolveInspectGroup(id),
+    pokedexName: 'national',
+    originRect,
+    returnFocus: gardenSlotRef.value
+  })
+}
 
 // Defer mounting the 3D garden until after first paint so Three.js doesn't compete with initial render
 const isGardenMounted = ref(false)
@@ -156,66 +156,13 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   gap: $Space3;
-  padding: $Space3 $Space4 $Space6;
-}
-
-.home-hero {
-  padding: $Space4;
-  @include card-frame;
-
-  &__eyebrow {
-    @include text-label;
-    color: $AccentInk;
-  }
-
-  &__count {
-    display: flex;
-    align-items: baseline;
-    gap: $Space2;
-    margin-top: $Space1;
-    color: $Ink;
-    font-variant-numeric: tabular-nums;
-
-    strong {
-      @include text-display;
-    }
-
-    span {
-      @include text-title;
-      color: $InkMuted;
-    }
-  }
-
-  &__label {
-    @include text-caption;
-    color: $InkMuted;
-  }
-
-  &__bar {
-    height: 10px;
-    margin-top: $Space3;
-    border-radius: $RadiusPill;
-    background-color: $Surface2;
-    overflow: hidden;
-
-    span {
-      display: block;
-      height: 100%;
-      border-radius: inherit;
-      background-color: $Accent;
-      transition: width $DurBase $EaseOut;
-    }
-
-    // Gold only when the whole dex is done (gold is reserved for shiny)
-    &.is-complete span {
-      background-color: $Shiny;
-    }
-  }
+  padding: $Space2 $Space4 $Space6;
 }
 
 .home-garden-slot {
-  height: clamp(240px, 38dvh, 340px);
+  height: clamp(290px, 46dvh, 410px);
   margin: 0 calc(#{$Space4} * -1);
+  overflow: hidden;
 }
 
 .home-games {

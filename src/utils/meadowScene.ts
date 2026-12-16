@@ -1,8 +1,8 @@
 import * as THREE from 'three'
 import { prefersReducedMotion } from '@/utils/helpers'
 import { preloadSpriteImage } from '@/utils/spritePreload'
-import { toPixelTexture, type PokemonCenterTextureSet } from '@/utils/pokemonCenterTexture'
-import type { SpriteType } from '@/types'
+import { getPokemonCenterPalette, toPixelTexture, type PokemonCenterTextureSet } from '@/utils/pokemonCenterTexture'
+import type { SpriteType, ThemeMode } from '@/types'
 
 // Shared building blocks for the three.js meadow scenes (long-press inspect, Home shiny garden, Games rooms).
 // Colours come from the live CSS tokens, so Dark/Light and the game colour apply.
@@ -44,6 +44,57 @@ export const buildVoxelTree = (
   return tree
 }
 
+/** Toon-shaded 3D pixel-art Pokémon Center with glowing night windows and Poké Ball roof crest */
+export const buildPokemonCenter = (
+  gradientMap: THREE.Texture,
+  textures: PokemonCenterTextureSet,
+  mode: ThemeMode
+): THREE.Group => {
+  const palette = getPokemonCenterPalette(mode)
+  const isDark = mode === 'dark'
+  const toon = (params: THREE.MeshToonMaterialParameters) => new THREE.MeshToonMaterial({ gradientMap, ...params })
+  const wallCap = toon({ color: palette.wallShade })
+  const frontWall = toon({
+    map: textures.frontWall,
+    emissiveMap: textures.frontEmissive,
+    emissive: 0xffffff,
+    emissiveIntensity: isDark ? 0.9 : 0
+  })
+  const sideWall = toon({
+    map: textures.sideWall,
+    emissiveMap: textures.sideEmissive,
+    emissive: 0xffffff,
+    emissiveIntensity: isDark ? 0.9 : 0
+  })
+  const canopyFront = toon({ map: textures.canopyFront })
+  const canopySide = toon({ map: textures.canopySide })
+  const canopySolid = toon({ color: palette.canopy })
+  const domeFront = toon({ map: textures.domeFront })
+  const domeTop = toon({ map: textures.domeTop })
+  // A Poké Ball crest is always Poké Ball red (README: ball-trim never changes)
+  const crestTop = toon({ color: readToken('ball-trim', palette.crestRed) })
+  const crestBand = toon({ color: palette.crestWhite })
+  const seam = toon({ color: palette.outline })
+
+  const center = new THREE.Group()
+  addBox(center, [5.4, 0.36, 3.2], [0, 0.18, 0], wallCap)
+  addBox(center, [5, 2.08, 2.8], [0, 1.4, 0], [sideWall, sideWall, wallCap, wallCap, frontWall, sideWall])
+  addBox(
+    center,
+    [5.54, 0.62, 3.36],
+    [0, 2.75, 0],
+    [canopySide, canopySide, canopySolid, canopySolid, canopyFront, canopySide]
+  )
+  addBox(center, [1.5, 0.38, 0.24], [0, 3.16, 1.56], canopySolid)
+  addBox(center, [0.92, 0.2, 0.12], [0, 2.94, 1.74], crestTop)
+  addBox(center, [0.92, 0.18, 0.12], [0, 2.66, 1.74], crestBand)
+  addBox(center, [0.96, 0.1, 0.14], [0, 2.8, 1.75], seam)
+  const dome = [domeFront, domeFront, domeTop, domeTop, domeFront, domeFront]
+  addBox(center, [4.9, 0.48, 2.84], [0, 3.3, 0], dome)
+  addBox(center, [3.5, 0.44, 2.14], [0, 3.74, 0], dome)
+  return center
+}
+
 const meadowTileImageCache = new Map<string, HTMLImageElement>()
 
 /**
@@ -60,7 +111,7 @@ export const createMeadowTileTexture = (
   const ctx = canvas.getContext('2d')
   if (ctx) {
     ctx.imageSmoothingEnabled = false
-    ctx.fillStyle = readToken('surface-0', '#122922')
+    ctx.fillStyle = readToken('surface-0', '#0d1a16')
     ctx.fillRect(0, 0, canvas.width, canvas.height)
   }
 
@@ -178,7 +229,7 @@ export const createRoamerShadowParts = (size: number) => {
   return {
     geometry: new THREE.CircleGeometry(size * 0.36, 16),
     material: new THREE.MeshBasicMaterial({
-      color: readToken('meadow-outline', '#0b1a16'),
+      color: readToken('meadow-outline', '#14221d'),
       transparent: true,
       opacity: 0.22,
       depthWrite: false
