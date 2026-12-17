@@ -2,6 +2,8 @@ import { getPokemonSpriteUrl } from '@/utils/helpers'
 import type { SpriteType } from '@/types'
 
 export const MAX_CACHED_SPRITE_IMAGES = 96
+export const SPRITE_CACHE_NAME = 'pokemon-sprites'
+export const OPAQUE_SPRITE_PURGE_KEY = 'pokedex/sprite-cache-opaque-purged'
 
 const imageCache = new Map<string, Promise<HTMLImageElement | null>>()
 
@@ -83,4 +85,27 @@ export const preloadSpriteImages = (
 
 export const clearSpriteImageCache = (): void => {
   imageCache.clear()
+}
+
+export const purgeOpaqueSpriteCache = async (): Promise<number> => {
+  try {
+    if (typeof caches === 'undefined' || localStorage.getItem(OPAQUE_SPRITE_PURGE_KEY)) return 0
+    let removed = 0
+    if (await caches.has(SPRITE_CACHE_NAME)) {
+      const cache = await caches.open(SPRITE_CACHE_NAME)
+      const requests = await cache.keys()
+      await Promise.all(
+        requests.map(async (request) => {
+          const response = await cache.match(request)
+          if (response && (response.type === 'opaque' || response.status === 0) && (await cache.delete(request))) {
+            removed++
+          }
+        })
+      )
+    }
+    localStorage.setItem(OPAQUE_SPRITE_PURGE_KEY, '1')
+    return removed
+  } catch {
+    return 0
+  }
 }

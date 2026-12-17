@@ -2,6 +2,7 @@ import { useCaughtPokemonStore, type ImportBackupMode } from '@/stores/caughtPok
 import { useFilterQueriesStore } from '@/stores/filterQueries'
 import { useConfirmDialogStore } from '@/stores/confirmDialog'
 import { clearAllDexFilters, DEFAULT_DEX_FILTERS } from '@/utils/localStorageDB/dexFilters'
+import { SPRITE_CACHE_NAME } from '@/utils/spritePreload'
 import type { DexGroup } from '@/types'
 
 export type SettingsStatusType = 'success' | 'error'
@@ -90,7 +91,7 @@ export const useSettingsActions = (notify: SettingsNotify) => {
 
     try {
       if ('caches' in window) {
-        const deleted = await window.caches.delete('pokemon-sprites')
+        const deleted = await window.caches.delete(SPRITE_CACHE_NAME)
         notify('success', deleted ? 'Cleared cached Pokémon sprites.' : 'Sprite cache is already empty.')
       } else {
         notify('error', 'Cache storage is not available in this browser.')
@@ -106,7 +107,10 @@ export const useSettingsActions = (notify: SettingsNotify) => {
 
     const confirmed = await confirmDialogStore.confirm({
       title: `Reset ${groupLabel}?`,
-      message: `This permanently removes ${count} tracked shinies in ${groupLabel}. Other game groups will remain untouched.`,
+      message:
+        group === 'national'
+          ? `This permanently removes ${count} tracked shinies in ${groupLabel}. Game groups will remain untouched.`
+          : `This permanently removes ${count} tracked shinies in ${groupLabel}. Other game groups will remain untouched, and National drops the shinies it only had from this game.`,
       confirmText: 'Reset Dex',
       variant: 'danger'
     })

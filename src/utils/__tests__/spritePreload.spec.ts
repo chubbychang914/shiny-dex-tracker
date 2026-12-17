@@ -2,8 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   clearSpriteImageCache,
   MAX_CACHED_SPRITE_IMAGES,
+  OPAQUE_SPRITE_PURGE_KEY,
   preloadSpriteImage,
-  preloadSpriteImages
+  preloadSpriteImages,
+  purgeOpaqueSpriteCache,
+  SPRITE_CACHE_NAME
 } from '@/utils/spritePreload'
 
 type MockImageRecord = {
@@ -156,5 +159,72 @@ describe('spritePreload', () => {
     createdImages[2]!.onload?.()
     await expect(shinyPromise).resolves.toBe(createdImages[0])
     await expect(normalPromise).resolves.toBe(createdImages[2])
+  })
+})
+
+describe('purgeOpaqueSpriteCache', () => {
+  type FakeResponse = { type: ResponseType; status: number }
+
+  const opaqueUrl = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/2.png'
+  const corsUrl = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/1.png'
+  let entries: Map<string, FakeResponse>
+  let cacheNames: Set<string>
+  let opened: string[]
+
+  beforeEach(() => {
+    localStorage.clear()
+    entries = new Map([
+      [corsUrl, { type: 'cors', status: 200 }],
+      [opaqueUrl, { type: 'opaque', status: 0 }]
+    ])
+    cacheNames = new Set([SPRITE_CACHE_NAME])
+    opened = []
+    const cache = {
+      keys: async () => [...entries.keys()].map((url) => ({ url }) as Request),
+      match: async (request: Request) => entries.get(request.url),
+      delete: async (request: Request) => entries.delete(request.url)
+    }
+    vi.stubGlobal('caches', {
+      has: async (name: string) => cacheNames.has(name),
+      open: async (name: string) => {
+        opened.push(name)
+        return cache
+      }
+    })
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    localStorage.clear()
+  })
+
+  it('removes opaque sprite responses and keeps CORS ones', async () => {
+    await expect(purgeOpaqueSpriteCache()).resolves.toBe(1)
+    expect([...entries.keys()]).toEqual([corsUrl])
+    expect(localStorage.getItem(OPAQUE_SPRITE_PURGE_KEY)).toBe('1')
+  })
+
+  it('runs only once', async () => {
+    await purgeOpaqueSpriteCache()
+    entries.set(opaqueUrl, { type: 'opaque', status: 0 })
+    await expect(purgeOpaqueSpriteCache()).resolves.toBe(0)
+    expect(entries.has(opaqueUrl)).toBe(true)
+  })
+
+  it('does not create the sprite cache when it does not exist', async () => {
+    cacheNames.clear()
+    await expect(purgeOpaqueSpriteCache()).resolves.toBe(0)
+    expect(opened).toEqual([])
+    expect(localStorage.getItem(OPAQUE_SPRITE_PURGE_KEY)).toBe('1')
+  })
+
+  it('retries on the next launch when cache storage fails', async () => {
+    vi.stubGlobal('caches', {
+      has: async () => {
+        throw new Error('blocked')
+      }
+    })
+    await expect(purgeOpaqueSpriteCache()).resolves.toBe(0)
+    expect(localStorage.getItem(OPAQUE_SPRITE_PURGE_KEY)).toBeNull()
   })
 })

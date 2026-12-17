@@ -59,7 +59,7 @@ flowchart TD
 | Store | File | Responsibility | Persistence |
 | :--- | :--- | :--- | :--- |
 | `usePokeApiDataStore` | `src/stores/pokeApiData.ts` | Fetches, normalizes, freezes, and indexes catalog by `pokedexName` (`shallowRef`) | None (loaded from `public/raw-pokemon-data.json`) |
-| `useCaughtPokemonStore` | `src/stores/caughtPokemon.ts` | Tracks caught shiny Pokémon per `DexGroup` and computes per-dex progress | `localStorage` (`pokedex/caught-data-v2`) |
+| `useCaughtPokemonStore` | `src/stores/caughtPokemon.ts` | Tracks caught shiny Pokémon per `DexGroup` (game catches sync to National as `synced` entries) and computes per-dex progress | `localStorage` (`pokedex/caught-data-v2`) |
 | `useFilterQueriesStore` | `src/stores/filterQueries.ts` | Active search query, sort option, selected origin regions, and selected types | Synced per dex via `src/utils/localStorageDB/dexFilters.ts` |
 | `useBottomDrawerStore` | `src/stores/bottomDrawer.ts` | Controls global bottom drawer open state, height (`drawerSize`), and active component key | None |
 | `useConfirmDialogStore` | `src/stores/confirmDialog.ts` | Promise-based global confirmation modal state (`ConfirmDialog.vue`) | None |

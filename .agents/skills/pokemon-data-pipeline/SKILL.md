@@ -60,7 +60,7 @@ When evolving the catalog schema (such as adding regional forms or switching to 
   - `'home'` -> `/other/home/shiny/${id}.png`
   - `'default'` -> `/shiny/${id}.png`
 - `PokemonCard.vue` uses `userPreferencesStore.spriteStyle` (default `'default'`) and falls back once to `'artwork'` on `@error` (resetting `useFallbackArtwork` when `singlePokemonData.id` changes).
-- External PokeAPI sprite URLs are cached offline via Workbox `CacheFirst` (`pokemon-sprites`) in `vite.config.ts`. If the sprite host or URL prefix changes, note the matching `urlPattern` in `vite.config.ts` (do not edit `vite.config.ts` unless explicitly asked).
+- External PokeAPI sprite URLs are cached offline via Workbox `CacheFirst` (`pokemon-sprites`) in `vite.config.ts`. If the sprite host or URL prefix changes, note the matching `urlPattern` in `vite.config.ts` (do not edit `vite.config.ts` unless explicitly asked). Sprite images must keep `crossorigin="anonymous"`: a no-CORS load caches an opaque response that CORS images then reject (`purgeOpaqueSpriteCache` in `src/utils/spritePreload.ts` cleans up older installs).
 
 ## Verification
 1. Update/add unit tests in `scripts/lib/__tests__/` (builders; `generatedData.spec.js` guards the committed output), `src/stores/__tests__/pokeApiData.spec.ts` and `src/composables/__tests__/useFilteredPokedex.spec.ts`.

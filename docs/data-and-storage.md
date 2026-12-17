@@ -116,7 +116,7 @@ Managed by `src/stores/caughtPokemon.ts`:
 {
   "version": 2,
   "groups": {
-    "national": { "25": { "isShiny": true, "timestamp": 1700000000000 } },
+    "national": { "25": { "isShiny": true, "timestamp": 1700000001000, "synced": true } },
     "lgpe": {},
     "bdsp": {},
     "swsh": {},
@@ -127,6 +127,7 @@ Managed by `src/stores/caughtPokemon.ts`:
 }
 ```
 
+- **National sync (`synced`)**: Catching in a game group also marks National when it isn't caught there yet, as `{ "synced": true }`. Un-catching in a game, or resetting a game group, removes a `synced` National entry once no game group holds that Pokémon any more. National entries without the flag (caught in National itself, or saved before the flag existed) are never removed by a game. Un-catching in National removes only National and never touches game groups. A `merge` import marks National `synced` for game catches it adds; a `replace` import keeps the backup's National as is.
 - **Legacy migration (`caught-pokemon-data` -> `pokedex/caught-data-v2`)**:
   If `pokedex/caught-data-v2` is absent on load and legacy `caught-pokemon-data` exists, all numeric entries are migrated once into `groups.national` and immediately persisted to `pokedex/caught-data-v2`.
 - **Forward compatibility**: When loading v2 storage, `createEmptyGroups()` initializes all current `DEX_GROUPS`, so adding a new `DexGroup` safely defaults it to `{}` for existing users.
@@ -180,6 +181,9 @@ Managed by `src/stores/userPreferences/settings.ts`:
 - When `homeStrictDex` is enabled, `usePokeApiDataStore().getCountedDexEntries()` (used by game dex lists, `getDexProgress()`, and the game card totals) excludes entries listed in `homeExcludedIds` in `src/constants/referenceData.ts` (`letsgo-kanto` -> 150, `original-sinnoh` -> 150, `isle-of-armor` -> 210, `blueberry` -> 240; `hisui` remains 242).
 - Backup export/import (`AppBackupPayload`, `backupVersion: 1`) bundles `caughtData` (`version: 2`) and optional `preferences` (including `themeMode` and `gridLayoutType`) with `merge` or `replace` restore modes.
 
+### F. Sprite Cache Purge (`pokedex/sprite-cache-opaque-purged`)
+Set to `'1'` by `purgeOpaqueSpriteCache()` once opaque entries are gone from the `pokemon-sprites` cache (see section 4).
+
 ---
 
 ## 4. Sprite URLs & Offline Cache
@@ -192,3 +196,5 @@ Resolved via `getPokemonSpriteUrl(id, spriteType, isShiny = true)` (`src/utils/h
 - `'default'` (default sprite style): `/shiny/${id}.png` (or `/${id}.png` when `isShiny` is `false`)
 
 Cached offline by Workbox (`CacheFirst`, cache name `pokemon-sprites`, max `3000` entries, 1-year TTL) in `vite.config.ts`.
+
+Every sprite `<img>` and the sprite preloader request with `crossorigin="anonymous"`. Older versions loaded card sprites without it, so installed apps can hold opaque (no-CORS) copies in `pokemon-sprites` that a CORS image rejects, which made those cards fall back to official artwork. `purgeOpaqueSpriteCache()` (`src/utils/spritePreload.ts`, started in `main.ts`) deletes those entries once and then sets `pokedex/sprite-cache-opaque-purged` to `'1'`; if Cache Storage fails it leaves the key unset and retries on the next launch.

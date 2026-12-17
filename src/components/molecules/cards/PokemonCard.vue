@@ -131,6 +131,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { formatDexNumber, getPokemonSpriteUrl } from '@/utils/helpers'
+import { GAME_GROUP_LIST } from '@/constants/referenceData'
 import { useCaughtPokemonStore } from '@/stores/caughtPokemon'
 import { useUserPreferencesStore } from '@/stores/userPreferences/settings'
 import { useConfirmDialogStore } from '@/stores/confirmDialog'
@@ -263,9 +264,21 @@ const nameFontSize = computed(() => {
 // ******************************
 const handleToggleCaughtStatus = async () => {
   if (isCaught.value && userPreferencesStore.confirmBeforeUncatch) {
+    const { removesFromNational, stillCaughtIn } = caughtPokemonStore.getUncatchEffect(
+      props.dexGroup,
+      props.singlePokemonData.id
+    )
+    const stillCaughtNames = GAME_GROUP_LIST.filter((game) => stillCaughtIn.includes(game.group)).map(
+      (game) => game.displayName
+    )
+    const nationalNote = removesFromNational
+      ? ' It also leaves National, since no other game has it.'
+      : stillCaughtNames.length > 0
+        ? ` Still caught in ${stillCaughtNames.join(', ')}.`
+        : ''
     const confirmed = await confirmDialogStore.confirm({
       title: `Remove Shiny ${props.singlePokemonData.displayName}?`,
-      message: `Unmark ${props.singlePokemonData.displayName} (#${displayDexNumber.value}) from this Pokédex group?`,
+      message: `Unmark ${props.singlePokemonData.displayName} (#${displayDexNumber.value}) from this Pokédex group?${nationalNote}`,
       confirmText: 'Remove',
       cancelText: 'Keep',
       variant: 'danger'

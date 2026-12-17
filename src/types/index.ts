@@ -119,6 +119,7 @@ export type PokemonEntry = {
 export type CaughtEntry = {
   isShiny: true
   timestamp: number
+  synced?: true
 }
 
 export type CaughtByGroup = Record<DexGroup, Record<number, CaughtEntry>>

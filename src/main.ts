@@ -8,6 +8,9 @@ import App from './App.vue'
 import router from './router'
 import { usePokeApiDataStore } from './stores/pokeApiData'
 import { useThemeStore } from './stores/userPreferences/theme'
+import { purgeOpaqueSpriteCache } from './utils/spritePreload'
+
+void purgeOpaqueSpriteCache()
 
 const app = createApp(App)
 
